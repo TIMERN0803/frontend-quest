@@ -104,6 +104,7 @@ document.addEventListener("click", function(e){
   } else if (act === "reset-work"){
     var wk = workOpen; if (!wk) return;
     try { localStorage.removeItem(draftKey(wk)); } catch(err){}
+    clearTimeout(liveTimer);
     if (WORK[wk].mode === "terminal"){ termHist = []; termCursor = 0; termState = termNew(WORK[wk].scenario); renderTerm(); }
     else { var ta2 = document.getElementById("work-code"); ta2.value = WORK[wk].start || ""; if (!WORK[wk].mode) paintWork(ta2.value); }
     workResults = null; renderWorkResult();
@@ -115,20 +116,9 @@ document.addEventListener("click", function(e){
     askClaude();
   } else if (act === "check-work"){
     var ck = workOpen; if (!ck) return;
-    var code = workSource();
-    try { localStorage.setItem(draftKey(ck), code); } catch(err){}
-    workResults = runChecks(ck, code);
-    var allOk = workResults.every(function(r){ return r.ok; });
-    if (allOk){
-      var first = !st.work[ck];
-      st.work[ck] = {date: today(), code: code.slice(0, 20000)};
-      commit(before);
-      sfx("correct");
-      if (first) toast("作業合格！" + (ck.indexOf("boss-") === 0 ? "可以打敗 Boss 了" : (needsQuiz(ck) ? "再通過課程測驗，就能完成任務" : "可以完成任務了")));
-    } else {
-      sfx("wrong");
-      renderWorkResult();
-    }
+    try { localStorage.setItem(draftKey(ck), workSource()); } catch(err){}
+    clearTimeout(liveTimer); liveCheckWork();
+    if (!workResults.every(function(r){ return r.ok; })) sfx("wrong");
     var wr = document.getElementById("work-result"); if (wr) wr.scrollIntoView({block:"nearest"});
   } else if (act === "close-dlg"){
     closeDlg();
@@ -159,7 +149,7 @@ document.addEventListener("click", function(e){
     closeLesson();
   } else if (act === "try-reset"){
     var tid = el.getAttribute("data-q"), ta = document.getElementById("try-"+tid);
-    if (ta && LESSONS[tid].tr){ ta.value = LESSONS[tid].tr.code; paint(document.getElementById("try-pv"), ta.value); }
+    if (ta && LESSONS[tid].tr){ ta.value = LESSONS[tid].tr.code; paint(document.getElementById("try-pv"), ta.value); updateTryGoals(); }
   } else if (act === "answer"){
     var lid = lessonOpen; if (!lid) return;
     var qi = +el.getAttribute("data-qi"), oi = +el.getAttribute("data-oi"), item = LESSONS[lid].quiz[qi];

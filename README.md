@@ -26,6 +26,7 @@ frontend-quest/
     ├── curriculum.js 課程地圖：7 個關卡、任務、Boss 挑戰
     ├── lessons.js    課程內容（Lv0–Lv1）：觀念說明、範例、小測驗、知識卡
     ├── lessons-lv2.js  Lv2 樣式花園的課程
+    ├── try-goals.js  課程練習區的小目標與即時提示
     ├── world.js      遊戲世界：區域、Boss、像素角色、程式產生的地圖
     ├── state.js      規則與進度：XP 數值、徽章、存檔格式、統計
     ├── ui.js         畫面：HUD、地圖、冒險路線、任務對話框、圖鑑

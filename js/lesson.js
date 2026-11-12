@@ -2,7 +2,28 @@
 "use strict";
 
 /* ---------- Lesson panel ---------- */
-var lessonOpen = null, quizSession = null, tryTimer = null;
+var lessonOpen = null, quizSession = null, tryTimer = null, tryDone = false;
+/* 練習區的即時進度：每打一個字就重新檢查目標，只剩最後一項時給「就差一步」的提示 */
+function updateTryGoals(){
+  var box = document.getElementById("try-goals"), ta = lessonOpen && document.getElementById("try-" + lessonOpen);
+  if (!box || !ta) return;
+  var goals = LESSONS[lessonOpen].tr.goals, src = ta.value;
+  var d = new DOMParser().parseFromString(src, "text/html"), pv = document.getElementById("try-pv"), live = pv && pv.shadowRoot;
+  var res = goals.map(function(g){ var ok = false; try { ok = !!g.ok(d, src, live); } catch(e){ ok = false; } return ok; });
+  var left = res.filter(function(x){ return !x; }).length, next = res.indexOf(false), nudge = "";
+  if (left === 0){
+    nudge = '<div class="verdict ok"><span class="px-label green">Clear</span><b>全部完成！你已經掌握這一課的重點了。</b></div>';
+    if (!tryDone){ tryDone = true; sfx("correct"); }
+  } else {
+    tryDone = false;
+    var g = goals[next], h = typeof g.hint === "function" ? (function(){ try { return g.hint(d, src, live); } catch(e){ return ""; } })() : g.hint;
+    nudge = left === 1
+      ? '<div class="try-nudge close"><span class="px-label gold">就差一步！</span><span>' + fmt(h || "") + '</span></div>'
+      : '<div class="try-nudge"><span class="px-label">下一步</span><span>' + fmt(g.t) + (src.trim() && src !== LESSONS[lessonOpen].tr.code ? "　" + fmt(h || "") : "") + '</span></div>';
+  }
+  box.innerHTML = '<span class="px-label">目標 ' + (goals.length - left) + ' / ' + goals.length + '</span><ul class="try-list">' +
+    goals.map(function(g, i){ return '<li class="' + (res[i] ? "ok" : "") + '"><span class="mk" aria-hidden="true">' + (res[i] ? "✓" : "") + '</span><span>' + fmt(g.t) + '</span></li>'; }).join("") + '</ul>' + nudge;
+}
 function hl(code){
   return esc(code)
     .replace(/(&lt;\/?)([a-zA-Z0-9!]+)/g, '$1<span class="tk">$2</span>')
@@ -80,6 +101,7 @@ function lessonHTML(id){
   var tryHTML = L.tr ? '<section class="lsec"><h3>練習區：自己寫寫看</h3><p class="hint">'+fmt(L.tr.note)+'</p>'+
       '<div class="try"><textarea id="try-'+id+'" class="try-input" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="練習區程式碼" placeholder="在這裡輸入 HTML…">'+esc(L.tr.code)+'</textarea>'+
       '<div class="pv-host" id="try-pv" aria-label="練習區預覽"></div></div>'+
+      (L.tr.goals ? '<div class="try-goals" id="try-goals" aria-live="polite"></div>' : "")+
       '<div class="try-actions"><button class="btn ghost" data-act="try-reset" data-q="'+id+'">還原範例</button><span class="hint">預覽會跟著你打的字更新</span></div></section>' : "";
   var quizHTML = '<section class="lsec"><h3>小測驗</h3><p class="quiz-status" id="quiz-status"></p><div class="quiz">'+
     L.quiz.map(function(it, qi){
@@ -133,7 +155,8 @@ function openLesson(id){
   panel.innerHTML = built.html;
   Array.prototype.forEach.call(panel.querySelectorAll("[data-pv]"), function(host){ paint(host, built.pv[+host.getAttribute("data-pv")]); });
   var ta = document.getElementById("try-"+id);
-  if (ta) paint(document.getElementById("try-pv"), ta.value);
+  tryDone = false;
+  if (ta){ paint(document.getElementById("try-pv"), ta.value); updateTryGoals(); }
   document.getElementById("lesson").hidden = false;
   document.body.style.overflow = "hidden";
   panel.scrollTop = 0;
@@ -152,7 +175,7 @@ document.addEventListener("input", function(e){
   var t = e.target;
   if (!t || !t.classList || !t.classList.contains("try-input")) return;
   clearTimeout(tryTimer);
-  tryTimer = setTimeout(function(){ paint(document.getElementById("try-pv"), t.value); }, 200);
+  tryTimer = setTimeout(function(){ paint(document.getElementById("try-pv"), t.value); updateTryGoals(); }, 200);
 });
 document.addEventListener("keydown", function(e){
   if (e.key === "Escape"){ if (!document.getElementById("clear").hidden) hideClear(); else if (guideOpen) closeGuide(); else if (lessonOpen) closeLesson(); else if (workOpen) closeWork(); else if (dlgState) closeDlg(); }
