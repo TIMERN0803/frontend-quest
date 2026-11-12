@@ -302,6 +302,7 @@ function openWork(key){
   if (mode === "html") paintWork(document.getElementById("work-code").value);
   if (mode === "text" && w.preview) paint(document.getElementById("work-pv"), w.preview);
   if (mode === "terminal") renderTerm();
+  if (workSource().trim() && workSource() !== (w.start || "")) setTimeout(liveCheckWork, 0);
   document.getElementById("work").hidden = false;
   document.body.style.overflow = "hidden";
   panel.scrollTop = 0;
@@ -319,16 +320,40 @@ function closeWork(){
   var back = key && document.querySelector('#dlg-box [data-act="work"][data-k="'+key+'"]');
   if (back) back.focus();
 }
+/* 合格時記錄下來（第一次合格會跳提示） */
+function recordWorkPass(key, code){
+  var before = stats(), first = !st.work[key];
+  st.work[key] = {date: today(), code: code.slice(0, 20000)};
+  commit(before);
+  if (first){
+    sfx("correct");
+    toast("作業合格！" + (key.indexOf("boss-") === 0 ? "可以打敗 Boss 了" : (needsQuiz(key) ? "再通過課程測驗，就能完成任務" : "可以完成任務了")));
+  }
+}
+/* 邊打字邊檢查：停下來半秒就檢查一次，全部達成時自動合格 */
+var liveTimer = null;
+function liveCheckWork(){
+  if (!workOpen) return;
+  var key = workOpen, src = workSource();
+  workResults = runChecks(key, src);
+  var allOk = workResults.every(function(r){ return r.ok; });
+  if (allOk && !st.work[key]) recordWorkPass(key, src);
+  else renderWorkResult();
+}
+function scheduleLiveCheck(){ clearTimeout(liveTimer); liveTimer = setTimeout(liveCheckWork, 500); }
 function renderWorkResult(){
   var el = document.getElementById("work-result"); if (!el || !workOpen) return;
   var key = workOpen, passed = !!st.work[key];
   if (!workResults){
-    el.innerHTML = passed ? '<p class="pass-tag">這份作業之前已經檢查合格了。改過內容的話，可以再檢查一次。</p>' : '<p class="hint">寫好之後按「檢查作業」，我會逐項檢查完成條件。</p>';
+    el.innerHTML = passed ? '<p class="pass-tag">這份作業之前已經檢查合格了。改過內容的話，會自動再檢查一次。</p>' : '<p class="hint">開始寫之後，每停下來半秒我就會自動檢查一次，達成的條件會即時打勾。</p>';
     return;
   }
   var allOk = workResults.every(function(r){ return r.ok; });
-  var list = '<ul class="checks">'+workResults.map(function(r){
-    return '<li class="'+(r.ok ? "ok" : "bad")+'"><span class="mk" aria-hidden="true">'+(r.ok ? "✓" : "✗")+'</span><div><span>'+fmt(r.t)+'</span>'+(r.ok ? "" : '<span class="hint">提示：'+fmt(r.hint)+'</span>')+'</div></li>';
+  var nextIdx = -1;
+  workResults.some(function(r, i){ if (!r.ok){ nextIdx = i; return true; } return false; });
+  var list = '<ul class="checks">'+workResults.map(function(r, i){
+    var cls = r.ok ? "ok" : (i === nextIdx ? "next" : "todo");
+    return '<li class="'+cls+'"><span class="mk" aria-hidden="true">'+(r.ok ? "✓" : (i === nextIdx ? "→" : ""))+'</span><div><span>'+fmt(r.t)+'</span>'+(i === nextIdx ? '<span class="hint">提示：'+fmt(r.hint)+'</span>' : "")+'</div></li>';
   }).join("")+'</ul>';
   var verdict;
   if (allOk){
@@ -345,9 +370,12 @@ function renderWorkResult(){
     verdict = '<div class="verdict ok"><span class="px-label green">Pass</span><b>合格！所有條件都達成了。</b><div class="try-actions">'+next+'</div></div>';
   } else {
     var n = workResults.filter(function(r){ return !r.ok; }).length;
-    verdict = '<div class="verdict bad"><span class="px-label red">Not yet</span><b>還差 '+n+' 項，照著提示改改看，再檢查一次。</b></div>';
+    verdict = n === 1
+      ? '<div class="try-nudge close"><span class="px-label gold">就差一步！</span><span>'+fmt(workResults[nextIdx].hint)+'</span></div>'
+      : '<div class="try-nudge"><span class="px-label">還差 '+n+' 項</span><span>先完成箭頭指的那一項，提示就在它下面。</span></div>';
   }
-  el.innerHTML = '<h3>檢查結果</h3>' + list + verdict;
+  var done = workResults.filter(function(r){ return r.ok; }).length;
+  el.innerHTML = '<h3>完成條件 '+done+' / '+workResults.length+'</h3>' + list + verdict;
 }
 document.addEventListener("input", function(e){
   var t = e.target;
@@ -357,6 +385,7 @@ document.addEventListener("input", function(e){
   workTimer = setTimeout(function(){
     try { localStorage.setItem(draftKey(key), t.value); } catch(err){}
     if (!WORK[key].mode) paintWork(t.value);
+    scheduleLiveCheck();
   }, 250);
 });
 document.addEventListener("keydown", function(e){
@@ -366,6 +395,7 @@ document.addEventListener("keydown", function(e){
     var line = t.value.trim(); t.value = "";
     if (!line) return;
     termRun(termState, line); termHist.push(line); termCursor = termHist.length;
+    scheduleLiveCheck();
     try { localStorage.setItem(draftKey(workOpen), termHist.join("\n")); } catch(err){}
     renderTerm();
   } else if (e.key === "ArrowUp"){
