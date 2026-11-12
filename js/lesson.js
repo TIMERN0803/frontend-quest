@@ -140,8 +140,8 @@ function refreshLesson(){
     var action;
     if (done) action = '<span class="pass-tag">任務已完成</span>';
     else if (stState === "locked") action = '<span class="hint">先打敗上一關的 Boss，才能開始這一關的任務。</span>';
-    else if (!passed) action = '<span class="hint">先通過上面的小測驗，就能完成任務。</span>';
-    else if (WORK[id] && !st.work[id]) action = '<span class="hint">在練功場通過檢查後，就能完成任務。</span>';
+    else if (!passed) action = '<span class="hint">'+(WORK[id] ? "通過上面的小測驗、練功場也合格之後，任務會自動完成。" : "先通過上面的小測驗，就能完成任務。")+'</span>';
+    else if (WORK[id] && !st.work[id]) action = '<span class="hint">在練功場通過檢查後，任務會自動完成。</span>';
     else action = '<div><button class="btn" data-act="toggle" data-q="'+id+'">完成任務 +'+q.xp+' XP</button></div>';
     if (WORK[id] && stState !== "locked") action = '<div class="try-actions"><button class="btn sky" data-act="work" data-k="'+id+'">'+(st.work[id] ? "打開練功場" : "在網站裡動手做")+'</button>'+(st.work[id] ? '<span class="pass-tag">作業合格</span>' : "")+'</div>' + action;
     taskEl.innerHTML = '<div class="task-box'+((passed||done)?"":" wait")+'"><b>'+fmt(q.d)+'</b><span class="cond">完成條件：'+fmt(q.c)+'</span>'+

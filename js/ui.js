@@ -295,10 +295,10 @@ function renderDlg(){
     }
     var canDo = !L || passed;
     var act;
-    if (done) act = '<span class="pass-tag">任務已完成</span>'+(sst === "open" ? '<button class="linkbtn" data-act="toggle" data-q="'+id+'">取消完成</button>' : "");
+    if (done) act = '<span class="pass-tag">任務已完成</span>'+(sst === "open" && !WORK[id] ? '<button class="linkbtn" data-act="toggle" data-q="'+id+'">取消完成</button>' : "");
     else if (sst === "locked") act = '<span class="hint">這個區域還在迷霧中，先打敗上一個區域的 Boss。</span>';
-    else if (!canDo) act = '<span class="hint">先完成第 1 步的小測驗，就能完成任務。</span>';
-    else if (WORK[id] && !st.work[id]) act = '<span class="hint">在練功場通過檢查後，就能完成任務。</span>';
+    else if (!canDo) act = '<span class="hint">'+(WORK[id] ? "先完成第 1 步的小測驗；練功場也合格後，任務會自動完成。" : "先完成第 1 步的小測驗，就能完成任務。")+'</span>';
+    else if (WORK[id] && !st.work[id]) act = '<span class="hint">在練功場通過檢查後，任務會自動完成。</span>';
     else act = '<button class="btn green" data-act="toggle" data-q="'+id+'">完成任務 +'+q.xp+' XP</button>';
     var workBtn = (WORK[id] && sst !== "locked") ? '<button class="btn sky small" data-act="work" data-k="'+id+'">'+(st.work[id] ? "打開練功場" : "在網站裡動手做")+'</button>'+(st.work[id] ? '<span class="pass-tag">作業合格</span>' : "") : "";
     steps += '<li class="step '+(done ? "ok" : (canDo && sst==="open" ? "cur" : ""))+'"><span class="num">'+(done ? "OK" : k)+'</span><div class="sb">'+
