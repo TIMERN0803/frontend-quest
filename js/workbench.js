@@ -1,0 +1,393 @@
+/* 練功場：每個任務的自動檢查規則（WORK）、模擬 Git 終端機、請 Claude 導師給回饋。 */
+"use strict";
+
+/* ---------- Workbench: do the task in-site, auto-check, optional Claude feedback ---------- */
+function hasText(el){ return !!el && el.textContent.trim().length > 0; }
+function cssOf(doc){
+  var t = "";
+  Array.prototype.forEach.call(doc.querySelectorAll("style"), function(s){ t += s.textContent + "\n"; });
+  return t;
+}
+var GENERIC_ALT = ["圖片","图片","image","img","photo","照片","picture","pic"];
+var WORK = {
+  d1:{ start:"<!-- 在這裡寫你的程式碼，右邊會即時預覽 -->\n", checks:[
+    {t:"有一個 `<h1>` 標題", ok:function(d){ return !!d.querySelector("h1"); }, hint:"試著輸入 `<h1>` 開頭的標題。"},
+    {t:"`<h1>` 裡面有文字", ok:function(d){ return hasText(d.querySelector("h1")); }, hint:"開始標籤和結束標籤中間要放文字。"},
+    {t:"有寫結束標籤 `</h1>`", ok:function(d, src){ return /<\/h1\s*>/i.test(src); }, hint:"結束標籤要在名稱前加斜線 `/`。"}
+  ]},
+  d2:{ start:"<h1>我的學習網站</h1>\n\n<!-- 在下面加上段落、清單和連結 -->\n", checks:[
+    {t:"有一段 `<p>`，裡面有文字", ok:function(d){ return Array.prototype.some.call(d.querySelectorAll("p"), hasText); }, hint:"用 `<p>` 寫一段自我介紹。"},
+    {t:"有一個 `<ul>` 清單", ok:function(d){ return !!d.querySelector("ul"); }, hint:"清單外層要用 `<ul>` 包起來。"},
+    {t:"清單裡至少有 2 個 `<li>`", ok:function(d){ return d.querySelectorAll("ul > li").length >= 2; }, hint:"每個項目都用 `<li>`，而且要放在 `<ul>` 裡面。"},
+    {t:"有一個 `<a>` 連結，而且寫了 `href`", ok:function(d){ return Array.prototype.some.call(d.querySelectorAll("a[href]"), function(a){ return a.getAttribute("href").trim().length > 0; }); }, hint:"連結的網址寫在 `href=\"...\"` 裡。"},
+    {t:"連結有顯示的文字", ok:function(d){ return Array.prototype.some.call(d.querySelectorAll("a"), hasText); }, hint:"`<a>` 和 `</a>` 中間要放使用者看得到的文字。"}
+  ]},
+  d3:{ start:"<h2>我最喜歡的東西</h2>\n\n<!-- 用 <img> 放一張圖片 -->\n", checks:[
+    {t:"有一個 `<img>`", ok:function(d){ return !!d.querySelector("img"); }, hint:"圖片標籤是 `<img>`，它沒有結束標籤。"},
+    {t:"`<img>` 有寫 `src`", ok:function(d){ var i = d.querySelector("img"); return !!i && (i.getAttribute("src")||"").trim().length > 0; }, hint:"`src` 是圖片的網址或檔名。"},
+    {t:"`alt` 有描述圖片的內容", ok:function(d){ var i = d.querySelector("img"); var a = i ? (i.getAttribute("alt")||"").trim() : ""; return a.length >= 2 && GENERIC_ALT.indexOf(a.toLowerCase()) < 0; }, hint:"alt 要描述圖片裡有什麼，例如「一隻在睡覺的橘貓」，不要只寫「圖片」。"}
+  ]},
+  d4:{ start:"<style>\n  /* 在這裡寫 CSS */\n</style>\n<h1>我的學習網站</h1>\n", checks:[
+    {t:"有 `<h1>` 標題", ok:function(d){ return !!d.querySelector("h1"); }, hint:"頁面上要有一個 `<h1>`。"},
+    {t:"用 `<style>` 寫了 CSS", ok:function(d){ return cssOf(d).replace(/\/\*[\s\S]*?\*\//g,"").trim().length > 0; }, hint:"CSS 寫在 `<style>` 和 `</style>` 中間。"},
+    {t:"幫 `h1` 設定了 `color`", ok:function(d){ return /(^|[\s,}])h1[^{]*\{[^}]*\bcolor\s*:\s*[^;}\s]/i.test(cssOf(d)) || /color\s*:/i.test((d.querySelector("h1")||{getAttribute:function(){return "";}}).getAttribute("style")||""); }, hint:"格式是 `h1 { color: 顏色; }`。"},
+    {t:"大括號有成對", ok:function(d){ var c = cssOf(d); return (c.match(/\{/g)||[]).length === (c.match(/\}/g)||[]).length; }, hint:"每個 `{` 都要有一個 `}`。"}
+  ]},
+  d6:{ mode:"text", start:"這週學會：\n卡住的地方：\n下週想做：\n", checks:[
+    {t:"寫了「這週學會」", ok:function(d, src){ return /這週學會[：:]\s*\S{2,}/.test(src); }, hint:"在「這週學會：」後面寫下至少一件事。"},
+    {t:"寫了「卡住的地方」", ok:function(d, src){ return /卡住的地方[：:]\s*\S{2,}/.test(src); }, hint:"沒有卡住也可以寫「沒有，但 ___ 還不太熟」。"},
+    {t:"寫了「下週想做」", ok:function(d, src){ return /下週想做[：:]\s*\S{2,}/.test(src); }, hint:"寫一個下週想完成的小目標。"}
+  ]},
+  "boss-lv0":{ start:"<!-- Boss 戰：不看教學，做出你的自我介紹頁 -->\n", checks:[
+    {t:"有標題 `<h1>`，而且有文字", ok:function(d){ return hasText(d.querySelector("h1")); }, hint:"頁面最上方放一個大標題。"},
+    {t:"有一段自我介紹 `<p>`", ok:function(d){ return Array.prototype.some.call(d.querySelectorAll("p"), hasText); }, hint:"用段落介紹你自己。"},
+    {t:"有一個清單（`<ul>` 或 `<ol>`），至少 2 項", ok:function(d){ return d.querySelectorAll("ul > li, ol > li").length >= 2; }, hint:"例如列出你的興趣。"},
+    {t:"有一張圖片，`alt` 有描述內容", ok:function(d){ var i = d.querySelector("img"); var a = i ? (i.getAttribute("alt")||"").trim() : ""; return !!i && a.length >= 2 && GENERIC_ALT.indexOf(a.toLowerCase()) < 0; }, hint:"記得 alt 要描述圖片。"},
+    {t:"用 CSS 改了至少一個顏色", ok:function(d){ return /color\s*:\s*[^;}\s]/i.test(cssOf(d)) || !!d.querySelector('[style*="color"]'); }, hint:"在 `<style>` 裡用 `color` 或 `background-color`。"}
+  ]},
+  h3:{ start:"<!-- 用語意標籤整理你的自我介紹頁 -->\n", checks:[
+    {t:"有 `<header>` 頁首", ok:function(d){ return !!d.querySelector("header"); }, hint:"網站名稱或大標題放在 `<header>` 裡。"},
+    {t:"有 `<main>`，而且只有一個", ok:function(d){ return d.querySelectorAll("main").length === 1; }, hint:"主要內容放在唯一的 `<main>` 裡。"},
+    {t:"`<main>` 裡至少有一個 `<section>`", ok:function(d){ return !!d.querySelector("main section"); }, hint:"用 `<section>` 分出主題區塊，放在 `<main>` 裡面。"},
+    {t:"有 `<footer>` 頁尾", ok:function(d){ return !!d.querySelector("footer"); }, hint:"版權或聯絡方式放在 `<footer>`。"}
+  ]},
+  h4:{ start:"<table border=\"1\">\n  <!-- 我的每週學習時間表 -->\n</table>\n", checks:[
+    {t:"有一個 `<table>`", ok:function(d){ return !!d.querySelector("table"); }, hint:"表格最外層是 `<table>`。"},
+    {t:"有表頭 `<th>`", ok:function(d){ return !!d.querySelector("table th"); }, hint:"第一列用 `<th>` 寫欄位名稱。"},
+    {t:"至少 3 列（`<tr>`）", ok:function(d){ return d.querySelectorAll("table tr").length >= 3; }, hint:"每一列都是一個 `<tr>`。"},
+    {t:"每一列至少 3 格", ok:function(d){ var rows = d.querySelectorAll("table tr"); return rows.length > 0 && Array.prototype.every.call(rows, function(r){ return r.querySelectorAll("th, td").length >= 3; }); }, hint:"每個 `<tr>` 裡要有 3 個以上的 `<th>` 或 `<td>`。"}
+  ]},
+  h5:{ start:"<form>\n  <!-- 姓名、Email、送出按鈕 -->\n</form>\n", checks:[
+    {t:"有一個 `<form>`", ok:function(d){ return !!d.querySelector("form"); }, hint:"欄位都要放在 `<form>` 裡。"},
+    {t:"有姓名欄位（`type=\"text\"`）", ok:function(d){ return !!d.querySelector('form input[type="text"], form input:not([type])'); }, hint:"`<input type=\"text\">`。"},
+    {t:"有 Email 欄位（`type=\"email\"`）", ok:function(d){ return !!d.querySelector('form input[type="email"]'); }, hint:"`<input type=\"email\">` 會幫忙檢查格式。"},
+    {t:"有送出按鈕", ok:function(d){ return !!d.querySelector('form button, form input[type="submit"]'); }, hint:"`<button type=\"submit\">送出</button>`。"},
+    {t:"每個輸入欄位都有 `<label>`", ok:function(d){
+      var ins = d.querySelectorAll('form input:not([type="submit"]):not([type="hidden"]):not([type="button"])');
+      return ins.length > 0 && Array.prototype.every.call(ins, function(inp){
+        if (inp.closest("label")) return true;
+        var id = inp.getAttribute("id"); if (!id) return false;
+        return Array.prototype.some.call(d.querySelectorAll("label[for]"), function(l){ return l.getAttribute("for") === id; });
+      }); }, hint:"`<label for=\"xxx\">` 的 for 要和 input 的 `id=\"xxx\"` 一樣。"}
+  ]}
+};
+function bossWorkKey(i){ return "boss-" + STAGES[i].id; }
+function runChecks(key, src){
+  var w = WORK[key]; if (!w) return [];
+  var subject, live = null, host = null;
+  if (w.mode === "terminal") subject = termReplay(key, src.split("\n"));
+  else subject = new DOMParser().parseFromString(w.mode === "text" ? "" : src, "text/html");
+  if (w.live){
+    host = document.createElement("div"); host.style.cssText = "position:absolute;left:-99999px;top:0;width:600px;visibility:hidden";
+    document.body.appendChild(host);
+    live = host.attachShadow({mode:"open"});
+    live.innerHTML = '<style>.pv{all:initial;display:block;font-family:system-ui,sans-serif;color:#1a1a1a;background:#fff;padding:14px 16px;line-height:1.5;font-size:16px}</style><div class="pv">'+src+'</div>';
+  }
+  var res = w.checks.map(function(c){ var ok = false; try { ok = !!c.ok(subject, src, live); } catch(e){ ok = false; } return {t:c.t, hint:c.hint, ok:ok}; });
+  if (host) host.remove();
+  return res;
+}
+function workSource(){
+  if (!workOpen) return "";
+  if (WORK[workOpen].mode === "terminal") return termHist.join("\n");
+  var ta = document.getElementById("work-code"); return ta ? ta.value : "";
+}
+/* ---------- More in-site exercises ---------- */
+var D5_HTML = '<h1 id="title">我的學習筆記</h1>\n<p class="note">重點：HTML 管內容</p>\n<p>這是一段普通的段落</p>\n<p class="note">重點：CSS 管外觀</p>\n<ul>\n  <li>標題</li>\n  <li>段落</li>\n</ul>';
+WORK.d5 = { live:true, start:"<style>\n  /* 在這裡寫三條 CSS 規則，不要修改下面的 HTML */\n\n</style>\n" + D5_HTML + "\n", checks:[
+  {t:"用 class 選擇器 `.note` 寫了一條規則", ok:function(d){ return /\.note\s*(\{|,)/.test(cssOf(d)); }, hint:"class 選擇器前面要加點：`.note { ... }`。"},
+  {t:"兩段 `.note` 都變成藍綠色（`teal`）", ok:function(d, src, live){ var ns = live.querySelectorAll(".note"); return ns.length === 2 && Array.prototype.every.call(ns, function(n){ return getComputedStyle(n).color === "rgb(0, 128, 128)"; }); }, hint:"在 `.note` 規則裡寫 `color: teal;`。"},
+  {t:"普通段落沒有被選到", ok:function(d, src, live){ var p = live.querySelector("p:not(.note)"); return !!p && getComputedStyle(p).color !== "rgb(0, 128, 128)"; }, hint:"不要用 `p { }` 把全部段落都改掉，只選有 class 的那兩段。"},
+  {t:"用 id 選擇器 `#title` 改了標題顏色", ok:function(d, src, live){ var h = live.querySelector("#title"); return /#title\s*(\{|,)/.test(cssOf(d)) && !!h && getComputedStyle(h).color !== "rgb(26, 26, 26)"; }, hint:"id 選擇器前面加井字號：`#title { color: ...; }`。"},
+  {t:"用後代選擇器 `ul li` 讓清單變粗體", ok:function(d, src, live){ var li = live.querySelector("ul li"); return /ul\s+li\s*(\{|,)/.test(cssOf(d)) && !!li && parseInt(getComputedStyle(li).fontWeight, 10) >= 600; }, hint:"`ul li { font-weight: bold; }`，ul 和 li 中間要空一格。"},
+  {t:"沒有修改原本的 HTML", ok:function(d){ return d.querySelectorAll("p.note").length === 2 && !!d.querySelector("h1#title") && d.querySelectorAll("ul > li").length === 2 && !d.querySelector("[style]"); }, hint:"練習的是選擇器，所以 HTML 保持原樣，也不要用 style 屬性。"}
+]};
+WORK.h1 = { start:"<!-- 不看課程，試著寫出一份完整的 HTML 文件骨架 -->\n", checks:[
+  {t:"第一行是 `<!DOCTYPE html>`", ok:function(d, src){ return /^\s*(<!--[\s\S]*?-->\s*)*<!doctype html>/i.test(src); }, hint:"文件最開頭要宣告 `<!DOCTYPE html>`。"},
+  {t:"有 `<html>`，而且寫了 `lang`", ok:function(d, src){ return /<html[^>]*\blang\s*=/i.test(src); }, hint:"`<html lang=\"zh-Hant\">`。"},
+  {t:"有 `<head>` 和 `</head>`", ok:function(d, src){ return /<head\s*>/i.test(src) && /<\/head>/i.test(src); }, hint:"設定類的東西放在 head 裡。"},
+  {t:"有 `<meta charset=\"UTF-8\">`", ok:function(d, src){ return /<meta[^>]*charset\s*=\s*["']?utf-8/i.test(src); }, hint:"少了它中文可能變亂碼。"},
+  {t:"`<title>` 裡有文字", ok:function(d, src){ return /<title>\s*[^<\s][^<]*<\/title>/i.test(src); }, hint:"分頁標題寫在 `<title>` 裡。"},
+  {t:"有 `<body>`，裡面有一個 `<h1>`", ok:function(d, src){ return /<body[^>]*>/i.test(src) && /<\/body>/i.test(src) && hasText(d.querySelector("body h1")); }, hint:"畫面上的內容放在 body 裡。"}
+]};
+WORK.h2 = { mode:"text", preview:'<h3>寶藏地圖</h3>\n<p>這一頁藏著一句密語。畫面上看不到，但開發者工具看得到。</p>\n<span hidden data-secret="OWL-7319">密語藏在這裡</span>\n<p>提示：找一個有 <code>data-secret</code> 屬性的 <code>span</code>。</p>',
+  start:"密語：\n標題標籤：\n", checks:[
+  {t:"找到藏起來的密語", ok:function(d, src){ return /密語[：:]\s*OWL-?7319/i.test(src); }, hint:"在電腦上按 F12，用 Elements 面板展開右邊預覽區的 `#shadow-root`，找有 `data-secret` 的 `<span>`。"},
+  {t:"說出標題用的是哪個標籤", ok:function(d, src){ return /標題標籤[：:]\s*<?\s*h3\s*>?/i.test(src); }, hint:"用 Elements 面板左上角的選取工具，點預覽裡的「寶藏地圖」。"}
+]};
+WORK.h6 = { mode:"terminal", scenario:{inited:false, remote:false, commits:0, files:{"index.html":"new"}}, checks:[
+  {t:"用 `git init` 建立 repository", ok:function(s){ return s.inited; }, hint:"第一步輸入 `git init`。"},
+  {t:"在 main 上至少 commit 2 次", ok:function(s){ return s.commits.filter(function(c){ return c.branch === "main" && !c.merge; }).length >= 2; }, hint:"`git add .` → `git commit -m \"說明\"`；要再 commit 一次，先用 `edit` 假裝改了檔案。"},
+  {t:"開了一個新分支並切換過去", ok:function(s){ return Object.keys(s.branches).some(function(b){ return b !== "main"; }) && s.switched; }, hint:"`git switch -c 分支名稱`，或 `git branch 名稱` 再 `git switch 名稱`。"},
+  {t:"在新分支上 commit 至少 1 次", ok:function(s){ return s.commits.some(function(c){ return c.branch !== "main" && !c.merge; }); }, hint:"切到分支後，`edit` → `git add .` → `git commit -m \"...\"`。"},
+  {t:"切回 main，把分支合併回來", ok:function(s){ return s.commits.some(function(c){ return c.merge && c.branch === "main"; }); }, hint:"`git switch main`，再 `git merge 分支名稱`。"}
+]};
+WORK.h7 = { mode:"terminal", scenario:{inited:true, remote:true, commits:1, files:{"index.html":"modified"}}, checks:[
+  {t:"用 `git add` 把改過的檔案放進準備區", ok:function(s){ return s.everAdded; }, hint:"`git add .`。"},
+  {t:"commit 說明寫清楚做了什麼", ok:function(s){ return s.commits.some(function(c){ return c.user && c.goodMsg; }); }, hint:"例如 `git commit -m \"新增自我介紹頁\"`；不要只寫 update。"},
+  {t:"`git push` 成功，GitHub 上是最新版本", ok:function(s){ return s.pushed > 1 && s.pushed === s.commits.length && !Object.keys(s.files).some(function(f){ return s.files[f] !== "clean"; }); }, hint:"commit 完再 `git push`；之後如果又改了檔案，要再 add、commit、push 一次。"}
+]};
+WORK.h8 = { start:"<!-- 綜合練習：我的相簿頁 -->\n", checks:[
+  {t:"有 `<h1>` 和至少一個 `<h2>`", ok:function(d){ return hasText(d.querySelector("h1")) && hasText(d.querySelector("h2")); }, hint:"大標題用 h1，區塊標題用 h2。"},
+  {t:"有一段介紹 `<p>`", ok:function(d){ return Array.prototype.some.call(d.querySelectorAll("p"), hasText); }, hint:"用段落寫一段介紹。"},
+  {t:"有一張圖片，alt 有描述內容", ok:function(d){ var i = d.querySelector("img"); var a = i ? (i.getAttribute("alt")||"").trim() : ""; return a.length >= 2 && GENERIC_ALT.indexOf(a.toLowerCase()) < 0; }, hint:"記得寫 alt。"},
+  {t:"有一個連結 `<a href>`", ok:function(d){ return Array.prototype.some.call(d.querySelectorAll("a[href]"), function(a){ return a.getAttribute("href").trim() && hasText(a); }); }, hint:"連結要有 href 和顯示文字。"},
+  {t:"有無序清單 `<ul>` 和有序清單 `<ol>`，各至少 2 項", ok:function(d){ return d.querySelectorAll("ul > li").length >= 2 && d.querySelectorAll("ol > li").length >= 2; }, hint:"例如「喜歡的東西」用 ul，「排行榜」用 ol。"},
+  {t:"有一個表單：輸入框有 label，還有送出按鈕", ok:function(d){
+    var f = d.querySelector("form"); if (!f) return false;
+    var ins = f.querySelectorAll('input:not([type="submit"]):not([type="hidden"]):not([type="button"])');
+    var labeled = ins.length > 0 && Array.prototype.every.call(ins, function(inp){ if (inp.closest("label")) return true; var id = inp.getAttribute("id"); return !!id && Array.prototype.some.call(d.querySelectorAll("label[for]"), function(l){ return l.getAttribute("for") === id; }); });
+    return labeled && !!f.querySelector('button, input[type="submit"]'); }, hint:"`<label for>` 對應 input 的 id，再加一個送出按鈕。"}
+]};
+WORK["boss-lv1"] = { start:"<!-- Boss 戰：不看教學，做出你最愛的食譜（或電影）介紹頁 -->\n", checks:[
+  {t:"用 `<header>`、`<main>`、`<footer>` 分出區塊", ok:function(d){ return !!d.querySelector("header") && d.querySelectorAll("main").length === 1 && !!d.querySelector("footer"); }, hint:"頁首、主要內容、頁尾。"},
+  {t:"至少有一個 `<section>`", ok:function(d){ return !!d.querySelector("section"); }, hint:"例如「材料」、「步驟」各一個 section。"},
+  {t:"有清單（ul 或 ol），至少 2 項", ok:function(d){ return d.querySelectorAll("ul > li, ol > li").length >= 2; }, hint:"材料清單或步驟清單。"},
+  {t:"有表格，含表頭 `<th>`", ok:function(d){ return !!d.querySelector("table th"); }, hint:"例如營養成分或評分表。"},
+  {t:"有圖片，alt 有描述內容", ok:function(d){ var i = d.querySelector("img"); var a = i ? (i.getAttribute("alt")||"").trim() : ""; return a.length >= 2 && GENERIC_ALT.indexOf(a.toLowerCase()) < 0; }, hint:"記得 alt。"},
+  {t:"有一個連結 `<a href>`", ok:function(d){ return !!d.querySelector("a[href]"); }, hint:"例如連到食譜來源或電影介紹。"}
+]};
+
+/* ---------- Git terminal simulator ---------- */
+var GENERIC_MSG = ["update","updates","aaa","test","fix","commit","asdf","改了","修改","更新","123"];
+function termNew(scn){
+  var s = {inited:scn.inited, remote:scn.remote, files:JSON.parse(JSON.stringify(scn.files)), staged:{}, commits:[], branches:{}, head:"main", pushed:0, everAdded:false, switched:false, n:0, out:[]};
+  if (scn.inited){ s.branches.main = null; }
+  for (var i=0;i<scn.commits;i++){ s.n++; var id = hashId(s.n); s.commits.push({id:id, msg:"初始版本", branch:"main"}); s.branches.main = id; }
+  if (scn.remote) s.pushed = s.commits.length;
+  return s;
+}
+function hashId(n){ return ((n * 2654435761) >>> 0).toString(16).slice(0,7); }
+function termRun(s, line){
+  var say = function(t, k){ s.out.push({k:k||"out", t:t}); };
+  line = line.trim(); if (!line) return;
+  s.out.push({k:"cmd", t:line});
+  var m;
+  if (line === "help"){ say("可以用的指令：\n  git init / git status / git add . / git commit -m \"說明\"\n  git branch / git branch 名稱 / git switch 名稱 / git switch -c 名稱 / git checkout -b 名稱\n  git merge 名稱 / git log / git push\n  ls（看檔案）/ edit（假裝修改並存檔 index.html）/ clear"); return; }
+  if (line === "clear"){ s.out = []; return; }
+  if (line === "ls"){ say(Object.keys(s.files).join("  ")); return; }
+  if (/^(edit|touch)(\s+\S+)?$/.test(line)){ var f = (line.split(/\s+/)[1]) || "index.html"; s.files[f] = s.files[f] === "new" ? "new" : (s.files[f] ? "modified" : "new"); say("（你在編輯器裡修改了 "+f+" 並存檔）"); return; }
+  if (!/^git(\s|$)/.test(line)){ say("找不到指令："+line+"。輸入 help 看可以用的指令。", "err"); return; }
+  if (line === "git init"){ if (s.inited){ say("這裡已經是 Git 專案了。"); return; } s.inited = true; s.branches.main = null; say("Initialized empty Git repository（建立好 Git 專案了，目前在 main 分支）"); return; }
+  if (!s.inited){ say("fatal: not a git repository（這裡還不是 Git 專案，先輸入 git init）", "err"); return; }
+  var changed = Object.keys(s.files).filter(function(f){ return s.files[f] !== "clean" && !s.staged[f]; });
+  if (line === "git status"){
+    var stg = Object.keys(s.staged);
+    say("On branch "+s.head+"\n"+(stg.length ? "準備 commit 的檔案：\n  "+stg.join("\n  ")+"\n" : "")+(changed.length ? "改過但還沒 add 的檔案：\n  "+changed.join("\n  ") : (stg.length ? "" : "nothing to commit, working tree clean（沒有需要存檔的變更）")));
+    return;
+  }
+  if ((m = /^git add\s+(.+)$/.exec(line))){
+    var target = m[1].trim(), list = target === "." || target === "-A" || target === "--all" ? changed : changed.filter(function(f){ return f === target; });
+    if (target !== "." && target !== "-A" && target !== "--all" && !s.files[target]){ say("fatal: pathspec '"+target+"' did not match any files（找不到這個檔案）", "err"); return; }
+    list.forEach(function(f){ s.staged[f] = true; });
+    if (list.length){ s.everAdded = true; say("（"+list.join("、")+" 放進準備區了）"); } else say("沒有需要 add 的變更。先用 edit 修改檔案。");
+    return;
+  }
+  if (/^git commit\s*$/.test(line)){ say("請用 -m 加上說明，例如：git commit -m \"新增自我介紹頁\"", "err"); return; }
+  if ((m = /^git commit\s+-m\s+["'“「](.+?)["'”」]\s*$/.exec(line))){
+    var stg2 = Object.keys(s.staged);
+    if (!stg2.length){ say("nothing to commit（準備區是空的，先 git add）", "err"); return; }
+    s.n++; var id = hashId(s.n), msg = m[1].trim();
+    var good = msg.length >= 4 && GENERIC_MSG.indexOf(msg.toLowerCase()) < 0;
+    s.commits.push({id:id, msg:msg, branch:s.head, user:true, goodMsg:good});
+    s.branches[s.head] = id;
+    stg2.forEach(function(f){ s.files[f] = "clean"; }); s.staged = {};
+    say("["+s.head+" "+id+"] "+msg+"\n （存檔完成）"+(good ? "" : "\n小提醒：說明最好寫清楚做了什麼，例如「新增聯絡表單」。"));
+    return;
+  }
+  if (line === "git branch"){ say(Object.keys(s.branches).map(function(b){ return (b === s.head ? "* " : "  ") + b; }).join("\n")); return; }
+  if ((m = /^git branch\s+(\S+)$/.exec(line))){
+    if (!s.commits.length){ say("至少要先 commit 一次，才能開分支。", "err"); return; }
+    if (s.branches.hasOwnProperty(m[1])){ say("分支 "+m[1]+" 已經存在。", "err"); return; }
+    s.branches[m[1]] = s.branches[s.head]; say("（建立分支 "+m[1]+"，還沒切換過去）"); return;
+  }
+  if ((m = /^git (?:switch -c|checkout -b)\s+(\S+)$/.exec(line))){
+    if (!s.commits.length){ say("至少要先 commit 一次，才能開分支。", "err"); return; }
+    if (s.branches.hasOwnProperty(m[1])){ say("分支 "+m[1]+" 已經存在。", "err"); return; }
+    s.branches[m[1]] = s.branches[s.head]; s.head = m[1]; s.switched = true; say("Switched to a new branch '"+m[1]+"'（開了新分支並切換過去）"); return;
+  }
+  if ((m = /^git (?:switch|checkout)\s+(\S+)$/.exec(line))){
+    if (!s.branches.hasOwnProperty(m[1])){ say("找不到分支 "+m[1]+"。用 git branch 看有哪些分支。", "err"); return; }
+    s.head = m[1]; if (m[1] !== "main") s.switched = true; say("Switched to branch '"+m[1]+"'"); return;
+  }
+  if ((m = /^git merge\s+(\S+)$/.exec(line))){
+    if (!s.branches.hasOwnProperty(m[1])){ say("找不到分支 "+m[1]+"。", "err"); return; }
+    if (m[1] === s.head){ say("不能把分支合併到自己身上。先切到 main。", "err"); return; }
+    var has = s.commits.some(function(c){ return c.branch === m[1] && !c.merge; });
+    if (!has){ say("Already up to date（"+m[1]+" 沒有新的 commit 可以合併）"); return; }
+    s.n++; var mid = hashId(s.n);
+    s.commits.push({id:mid, msg:"Merge branch '"+m[1]+"'", branch:s.head, merge:m[1]}); s.branches[s.head] = mid;
+    say("Merge made by the 'ort' strategy.（把 "+m[1]+" 的修改合併進 "+s.head+" 了）"); return;
+  }
+  if (line === "git log" || line === "git log --oneline"){
+    if (!s.commits.length){ say("還沒有任何 commit。"); return; }
+    say(s.commits.slice().reverse().map(function(c){ return c.id+" ("+c.branch+") "+c.msg; }).join("\n")); return;
+  }
+  if (line === "git remote -v"){ say(s.remote ? "origin  https://github.com/you/my-first-site.git" : "（還沒有設定遠端）"); return; }
+  if (/^git push(\s+(-u\s+)?origin(\s+\S+)?)?\s*$/.test(line)){
+    if (!s.remote){ say("fatal: No configured push destination（這個練習不需要 push，專心練 commit 和分支吧）", "err"); return; }
+    if (s.head !== "main"){ say("這個練習請在 main 分支上 push。", "err"); return; }
+    if (s.pushed === s.commits.length){ say("Everything up-to-date（沒有新的 commit 要上傳）"); return; }
+    s.pushed = s.commits.length; say("To https://github.com/you/my-first-site.git\n   main -> main（上傳成功！GitHub 上看得到最新版本了）"); return;
+  }
+  say("這個練習還不支援這個指令："+line+"。輸入 help 看可以用的指令。", "err");
+}
+function termReplay(key, lines){
+  var s = termNew(WORK[key].scenario);
+  lines.forEach(function(l){ termRun(s, l); });
+  return s;
+}
+var termState = null, termHist = [], termCursor = 0;
+function renderTerm(){
+  var out = document.getElementById("term-out"); if (!out || !termState) return;
+  out.innerHTML = termState.out.map(function(o){
+    return o.k === "cmd" ? '<div class="cmd">$ '+esc(o.t)+'</div>' : '<div class="'+(o.k === "err" ? "err" : "out")+'">'+esc(o.t)+'</div>';
+  }).join("") || '<div class="out">輸入 help 看可以用的指令。</div>';
+  out.scrollTop = out.scrollHeight;
+}
+
+function draftKey(key){ return "frontend-quest-draft-" + key; }
+function loadDraft(key){
+  try { var d = localStorage.getItem(draftKey(key)); if (d != null) return d; } catch(e){}
+  if (st.work[key] && st.work[key].code) return st.work[key].code;
+  return WORK[key].start || "";
+}
+var workOpen = null, workResults = null, workTimer = null, aiCtl = null;
+function workMeta(key){
+  if (key.indexOf("boss-") === 0){
+    var idx = STAGES.map(function(s){ return s.id; }).indexOf(key.slice(5)), sg = STAGES[idx];
+    return {title:"Boss 戰：" + sg.boss.t, desc:sg.boss.d, cond:sg.boss.req.join("、"), stage:idx, label:"BOSS · LV "+idx};
+  }
+  var info = QUEST_INDEX[key], q = info.q;
+  return {title:q.t, desc:q.d, cond:q.c, stage:info.stage, label:"LV "+info.stage+(q.day ? " · "+q.day : "")};
+}
+function openWork(key){
+  if (!WORK[key]) return;
+  workOpen = key; workResults = null;
+  var w = WORK[key], m = workMeta(key), mode = w.mode || "html";
+  var panel = document.getElementById("work-panel"), editor;
+  if (mode === "terminal"){
+    termHist = (loadDraft(key) || "").split("\n").filter(function(l){ return l.trim(); });
+    termState = termReplay(key, termHist); termCursor = termHist.length;
+    editor = '<h3>模擬終端機</h3><p class="hint">這是練習用的終端機，指令和真正的 Git 一樣，但不會動到任何真的檔案。輸入 <code class="ic">help</code> 看可以用的指令。</p>'+
+      '<div class="term" id="term-out" aria-live="polite"></div>'+
+      '<div class="term-in"><span aria-hidden="true">$</span><input id="term-in" type="text" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="輸入指令" placeholder="例如 git init"></div>';
+  } else if (mode === "text"){
+    editor = '<h3>'+(w.preview ? "寫下你的答案" : "寫下你的回顧")+'</h3>'+
+      '<div class="'+(w.preview ? "try" : "")+'"><textarea id="work-code" class="work-input" spellcheck="false" aria-label="作業內容">'+esc(loadDraft(key))+'</textarea>'+
+      (w.preview ? '<div class="pv-host" id="work-pv" aria-label="要調查的頁面"></div>' : "")+'</div>';
+  } else {
+    editor = '<h3>寫程式碼</h3><p class="hint">直接在這裡寫，或把 CodePen 的程式碼貼進來。右邊會即時預覽，內容會自動存在這個瀏覽器。</p>'+
+      '<div class="try"><textarea id="work-code" class="work-input" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="作業內容">'+esc(loadDraft(key))+'</textarea>'+
+      '<div class="pv-host" id="work-pv" aria-label="預覽"></div></div>';
+  }
+  panel.innerHTML =
+    '<div class="lesson-bar"><span class="eyebrow">練功場 · '+esc(m.label)+'</span><button class="btn ghost" data-act="close-work" id="work-close">關閉</button></div>'+
+    '<div class="lsec"><h2 id="work-title">'+esc(m.title)+'</h2><p class="intro">'+fmt(m.desc)+'</p><p class="hint">完成條件：'+fmt(m.cond)+'</p></div>'+
+    '<section class="lsec">'+editor+
+      '<div class="try-actions"><button class="btn green" data-act="check-work">檢查作業</button>'+
+        '<button class="btn sky" data-act="ai-work" id="ai-btn" hidden>請 Claude 導師給回饋</button>'+
+        '<button class="btn ghost small" data-act="reset-work">'+(mode === "terminal" ? "重新開始" : "還原起始內容")+'</button></div></section>'+
+    '<section class="lsec" id="work-result" aria-live="polite"></section>'+
+    '<section class="lsec" id="work-ai" hidden><h3>Claude 導師的回饋</h3><div class="ai-box" id="ai-text"></div></section>';
+  if (mode === "html") paint(document.getElementById("work-pv"), document.getElementById("work-code").value);
+  if (mode === "text" && w.preview) paint(document.getElementById("work-pv"), w.preview);
+  if (mode === "terminal") renderTerm();
+  document.getElementById("work").hidden = false;
+  document.body.style.overflow = "hidden";
+  panel.scrollTop = 0;
+  renderWorkResult();
+  var c = document.getElementById("work-close"); if (c) c.focus();
+  if (window.claude && typeof window.claude.use === "function"){
+    window.claude.use("sample").then(function(sm){ var b = document.getElementById("ai-btn"); if (sm && b && workOpen === key) b.hidden = false; }).catch(function(){});
+  }
+}
+function closeWork(){
+  if (aiCtl){ try { aiCtl.abort(); } catch(e){} aiCtl = null; }
+  var key = workOpen; workOpen = null;
+  document.getElementById("work").hidden = true;
+  document.body.style.overflow = "";
+  var back = key && document.querySelector('#dlg-box [data-act="work"][data-k="'+key+'"]');
+  if (back) back.focus();
+}
+function renderWorkResult(){
+  var el = document.getElementById("work-result"); if (!el || !workOpen) return;
+  var key = workOpen, passed = !!st.work[key];
+  if (!workResults){
+    el.innerHTML = passed ? '<p class="pass-tag">這份作業之前已經檢查合格了。改過內容的話，可以再檢查一次。</p>' : '<p class="hint">寫好之後按「檢查作業」，我會逐項檢查完成條件。</p>';
+    return;
+  }
+  var allOk = workResults.every(function(r){ return r.ok; });
+  var list = '<ul class="checks">'+workResults.map(function(r){
+    return '<li class="'+(r.ok ? "ok" : "bad")+'"><span class="mk" aria-hidden="true">'+(r.ok ? "✓" : "✗")+'</span><div><span>'+fmt(r.t)+'</span>'+(r.ok ? "" : '<span class="hint">提示：'+fmt(r.hint)+'</span>')+'</div></li>';
+  }).join("")+'</ul>';
+  var verdict;
+  if (allOk){
+    var next = "";
+    if (key.indexOf("boss-") === 0){
+      next = '<button class="btn red" data-act="close-work">回到 Boss 戰</button>';
+    } else {
+      var q = QUEST_INDEX[key].q;
+      if (st.done[key]) next = '<span class="pass-tag">任務已完成</span>';
+      else if (needsQuiz(key)) next = '<span class="hint">還差一步：先通過這一課的小測驗，就能領取任務 XP。</span><button class="btn sky small" data-act="lesson" data-q="'+key+'">去上課</button>';
+      else if (stageState(QUEST_INDEX[key].stage) !== "open") next = '<span class="hint">這個區域還沒解鎖。</span>';
+      else next = '<button class="btn green" data-act="toggle" data-q="'+key+'">完成任務 +'+q.xp+' XP</button>';
+    }
+    verdict = '<div class="verdict ok"><span class="px-label green">Pass</span><b>合格！所有條件都達成了。</b><div class="try-actions">'+next+'</div></div>';
+  } else {
+    var n = workResults.filter(function(r){ return !r.ok; }).length;
+    verdict = '<div class="verdict bad"><span class="px-label red">Not yet</span><b>還差 '+n+' 項，照著提示改改看，再檢查一次。</b></div>';
+  }
+  el.innerHTML = '<h3>檢查結果</h3>' + list + verdict;
+}
+document.addEventListener("input", function(e){
+  var t = e.target;
+  if (!t || t.id !== "work-code" || !workOpen) return;
+  var key = workOpen;
+  clearTimeout(workTimer);
+  workTimer = setTimeout(function(){
+    try { localStorage.setItem(draftKey(key), t.value); } catch(err){}
+    if (!WORK[key].mode) paint(document.getElementById("work-pv"), t.value);
+  }, 250);
+});
+document.addEventListener("keydown", function(e){
+  var t = e.target; if (!t || t.id !== "term-in" || !workOpen || !termState) return;
+  if (e.key === "Enter"){
+    e.preventDefault();
+    var line = t.value.trim(); t.value = "";
+    if (!line) return;
+    termRun(termState, line); termHist.push(line); termCursor = termHist.length;
+    try { localStorage.setItem(draftKey(workOpen), termHist.join("\n")); } catch(err){}
+    renderTerm();
+  } else if (e.key === "ArrowUp"){
+    e.preventDefault(); var cmds = termHist.filter(function(l){ return l !== "clear"; });
+    if (termCursor > 0){ termCursor--; t.value = termHist[termCursor] || ""; }
+  } else if (e.key === "ArrowDown"){
+    e.preventDefault(); if (termCursor < termHist.length){ termCursor++; t.value = termHist[termCursor] || ""; }
+  }
+});
+function askClaude(){
+  var key = workOpen; if (!key) return;
+  var code = workSource().slice(0, 6000);
+  var m = workMeta(key), results = workResults || runChecks(key, code);
+  var box = document.getElementById("work-ai"), out = document.getElementById("ai-text"), btn = document.getElementById("ai-btn");
+  box.hidden = false; out.textContent = "導師正在看你的作業…"; btn.disabled = true;
+  var prompt = "你是一位溫和、具體的前端程式導師，學生是完全零基礎、正在學 HTML/CSS 的初學者。\n" +
+    "任務：" + m.title + "\n要求：" + m.desc.replace(/`/g, "") + "\n完成條件：" + m.cond.replace(/`/g, "") + "\n" +
+    "自動檢查結果：\n" + results.map(function(r){ return (r.ok ? "[通過] " : "[未通過] ") + r.t.replace(/`/g, ""); }).join("\n") + "\n\n" +
+    "學生的作業內容：\n<<<\n" + code + "\n>>>\n\n" +
+    "請用繁體中文（台灣用語）回覆，總共 3 到 5 句，不要用標題或條列：先具體稱讚一個做得好的地方；如果有未通過的項目或常見錯誤，用提示的方式說明要改哪裡，不要直接給出完整答案；最後給一個可以再挑戰的小延伸。";
+  aiCtl = new AbortController();
+  window.claude.use("sample").then(function(sample){
+    if (!sample) throw {code:"unavailable"};
+    return sample(prompt, {modelTier:"quick", signal:aiCtl.signal, onText:function(p){ if (workOpen === key) out.textContent = p.text; }});
+  }).then(function(r){
+    if (workOpen === key) out.textContent = r.text;
+  }).catch(function(err){
+    if (workOpen !== key) return;
+    var code2 = err && err.code;
+    out.textContent = code2 === "not_granted" ? "沒有開啟 Claude 回饋的權限，所以這次沒辦法給回饋。自動檢查一樣可以用。"
+      : code2 === "rate_limited" ? "請求太頻繁了，等一下再試。"
+      : (err && err.text) ? err.text : "暫時拿不到回饋，等一下再試。自動檢查一樣可以用。";
+  }).then(function(){ aiCtl = null; if (btn) btn.disabled = false; });
+}

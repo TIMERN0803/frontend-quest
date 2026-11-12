@@ -1,0 +1,219 @@
+/* 主程式：處理所有按鈕點擊（事件委派）、雲端存檔，最後啟動遊戲。這個檔案要最後載入。 */
+"use strict";
+
+/* ---------- Actions ---------- */
+function commit(before){
+  st.updatedAt = Date.now();
+  saveLocal(); scheduleRemote();
+  var after = stats();
+  var b0 = earnedBadges(before), b1 = earnedBadges(after);
+  var fresh = BADGES.filter(function(b){ return b1[b.id] && !b0[b.id]; });
+  render();
+  return fresh;
+}
+
+document.addEventListener("click", function(e){
+  var el = e.target.closest("[data-act]");
+  if (!el){ var tid0 = e.target && e.target.id; if (tid0 === "lesson") closeLesson(); else if (tid0 === "clear") hideClear(); else if (tid0 === "dlg") closeDlg(); else if (tid0 === "work") closeWork(); return; }
+  if (el.disabled) return;
+  var act = el.getAttribute("data-act");
+  var before = stats();
+  if (act === "toggle"){
+    var id = el.getAttribute("data-q"), info = QUEST_INDEX[id];
+    if (!info || stageState(info.stage) !== "open") return;
+    if (st.done[id]) { delete st.done[id]; commit(before); toast("已取消完成：" + esc(info.q.t)); return; }
+    if (needsQuiz(id)) { if (lessonOpen !== id) openLesson(id); toast("先讀課程、通過小測驗，再回來完成任務"); return; }
+    if (WORK[id] && !st.work[id]) { if (workOpen !== id) openWork(id); toast("先在練功場通過檢查，再完成任務"); return; }
+    st.done[id] = today();
+    var fresh = commit(before);
+    var msg = '<span class="x">+'+info.q.xp+' XP</span> '+esc(info.q.t);
+    if (!before.todayActive) msg += " · 今天打卡成功";
+    if (stageDone(info.stage) === STAGES[info.stage].quests.length) msg += " · Boss 出現了！";
+    if (fresh.length) msg += " · 獲得徽章「"+esc(fresh[0].n)+"」";
+    sfx("quest");
+    toast(msg);
+  } else if (act === "boss"){
+    var i = +el.getAttribute("data-s"), sg = STAGES[i];
+    if (stageState(i) !== "open" || stageDone(i) !== sg.quests.length) return;
+    if (WORK[bossWorkKey(i)] && !st.work[bossWorkKey(i)]) { openWork(bossWorkKey(i)); return; }
+    var inp = document.getElementById("boss-link-"+i);
+    var link = inp ? inp.value.trim().slice(0, 300) : "";
+    st.bosses[sg.id] = {date: today(), link: link};
+    if (i+1 < STAGES.length) selected = i+1;
+    var fresh2 = commit(before);
+    var m = '<span class="x">+'+sg.boss.xp+' XP</span> 打敗 Boss「'+esc(sg.boss.t)+'」';
+    m += (i+1 < STAGES.length) ? " · 解鎖 Lv"+(i+1)+" "+esc(STAGES[i+1].name) : " · 恭喜畢業！";
+    if (fresh2.length) m += " · 獲得徽章「"+esc(fresh2[0].n)+"」";
+    sfx("boss");
+    closeDlg();
+    toast(m);
+    showClear(i);
+  } else if (act === "select" || act === "enter"){
+    selected = +el.getAttribute("data-s"); renderAdventure(); setView("adventure");
+  } else if (act === "region"){
+    selected = Math.max(0, Math.min(STAGES.length-1, selected + (+el.getAttribute("data-d")))); renderAdventure();
+  } else if (act === "view"){
+    if (el.getAttribute("data-v") === "adventure" && view !== "adventure"){ selected = currentStage(); renderAdventure(); }
+    setView(el.getAttribute("data-v"));
+  } else if (act === "quest"){
+    var qid = el.getAttribute("data-q"); if (QUEST_INDEX[qid]) selected = QUEST_INDEX[qid].stage;
+    openQuest(qid);
+  } else if (act === "bossdlg"){
+    openBoss(+el.getAttribute("data-s"));
+  } else if (act === "work"){
+    openWork(el.getAttribute("data-k"));
+  } else if (act === "close-work"){
+    closeWork();
+  } else if (act === "reset-work"){
+    var wk = workOpen; if (!wk) return;
+    try { localStorage.removeItem(draftKey(wk)); } catch(err){}
+    if (WORK[wk].mode === "terminal"){ termHist = []; termCursor = 0; termState = termNew(WORK[wk].scenario); renderTerm(); }
+    else { var ta2 = document.getElementById("work-code"); ta2.value = WORK[wk].start || ""; if (!WORK[wk].mode) paint(document.getElementById("work-pv"), ta2.value); }
+    workResults = null; renderWorkResult();
+  } else if (act === "ai-work"){
+    askClaude();
+  } else if (act === "check-work"){
+    var ck = workOpen; if (!ck) return;
+    var code = workSource();
+    try { localStorage.setItem(draftKey(ck), code); } catch(err){}
+    workResults = runChecks(ck, code);
+    var allOk = workResults.every(function(r){ return r.ok; });
+    if (allOk){
+      var first = !st.work[ck];
+      st.work[ck] = {date: today(), code: code.slice(0, 20000)};
+      commit(before);
+      sfx("correct");
+      if (first) toast("作業合格！" + (ck.indexOf("boss-") === 0 ? "可以打敗 Boss 了" : (needsQuiz(ck) ? "再通過課程測驗，就能完成任務" : "可以完成任務了")));
+    } else {
+      sfx("wrong");
+      renderWorkResult();
+    }
+    var wr = document.getElementById("work-result"); if (wr) wr.scrollIntoView({block:"nearest"});
+  } else if (act === "close-dlg"){
+    closeDlg();
+  } else if (act === "chest"){
+    var tinfo = todayInfo();
+    if (!tinfo.ready || tinfo.opened) return;
+    st.chest[today()] = true;
+    var fc = commit(before);
+    sfx("boss");
+    toast('<span class="x">+'+CHEST_XP+' XP</span> 打開每日寶箱！'+(fc.length ? " · 獲得徽章「"+esc(fc[0].n)+"」" : ""));
+  } else if (act === "mini"){
+    if (before.todayActive) return;
+    st.mini[today()] = true;
+    var fresh3 = commit(before);
+    sfx("mini");
+    toast('<span class="x">+'+MINI_XP+' XP</span> 迷你任務完成，連續天數保住了'+(fresh3.length ? " · 獲得徽章「"+esc(fresh3[0].n)+"」" : ""));
+  } else if (act === "music"){
+    toggleMusic();
+  } else if (act === "sound"){
+    soundOn = !soundOn;
+    try { localStorage.setItem("frontend-quest-sound", soundOn ? "on" : "off"); } catch(err){}
+    renderSoundBtn(); sfx("correct");
+  } else if (act === "clear-close"){
+    hideClear();
+  } else if (act === "lesson"){
+    openLesson(el.getAttribute("data-q"));
+  } else if (act === "close-lesson"){
+    closeLesson();
+  } else if (act === "try-reset"){
+    var tid = el.getAttribute("data-q"), ta = document.getElementById("try-"+tid);
+    if (ta && LESSONS[tid].tr){ ta.value = LESSONS[tid].tr.code; paint(document.getElementById("try-pv"), ta.value); }
+  } else if (act === "answer"){
+    var lid = lessonOpen; if (!lid) return;
+    var qi = +el.getAttribute("data-qi"), oi = +el.getAttribute("data-oi"), item = LESSONS[lid].quiz[qi];
+    if (quizSession.ok[qi]) return;
+    var fb = document.getElementById("qfb-"+qi);
+    if (oi === item.a){
+      quizSession.ok[qi] = 1;
+      el.classList.add("ok");
+      Array.prototype.forEach.call(el.parentNode.querySelectorAll(".qopt"), function(b){ b.disabled = true; });
+      fb.className = "qfb ok"; fb.innerHTML = "答對了！" + fmt(item.why);
+      sfx("correct");
+      if (Object.keys(quizSession.ok).length === LESSONS[lid].quiz.length && !st.quiz[lid]){
+        st.quiz[lid] = today();
+        var fq = commit(before);
+        var nc = (LESSONS[lid].cards||[]).length;
+        toast('<span class="x">+'+QUIZ_XP+' XP</span> 測驗通過'+(nc ? "，收集到 "+nc+" 張知識卡" : "")+(before.todayActive ? "" : " · 今天打卡成功")+(fq.length ? " · 獲得徽章「"+esc(fq[0].n)+"」" : ""));
+      } else refreshLesson();
+    } else {
+      el.classList.add("bad"); el.disabled = true;
+      fb.className = "qfb bad"; fb.textContent = "不太對，再想想看。";
+      sfx("wrong");
+    }
+  } else if (act === "reset"){
+    resetArmed = true; renderReset();
+  } else if (act === "reset-no"){
+    resetArmed = false; renderReset();
+  } else if (act === "reset-yes"){
+    resetArmed = false; st = blank(); st.updatedAt = Date.now(); selected = null;
+    saveLocal(); scheduleRemote(); render(); toast("進度已清除，從新手村重新出發");
+  }
+});
+
+/* ---------- Cloud save (per-viewer, private) ---------- */
+var docRef = null, writing = false, pending = false, writeTimer = null, slowTimer = null;
+function setSync(s){
+  var el = document.getElementById("sync");
+  el.setAttribute("data-s", s);
+  document.getElementById("sync-text").textContent = {
+    local:"進度存在這個瀏覽器", connecting:"正在連線到你的帳號…", cloud:"進度已同步到你的帳號",
+    slow:"暫時連不上雲端，進度先存在這個瀏覽器", error:"雲端存檔失敗，進度先存在這個瀏覽器"
+  }[s] || "";
+}
+function scheduleRemote(){
+  if (!docRef) return;
+  clearTimeout(writeTimer);
+  writeTimer = setTimeout(flush, 700);
+}
+function flush(){
+  if (!docRef) return;
+  if (writing){ pending = true; return; }
+  writing = true;
+  docRef.set({state: JSON.parse(JSON.stringify(st))}).then(function(){
+    setSync("cloud");
+  }, function(err){
+    if (err && err.code === "invalid_argument"){ docRef = null; setSync("local"); }
+    else setSync("error");
+  }).then(function(){
+    writing = false;
+    if (pending){ pending = false; flush(); }
+  });
+}
+function initCloud(){
+  if (!window.claude || typeof window.claude.use !== "function") return;
+  setSync("connecting");
+  Promise.all([window.claude.use("db"), window.claude.use("user")]).then(function(r){
+    var db = r[0], user = r[1];
+    if (!db || !user) { setSync("local"); return; }
+    return user.id().then(function(uid){
+      if (!uid) { setSync("local"); return; }
+      try { docRef = db.doc("data/users/" + uid + "/progress"); } catch(e){ docRef = null; setSync("local"); return; }
+      slowTimer = setTimeout(function(){ setSync("slow"); }, 10000);
+      var first = true;
+      docRef.onSnapshot(function(snap){
+        if (!snap.metadata.fromCache){ clearTimeout(slowTimer); }
+        if (snap.metadata.hasPendingWrites) return;
+        var remote = snap.exists ? normalize((snap.data()||{}).state) : null;
+        if (remote && remote.updatedAt > st.updatedAt){
+          st = remote; saveLocal(); render();
+        } else if (first && !snap.metadata.fromCache && hasProgress(st) && (!remote || remote.updatedAt < st.updatedAt)){
+          setTimeout(flush, 0);
+        }
+        if (!snap.metadata.fromCache){ first = false; setSync("cloud"); }
+      }, function(){
+        clearTimeout(slowTimer); docRef = null; setSync("local");
+      });
+    });
+  }).catch(function(){ setSync("local"); });
+}
+
+render();
+setView(validView(location.hash.slice(1)) ? location.hash.slice(1) : "world", true);
+renderSoundBtn();
+document.getElementById("music-vol").value = Math.round(musicVol * 100);
+document.getElementById("music-vol").addEventListener("input", function(e){ setMusicVol((+e.target.value) / 100); });
+renderMusicUI();
+armMusic();
+startMapAnim();
+initCloud();
