@@ -25,7 +25,7 @@ var BADGES = [
 
 /* ---------- State ---------- */
 var LS_KEY = "frontend-quest-log-v1";
-function blank(){ return {v:1, done:{}, bosses:{}, mini:{}, quiz:{}, chest:{}, work:{}, updatedAt:0}; }
+function blank(){ return {v:1, done:{}, bosses:{}, mini:{}, quiz:{}, chest:{}, work:{}, guide:{}, updatedAt:0}; }
 function normalize(x){
   var b = blank();
   if (!x || typeof x !== "object") return b;
@@ -35,12 +35,13 @@ function normalize(x){
   b.quiz = (x.quiz && typeof x.quiz === "object") ? x.quiz : {};
   b.chest = (x.chest && typeof x.chest === "object") ? x.chest : {};
   b.work = (x.work && typeof x.work === "object") ? x.work : {};
+  b.guide = (x.guide && typeof x.guide === "object") ? x.guide : {};
   b.updatedAt = typeof x.updatedAt === "number" ? x.updatedAt : 0;
   return b;
 }
 function loadLocal(){ try { var r = localStorage.getItem(LS_KEY); return r ? normalize(JSON.parse(r)) : blank(); } catch(e){ return blank(); } }
 function saveLocal(){ try { localStorage.setItem(LS_KEY, JSON.stringify(st)); } catch(e){} }
-function hasProgress(x){ return Object.keys(x.done).length + Object.keys(x.bosses).length + Object.keys(x.mini).length + Object.keys(x.quiz).length + Object.keys(x.chest).length + Object.keys(x.work).length > 0; }
+function hasProgress(x){ return Object.keys(x.done).length + Object.keys(x.bosses).length + Object.keys(x.mini).length + Object.keys(x.quiz).length + Object.keys(x.chest).length + Object.keys(x.work).length + Object.keys(x.guide).length > 0; }
 
 var st = loadLocal();
 var selected = null;
@@ -64,6 +65,7 @@ function stats(){
   Object.keys(st.quiz).forEach(function(id){ if (LESSONS[id]){ xp += QUIZ_XP; quizCount++; cardCount += (LESSONS[id].cards||[]).length; dates[st.quiz[id]] = 1; } });
   var chestCount = 0;
   Object.keys(st.chest).forEach(function(d){ xp += CHEST_XP; chestCount++; });
+  Object.keys(st.guide).forEach(function(id){ xp += GUIDE_XP; dates[st.guide[id]] = 1; });
   var miniCount = 0;
   Object.keys(st.mini).forEach(function(d){ xp += MINI_XP; miniCount++; dates[d] = 1; });
   var t = today();

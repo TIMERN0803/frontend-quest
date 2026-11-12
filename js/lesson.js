@@ -91,6 +91,7 @@ function lessonHTML(id){
     '<div class="lesson-bar"><span class="eyebrow">Lv'+info.stage+' '+esc(sg.name)+(q.day ? ' · '+q.day : "")+' · 課程</span>'+
       '<button class="btn ghost" data-act="close-lesson" id="lesson-close">關閉</button></div>'+
     '<div class="lsec"><h2 id="lesson-title">'+esc(q.t)+'</h2><p class="intro">'+fmt(L.intro)+'</p></div>'+
+    (GUIDES[id] ? '<div class="g-callout"><span>覺得太抽象？用白話和小練習，'+GUIDES[id].steps.length+' 個小步驟帶你一步步學。</span><button class="btn sky small" data-act="guide" data-q="'+id+'">一步步學</button></div>' : "")+
     '<div class="lsec">'+blocks+'</div>'+
     tryHTML+ quizHTML+
     '<section class="lsec" id="lesson-cards"></section>'+
@@ -154,5 +155,5 @@ document.addEventListener("input", function(e){
   tryTimer = setTimeout(function(){ paint(document.getElementById("try-pv"), t.value); }, 200);
 });
 document.addEventListener("keydown", function(e){
-  if (e.key === "Escape"){ if (!document.getElementById("clear").hidden) hideClear(); else if (lessonOpen) closeLesson(); else if (workOpen) closeWork(); else if (dlgState) closeDlg(); }
+  if (e.key === "Escape"){ if (!document.getElementById("clear").hidden) hideClear(); else if (guideOpen) closeGuide(); else if (lessonOpen) closeLesson(); else if (workOpen) closeWork(); else if (dlgState) closeDlg(); }
 });

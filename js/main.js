@@ -61,6 +61,36 @@ document.addEventListener("click", function(e){
     openQuest(qid);
   } else if (act === "bossdlg"){
     openBoss(+el.getAttribute("data-s"));
+  } else if (act === "guide"){
+    openGuide(el.getAttribute("data-q"));
+  } else if (act === "close-guide"){
+    closeGuide();
+  } else if (act === "guide-next"){
+    if (guideOpen && guideStep < GUIDES[guideOpen].steps.length - 1){ guideStep++; renderGuide(); }
+  } else if (act === "guide-prev"){
+    if (guideOpen && guideStep > 0){ guideStep--; renderGuide(); }
+  } else if (act === "guide-hint"){
+    var gs = GUIDES[guideOpen].steps[guideStep], gh = document.getElementById("g-hint");
+    if (gh) gh.innerHTML = gh.getAttribute("data-shown") ? "答案是：" + fmt("`" + gs.answer + "`") : "提示：" + fmt(gs.hint);
+    if (gh) gh.setAttribute("data-shown", "1");
+    el.textContent = "還是不會？看答案";
+  } else if (act === "guide-pick"){
+    var ps = GUIDES[guideOpen].steps[guideStep], pi = +el.getAttribute("data-i");
+    if (pi === ps.a){
+      guideSolved[guideStep] = true; sfx("correct");
+      el.classList.add("ok");
+      Array.prototype.forEach.call(el.parentNode.querySelectorAll(".qopt"), function(b){ b.disabled = true; });
+      revealPredict();
+    } else {
+      el.classList.add("bad"); el.disabled = true; sfx("wrong");
+      document.getElementById("g-fb").innerHTML = '<p class="hint">不太對，再想想看：瀏覽器會比較哪一條規則點名點得比較準確？</p>';
+    }
+  } else if (act === "guide-finish"){
+    var gid = guideOpen;
+    if (!st.guide[gid]){ st.guide[gid] = today(); commit(before); toast('<span class="x">+'+GUIDE_XP+' XP</span> 完成一步步學：'+esc(GUIDES[gid].title)); }
+    closeGuide();
+    if (lessonOpen) closeLesson();
+    if (WORK[gid] && stageState(QUEST_INDEX[gid].stage) !== "locked") openWork(gid);
   } else if (act === "work"){
     openWork(el.getAttribute("data-k"));
   } else if (act === "close-work"){
