@@ -119,8 +119,8 @@ function closeGuide(){
 }
 function readBlocks(s){
   var html = "";
-  if (s.code) html += '<pre class="code">' + hl(s.code) + '</pre>';
-  if (s.pv) html += '<span class="pv-label">畫面上會長這樣 ↓</span><div class="pv-host" id="g-pv"></div>';
+  if (s.code && !s.pvOnly) html += '<pre class="code">' + hl(s.code) + '</pre>';
+  if (s.pv) html += (s.pvOnly ? "" : '<span class="pv-label">畫面上會長這樣 ↓</span>') + '<div class="pv-host" id="g-pv"></div>';
   if (s.parts) html += '<div class="ltable-wrap"><table class="lt"><tbody>' + s.parts.map(function(r){ return '<tr><td>' + fmt(r[0]) + '</td><td>' + fmt(r[1]) + '</td></tr>'; }).join("") + '</tbody></table></div>';
   if (s.like) html += '<p class="g-like"><b>打個比方　</b>' + fmt(s.like) + '</p>';
   if (s.table) html += '<div class="ltable-wrap"><table class="lt"><thead><tr><th>' + esc((s.th || ["寫法","白話"])[0]) + '</th><th>' + esc((s.th || ["寫法","白話"])[1]) + '</th></tr></thead><tbody>' + s.table.map(function(r){ return '<tr><td>' + fmt(r[0]) + '</td><td>' + fmt(r[1]) + '</td></tr>'; }).join("") + '</tbody></table></div>';
