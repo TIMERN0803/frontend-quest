@@ -14,7 +14,8 @@ function commit(before){
 
 document.addEventListener("click", function(e){
   var el = e.target.closest("[data-act]");
-  if (!el){ var tid0 = e.target && e.target.id; if (tid0 === "lesson") closeLesson(); else if (tid0 === "clear") hideClear(); else if (tid0 === "dlg") closeDlg(); else if (tid0 === "work") closeWork(); return; }
+  // 點視窗外面的暗色區域不會關閉課程、練功場和任務視窗，避免誤觸；要關閉請按「關閉」或 X（鍵盤可按 Esc）。
+  if (!el){ if (e.target && e.target.id === "clear") hideClear(); return; }
   if (el.disabled) return;
   var act = el.getAttribute("data-act");
   var before = stats();
