@@ -312,7 +312,8 @@ function openWork(key){
     cheatHTML(key)+
     '<section class="lsec">'+editor+
       '<div class="try-actions"><button class="btn green" data-act="check-work">檢查作業</button>'+
-        '<button class="btn sky" data-act="ai-work" id="ai-btn" hidden>請 Claude 導師給回饋</button>'+
+        '<button class="btn sky" data-act="ai-work" id="ai-btn" hidden>看不出哪裡錯？問 Claude 導師</button>'+
+        '<button class="btn ghost small" data-act="copy-work">複製我的程式碼</button>'+
         '<button class="btn ghost small" data-act="reset-work">'+(mode === "terminal" ? "重新開始" : "還原起始內容")+'</button></div></section>'+
     '<section class="lsec" id="work-result" aria-live="polite"></section>'+
     '<section class="lsec" id="work-ai" hidden><h3>Claude 導師的回饋</h3><div class="ai-box" id="ai-text"></div></section>';
@@ -468,7 +469,9 @@ function askClaude(){
     "任務：" + m.title + "\n要求：" + m.desc.replace(/`/g, "") + "\n完成條件：" + m.cond.replace(/`/g, "") + "\n" +
     "自動檢查結果：\n" + results.map(function(r){ return (r.ok ? "[通過] " : "[未通過] ") + r.t.replace(/`/g, ""); }).join("\n") + "\n\n" +
     "學生的作業內容：\n<<<\n" + code + "\n>>>\n\n" +
-    "請用繁體中文（台灣用語）回覆，總共 3 到 5 句，不要用標題或條列：先具體稱讚一個做得好的地方；如果有未通過的項目或常見錯誤，用提示的方式說明要改哪裡，不要直接給出完整答案；最後給一個可以再挑戰的小延伸。";
+    (results.some(function(r){ return !r.ok; })
+      ? "學生卡住了，看不出哪裡錯。請用繁體中文（台灣用語）回覆，總共 3 到 6 句，不要用標題：先找出造成第一個「未通過」項目的原因，引用學生程式碼裡出問題的那一小段（用「」框起來），用白話說明為什麼不對、要往哪個方向改，不要直接給出完整答案；如果還有其他未通過的項目，最後一句簡短提醒下一個要注意什麼。語氣溫和，像在旁邊陪著寫。"
+      : "請用繁體中文（台灣用語）回覆，總共 3 到 5 句，不要用標題或條列：先具體稱讚一個做得好的地方；如果有常見錯誤或可以更好的寫法，用提示的方式說明；最後給一個可以再挑戰的小延伸。");
   aiCtl = new AbortController();
   window.claude.use("sample").then(function(sample){
     if (!sample) throw {code:"unavailable"};
