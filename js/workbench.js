@@ -105,13 +105,19 @@ WORK.d5 = { live:true, start:"<style>\n  /* 在這裡寫三條 CSS 規則，不�
   {t:"用後代選擇器 `ul li` 讓清單變粗體", ok:function(d, src, live){ var li = live.querySelector("ul li"); return /ul\s+li\s*(\{|,)/.test(cssOf(d)) && !!li && parseInt(getComputedStyle(li).fontWeight, 10) >= 600; }, hint:"`ul li { font-weight: bold; }`，ul 和 li 中間要空一格。"},
   {t:"沒有修改原本的 HTML", ok:function(d){ return d.querySelectorAll("p.note").length === 2 && !!d.querySelector("h1#title") && d.querySelectorAll("ul > li").length === 2 && !d.querySelector("[style]"); }, hint:"練習的是選擇器，所以 HTML 保持原樣，也不要用 style 屬性。"}
 ]};
-WORK.h1 = { start:"<!-- 不看課程，試著寫出一份完整的 HTML 文件骨架 -->\n", checks:[
-  {t:"第一行是 `<!DOCTYPE html>`", ok:function(d, src){ return /^\s*(<!--[\s\S]*?-->\s*)*<!doctype html>/i.test(src); }, hint:"文件最開頭要宣告 `<!DOCTYPE html>`。"},
-  {t:"有 `<html>`，而且寫了 `lang`", ok:function(d, src){ return /<html[^>]*\blang\s*=/i.test(src); }, hint:"`<html lang=\"zh-Hant\">`。"},
-  {t:"有 `<head>` 和 `</head>`", ok:function(d, src){ return /<head\s*>/i.test(src) && /<\/head>/i.test(src); }, hint:"設定類的東西放在 head 裡。"},
-  {t:"有 `<meta charset=\"UTF-8\">`", ok:function(d, src){ return /<meta[^>]*charset\s*=\s*["']?utf-8/i.test(src); }, hint:"少了它中文可能變亂碼。"},
-  {t:"`<title>` 裡有文字", ok:function(d, src){ return /<title>\s*[^<\s][^<]*<\/title>/i.test(src); }, hint:"分頁標題寫在 `<title>` 裡。"},
-  {t:"有 `<body>`，裡面有一個 `<h1>`", ok:function(d, src){ return /<body[^>]*>/i.test(src) && /<\/body>/i.test(src) && hasText(d.querySelector("body h1")); }, hint:"畫面上的內容放在 body 裡。"}
+/* 文件骨架不用背：起始內容就是 VS Code 打「! + Tab」自動產生的骨架，任務是把它改成自己的網頁 */
+var VSCODE_SKELETON = "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n  <meta charset=\"UTF-8\">\n  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">\n  <title>Document</title>\n</head>\n<body>\n\n</body>\n</html>\n";
+WORK.h1 = { draftVer:2, start:VSCODE_SKELETON, checks:[
+  {t:"把語言改成繁體中文：`lang=\"zh-Hant\"`", ok:function(d, src){ return /<html[^>]*\blang\s*=\s*["']zh-(hant|tw)["']/i.test(src); },
+   hint:"第二行的 `lang=\"en\"` 是英文，把 en 改成 zh-Hant。"},
+  {t:"把分頁名稱改成你自己的", ok:function(d, src){ var h = skHead(src); var m = h && /<title>([^<]*)<\/title>/i.exec(h); return !!m && m[1].trim().length > 0 && m[1].trim() !== "Document"; },
+   hint:"找到 `<title>Document</title>`，把 Document 改成你的網站名稱。title 在 head（信封）裡。"},
+  {t:"在 body 裡寫一個 `<h1>` 標題", ok:function(d, src){ var b = skBody(src); return b !== null && /<h1[^>]*>\s*\S[\s\S]*?<\/h1>/i.test(b); },
+   hint:"畫面上的內容要寫在 `<body>` 和 `</body>` 中間的空行，例如 `<h1>小明的網站</h1>`。"},
+  {t:"在 body 裡寫一段 `<p>` 介紹", ok:function(d, src){ var b = skBody(src); return b !== null && /<p[^>]*>\s*\S[\s\S]*?<\/p>/i.test(b); },
+   hint:"在標題下面加一行 `<p>…</p>`。"},
+  {t:"骨架的其他部分都還在", ok:function(d, src){ return /^\s*<!doctype html>/i.test(src) && /<meta[^>]*charset\s*=\s*["']?utf-8/i.test(src) && skHead(src) !== null && skBody(src) !== null && /<\/html>/i.test(src); },
+   hint:"有一部分骨架被刪掉了。按「還原起始內容」重來，只改需要改的地方就好。"}
 ]};
 WORK.h2 = { mode:"text", preview:'<h3>寶藏地圖</h3>\n<p>這一頁藏著一句密語。畫面上看不到，但開發者工具看得到。</p>\n<span hidden data-secret="OWL-7319">密語藏在這裡</span>\n<p>提示：找一個有 <code>data-secret</code> 屬性的 <code>span</code>。</p>',
   start:"密語：\n標題標籤：\n", checks:[
@@ -249,7 +255,7 @@ function renderTerm(){
   out.scrollTop = out.scrollHeight;
 }
 
-function draftKey(key){ return "frontend-quest-draft-" + key; }
+function draftKey(key){ return "frontend-quest-draft-" + key + (WORK[key] && WORK[key].draftVer ? "-v" + WORK[key].draftVer : ""); }
 function loadDraft(key){
   try { var d = localStorage.getItem(draftKey(key)); if (d != null) return d; } catch(e){}
   if (st.work[key] && st.work[key].code) return st.work[key].code;
@@ -293,6 +299,7 @@ function openWork(key){
   panel.innerHTML =
     '<div class="lesson-bar"><span class="eyebrow">練功場 · '+esc(m.label)+'</span><button class="btn ghost" data-act="close-work" id="work-close">關閉</button></div>'+
     '<div class="lsec"><h2 id="work-title">'+esc(m.title)+'</h2><p class="intro">'+fmt(m.desc)+'</p><p class="hint">完成條件：'+fmt(m.cond)+'</p></div>'+
+    cheatHTML(key)+
     '<section class="lsec">'+editor+
       '<div class="try-actions"><button class="btn green" data-act="check-work">檢查作業</button>'+
         '<button class="btn sky" data-act="ai-work" id="ai-btn" hidden>請 Claude 導師給回饋</button>'+
@@ -311,6 +318,18 @@ function openWork(key){
   if (window.claude && typeof window.claude.use === "function"){
     window.claude.use("sample").then(function(sm){ var b = document.getElementById("ai-btn"); if (sm && b && workOpen === key) b.hidden = false; }).catch(function(){});
   }
+}
+/* 小抄：練功場裡隨時可以打開這一課的知識卡，不用靠記憶 */
+function cheatHTML(key){
+  var cards = [];
+  if (key.indexOf("boss-") === 0){
+    var idx = STAGES.map(function(s){ return s.id; }).indexOf(key.slice(5));
+    STAGES[idx].quests.forEach(function(q){ if (LESSONS[q.id]) cards = cards.concat(LESSONS[q.id].cards || []); });
+  } else if (LESSONS[key]) cards = LESSONS[key].cards || [];
+  if (!cards.length) return "";
+  return '<details class="cheat"' + (key === "h1" ? " open" : "") + '><summary>小抄：這一課的重點（' + cards.length + ' 張知識卡）</summary>' +
+    '<p class="hint">不用背，忘記的時候打開來看。寫程式的人也是一直在查資料。</p><div class="kcards">' +
+    cards.map(function(c){ return '<div class="kcard"><span class="kt">' + esc(c.k) + '</span><span class="km">' + esc(c.m) + '</span></div>'; }).join("") + '</div></details>';
 }
 function closeWork(){
   if (aiCtl){ try { aiCtl.abort(); } catch(e){} aiCtl = null; }
