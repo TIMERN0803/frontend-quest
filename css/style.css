@@ -231,6 +231,7 @@ button.kcard:hover{box-shadow:inset 0 0 0 2px var(--gold)}
 .lesson{position:fixed;inset:0;z-index:30;background:var(--scrim);display:flex;justify-content:center}
 .lesson[hidden]{display:none}
 .lesson-panel{width:100%;max-width:880px;height:100%;overflow-y:auto;background:var(--panel);border-left:3px solid var(--edge);border-right:3px solid var(--edge);padding-top:calc(14px + env(safe-area-inset-top,0px));padding-bottom:calc(48px + env(safe-area-inset-bottom,0px));padding-left:max(20px,env(safe-area-inset-left,0px));padding-right:max(20px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:22px}
+.lesson-panel > *{flex-shrink:0}
 .lesson-bar{position:sticky;top:calc(-14px - env(safe-area-inset-top,0px));margin-top:calc(-14px - env(safe-area-inset-top,0px));padding-top:calc(14px + env(safe-area-inset-top,0px));padding-bottom:10px;background:var(--panel);border-bottom:3px solid var(--edge);display:flex;justify-content:space-between;align-items:center;gap:12px;z-index:2}
 .lesson-bar .eyebrow{font-family:var(--font-px);font-size:9px;color:var(--gold);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.8}
 .lesson h2{font-size:26px;font-weight:900}
@@ -295,6 +296,29 @@ table.lt td:first-child{white-space:nowrap}
 .term-in input:focus-visible{outline:none}
 .term-in:focus-within{box-shadow:inset 0 0 0 2px var(--gold)}
 .ai-box{background:var(--panel-2);border:3px solid var(--edge);padding:14px 16px;font-size:15px;line-height:1.8;white-space:pre-wrap;max-width:70ch}
+
+/* ---------- 一步步學 ---------- */
+.g-callout{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding:12px 14px;background:var(--panel-2);border:3px solid var(--edge);box-shadow:inset 0 0 0 2px var(--sky);font-size:14.5px}
+.g-prog{display:flex;flex-direction:column;gap:8px}
+.g-say{font-size:17px;line-height:1.85;max-width:62ch}
+.g-say strong{color:var(--gold)}
+.g-like{background:var(--gold-soft);border:2px solid var(--edge);padding:12px 16px;font-size:15.5px;line-height:1.8;max-width:65ch}
+.g-like b{color:var(--gold)}
+.g-like strong{color:var(--gold)}
+.g-lab{display:flex;flex-direction:column;gap:8px}
+.g-lab input{font-family:var(--font-mono);font-size:18px;padding:12px 14px;background:var(--code-bg);color:var(--gold);border:3px solid var(--edge);box-shadow:inset 0 0 0 2px var(--line);max-width:420px}
+.g-lab input:focus-visible{outline:none;box-shadow:inset 0 0 0 2px var(--gold)}
+.g-status{font-size:14px;color:var(--muted)}
+.scene{background:#fff;color:#1a1a1a;border:3px solid var(--edge);padding:12px;display:flex;flex-direction:column;gap:8px}
+.scene .el{border:2px solid #C9D0DE;background:#F6F8FB;padding:6px 10px 8px;display:flex;flex-direction:column;gap:6px;transition:background .15s,border-color .15s}
+.scene .el .nm{font-family:var(--font-mono);font-size:12px;color:#5B6A8A}
+.scene .el .tx{font-size:15px}
+.scene .el.hit{background:#FFF1C2;border-color:#E0A800;box-shadow:0 0 0 3px #FFC94A}
+.scene .el.hit > .nm{color:#7A5200;font-weight:700}
+.g-fb:empty{display:none}
+.g-fb .verdict{flex-direction:row;flex-wrap:wrap;align-items:baseline;gap:10px}
+.g-nav{display:flex;justify-content:space-between;gap:10px;padding-top:8px;border-top:3px solid var(--edge)}
+.qq{font-size:16px}
 
 /* ---------- Responsive ---------- */
 @media (max-width:1000px){

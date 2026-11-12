@@ -289,7 +289,7 @@ function renderDlg(){
     if (L){
       steps += '<li class="step '+(passed ? "ok" : "cur")+'"><span class="num">'+(passed ? "OK" : k)+'</span><div class="sb">'+
         '<span class="st">學習課程</span><span class="cond">讀觀念說明、在練習區試寫，最後通過小測驗。</span>'+
-        '<div class="row"><button class="btn sky small" data-act="lesson" data-q="'+id+'">'+(passed ? "複習課程" : "開始學習")+'</button>'+
+        '<div class="row">'+(GUIDES[id] ? '<button class="btn small" data-act="guide" data-q="'+id+'">一步步學'+(st.guide[id] ? "（已完成）" : "（推薦）")+'</button>' : "")+'<button class="btn sky small" data-act="lesson" data-q="'+id+'">'+(passed ? "複習課程" : "開始學習")+'</button>'+
         (passed ? '<span class="pass-tag">測驗通過 +'+QUIZ_XP+' XP'+((L.cards||[]).length ? "，收集 "+L.cards.length+" 張知識卡" : "")+'</span>' : '<span class="hint">+'+QUIZ_XP+' XP</span>')+'</div></div></li>';
       k++;
     }
