@@ -159,7 +159,7 @@ document.addEventListener("click", function(e){
     closeLesson();
   } else if (act === "try-reset"){
     var tid = el.getAttribute("data-q"), ta = document.getElementById("try-"+tid);
-    if (ta && LESSONS[tid].tr){ ta.value = LESSONS[tid].tr.code; paint(document.getElementById("try-pv"), ta.value); }
+    if (ta && LESSONS[tid].tr){ ta.value = LESSONS[tid].tr.code; paint(document.getElementById("try-pv"), ta.value); updateTryGoals(); }
   } else if (act === "answer"){
     var lid = lessonOpen; if (!lid) return;
     var qi = +el.getAttribute("data-qi"), oi = +el.getAttribute("data-oi"), item = LESSONS[lid].quiz[qi];
