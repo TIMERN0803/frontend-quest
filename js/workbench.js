@@ -119,10 +119,19 @@ WORK.h1 = { draftVer:2, start:VSCODE_SKELETON, checks:[
   {t:"骨架的其他部分都還在", ok:function(d, src){ return /^\s*<!doctype html>/i.test(src) && /<meta[^>]*charset\s*=\s*["']?utf-8/i.test(src) && skHead(src) !== null && skBody(src) !== null && /<\/html>/i.test(src); },
    hint:"有一部分骨架被刪掉了。按「還原起始內容」重來，只改需要改的地方就好。"}
 ]};
-WORK.h2 = { mode:"text", preview:'<h3>寶藏地圖</h3>\n<p>這一頁藏著一句密語。畫面上看不到，但開發者工具看得到。</p>\n<span hidden data-secret="OWL-7319">密語藏在這裡</span>\n<p>提示：找一個有 <code>data-secret</code> 屬性的 <code>span</code>。</p>',
+/* 開發者工具尋寶：密語放在「看得到的寶箱」上，在寶箱上按右鍵 → 檢查，開發者工具就會直接跳到那一行 */
+WORK.h2 = { mode:"text",
+  preview:'<h3>寶藏地圖</h3>\n<p>密語不在畫面上，而是寫在寶箱的程式碼裡。</p>\n<div data-secret="OWL-7319" style="display:inline-block;padding:14px 20px;background:#c8873a;color:#fff;border:4px solid #5a3a12;font-weight:700;font-size:18px">寶箱：在我身上按右鍵 → 檢查</div>',
+  howto:[
+    "這一題要用電腦做（手機沒有開發者工具）。",
+    "在右邊預覽裡的 **寶箱** 上按 **滑鼠右鍵**，選 **「檢查」**（英文是 Inspect）。Mac 的觸控板是兩指一起按。",
+    "開發者工具會打開，而且 **自動跳到寶箱那一行**，那一行會被反白。",
+    "在反白的那一行裡找 `data-secret=\"…\"`，引號裡面就是密語，把它寫在下面。",
+    "再用同樣的方法，在 **「寶藏地圖」** 這幾個字上按右鍵 → 檢查，看反白那一行開頭是哪個標籤。"
+  ],
   start:"密語：\n標題標籤：\n", checks:[
-  {t:"找到藏起來的密語", ok:function(d, src){ return /密語[：:]\s*OWL-?7319/i.test(src); }, hint:"在電腦上按 F12，用 Elements 面板展開右邊預覽區的 `#shadow-root`，找有 `data-secret` 的 `<span>`。"},
-  {t:"說出標題用的是哪個標籤", ok:function(d, src){ return /標題標籤[：:]\s*<?\s*h3\s*>?/i.test(src); }, hint:"用 Elements 面板左上角的選取工具，點預覽裡的「寶藏地圖」。"}
+  {t:"找到寶箱上的密語", ok:function(d, src){ return /密語[：:]\s*OWL-?7319/i.test(src); }, hint:"在寶箱上按右鍵 → 檢查，反白的那一行裡有 `data-secret=\"…\"`，密語是引號裡面那串英文和數字。"},
+  {t:"說出標題用的是哪個標籤", ok:function(d, src){ return /標題標籤[：:]\s*<?\s*h3\s*>?/i.test(src); }, hint:"在「寶藏地圖」上按右鍵 → 檢查，反白那一行開頭的 `<` 後面就是標籤名稱，例如 h1、h2……"}
 ]};
 WORK.h6 = { mode:"terminal", scenario:{inited:false, remote:false, commits:0, files:{"index.html":"new"}}, checks:[
   {t:"用 `git init` 建立 repository", ok:function(s){ return s.inited; }, hint:"第一步輸入 `git init`。"},
@@ -287,6 +296,7 @@ function openWork(key){
       '<div class="term-in"><span aria-hidden="true">$</span><input id="term-in" type="text" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="輸入指令" placeholder="例如 git init"></div>';
   } else if (mode === "text"){
     editor = '<h3>'+(w.preview ? "寫下你的答案" : "寫下你的回顧")+'</h3>'+
+      (w.howto ? '<ol class="howto">' + w.howto.map(function(t){ return '<li>' + fmt(t) + '</li>'; }).join("") + '</ol>' : "")+
       '<div class="'+(w.preview ? "try" : "")+'"><textarea id="work-code" class="work-input" spellcheck="false" aria-label="作業內容">'+esc(loadDraft(key))+'</textarea>'+
       (w.preview ? '<div class="pv-host" id="work-pv" aria-label="要調查的頁面"></div>' : "")+'</div>';
   } else {
