@@ -30,7 +30,10 @@ frontend-quest/
     ├── state.js      規則與進度：XP 數值、徽章、存檔格式、統計
     ├── ui.js         畫面：HUD、地圖、冒險路線、任務對話框、圖鑑
     ├── lesson.js     課程面板：練習區預覽、小測驗
-    ├── guide.js      一步步學：用白話和小練習把觀念拆成小步驟（例如「選擇器 = 點名」）
+    ├── guide.js      一步步學的引擎，以及第一套「選擇器 = 點名」
+    ├── guides-lv0.js  Lv0 各單元的一步步學
+    ├── guides-lv1.js  Lv1 各單元的一步步學
+    ├── guides-lv2.js  Lv2 各單元的一步步學
     ├── workbench.js  練功場：自動檢查規則、模擬 Git 終端機
     ├── exercises-lv2.js  Lv2 的練功場題目（用真的排版結果檢查 CSS）
     ├── audio.js      音效與背景音樂（Web Audio 即時合成）
@@ -46,7 +49,7 @@ frontend-quest/
 | 新增或修改任務 | `js/curriculum.js` 的 `STAGES` |
 | 幫任務加課程和小測驗 | `js/lessons.js` 的 `LESSONS`，key 用任務的 `id`；新的關卡可以像 `lessons-lv2.js` 一樣另開檔案 |
 | 幫任務加練功場檢查 | `js/workbench.js` 的 `WORK`，key 用任務的 `id`；Lv2 的題目在 `exercises-lv2.js` |
-| 幫任務加「一步步學」 | `js/guide.js` 的 `GUIDES`，key 用任務的 `id`；步驟有三種：`read`（說明）、`lab`（輸入選擇器、方框即時亮起）、`predict`（先猜結果再看畫面） |
+| 幫任務加「一步步學」 | `js/guide.js` 的 `GUIDES`，key 用任務的 `id`；步驟有六種：`read`（說明）、`lab`（輸入選擇器、方框即時亮起）、`predict`（先猜再看）、`play`（按按看不同寫法）、`code`（寫寫看，達成目標自動過關）、`term`（模擬終端機） |
 | 新增成就徽章 | `js/state.js` 的 `BADGES` |
 | 改顏色或字體 | `css/style.css` 最上面的 `:root` 變數 |
 

@@ -51,12 +51,12 @@ var GUIDES = {
     { kind:"predict", t:"兩條規則點到同一個人，聽誰的？",
       say:"現在把「做什麼」接回來。下面兩條規則都會點到第一段（它是 p，也有 note 貼紙），但一條說藍色、一條說藍綠色。",
       code:"<style>\n  p { color: blue; }\n  .note { color: teal; }\n</style>\n<p class=\"note\">重點：我有 note 貼紙</p>\n<p>普通段落</p>",
-      q:"第一段最後會是什麼顏色？", o:["藍色","藍綠色（teal）","兩種顏色混在一起","黑色"], a:1,
+      q:"第一段最後會是什麼顏色？", o:["藍色","藍綠色（teal）","兩種顏色混在一起","黑色"], a:1, retry:"再想想看：哪一條規則點名點得比較準確？",
       ok:"瀏覽器會比較誰點得比較 **具體**：叫名字（p）最籠統，叫貼紙（.note）比較具體，叫身分證（#id）最具體。所以 .note 贏了。這個比較規則叫做「權重」（specificity）。" },
     { kind:"predict", t:"一樣具體的時候呢？",
       say:"如果兩條規則一樣具體，例如都是用貼紙點名：",
       code:"<style>\n  .note { color: red; }\n  .note { color: green; }\n</style>\n<p class=\"note\">我會是什麼顏色？</p>",
-      q:"最後是什麼顏色？", o:["紅色","綠色","看瀏覽器心情","兩條都不生效"], a:1,
+      q:"最後是什麼顏色？", o:["紅色","綠色","看瀏覽器心情","兩條都不生效"], a:1, retry:"兩條一樣具體時，看誰寫在後面。",
       ok:"一樣具體時，**寫在後面的贏**。CSS 的第一個字 C 就是 Cascading（層疊），意思就是規則像水一樣一層一層往下，後面的蓋過前面的。" },
     { kind:"read", t:"整理一下：點名的符號表",
       say:"恭喜你走完了！把今天學的整理成一張表，之後忘記了回來看就好：",
@@ -65,12 +65,14 @@ var GUIDES = {
   ]}
 };
 
-var guideOpen = null, guideStep = 0, guideSolved = {}, guideTimer = null, guideDoc = null, guideBoxes = [];
+var guideOpen = null, guideStep = 0, guideSolved = {}, guideTimer = null, guideDoc = null, guideBoxes = [], guideTried = {}, guideTerm = null;
 
 function sceneLabel(el){
   var s = "<" + el.tagName.toLowerCase();
   if (el.id) s += ' id="' + el.id + '"';
   if (el.getAttribute("class")) s += ' class="' + el.getAttribute("class") + '"';
+  if (el.getAttribute("href")) s += ' href="' + el.getAttribute("href") + '"';
+  if (el.getAttribute("type")) s += ' type="' + el.getAttribute("type") + '"';
   return s + ">";
 }
 function sceneHTML(el){
@@ -88,10 +90,22 @@ function pick(sel){
   try { return {list: Array.prototype.slice.call(guideDoc.body.querySelectorAll(sel))}; } catch(e){ return {error:true}; }
 }
 function sameSet(a, b){ return a.length === b.length && a.every(function(x){ return b.indexOf(x) >= 0; }); }
+/* 在畫面外用指定寬度排版一次，給「寫寫看」檢查 media query 用 */
+function guideAt(src, W, hosts){
+  var h = document.createElement("div");
+  h.style.cssText = "position:absolute;left:-99999px;top:0;width:" + W + "px;visibility:hidden";
+  document.body.appendChild(h); hosts.push(h);
+  var r = h.attachShadow({mode:"open"});
+  r.innerHTML = '<style>:host{display:block}.pv{all:initial;display:block;box-sizing:border-box;width:' + W + 'px;font-family:system-ui,sans-serif;color:#1a1a1a;background:#fff;padding:14px 16px;line-height:1.5;font-size:16px}</style><div class="pv">' + prepSrc(src, W) + '</div>';
+  return r;
+}
+function okBox(text){ return '<div class="verdict ok"><span class="px-label green">Nice</span><span>' + fmt(text) + '</span></div>'; }
+function enableNext(){ var nx = document.getElementById("g-next"); if (nx) nx.disabled = false; }
+function markSolved(){ if (!guideSolved[guideStep]){ guideSolved[guideStep] = true; sfx("correct"); } enableNext(); }
 
 function openGuide(id){
   if (!GUIDES[id]) return;
-  guideOpen = id; guideStep = 0; guideSolved = {};
+  guideOpen = id; guideStep = 0; guideSolved = {}; guideTried = {};
   document.getElementById("guide").hidden = false;
   document.body.style.overflow = "hidden";
   renderGuide();
@@ -103,6 +117,17 @@ function closeGuide(){
   var back = id && document.querySelector('[data-act="guide"][data-q="' + id + '"]');
   if (back) back.focus();
 }
+function readBlocks(s){
+  var html = "";
+  if (s.code) html += '<pre class="code">' + hl(s.code) + '</pre>';
+  if (s.pv) html += '<span class="pv-label">畫面上會長這樣 ↓</span><div class="pv-host" id="g-pv"></div>';
+  if (s.parts) html += '<div class="ltable-wrap"><table class="lt"><tbody>' + s.parts.map(function(r){ return '<tr><td>' + fmt(r[0]) + '</td><td>' + fmt(r[1]) + '</td></tr>'; }).join("") + '</tbody></table></div>';
+  if (s.like) html += '<p class="g-like"><b>打個比方　</b>' + fmt(s.like) + '</p>';
+  if (s.table) html += '<div class="ltable-wrap"><table class="lt"><thead><tr><th>' + esc((s.th || ["寫法","白話"])[0]) + '</th><th>' + esc((s.th || ["寫法","白話"])[1]) + '</th></tr></thead><tbody>' + s.table.map(function(r){ return '<tr><td>' + fmt(r[0]) + '</td><td>' + fmt(r[1]) + '</td></tr>'; }).join("") + '</tbody></table></div>';
+  if (s.after) html += s.after.split("\n\n").map(function(p){ return '<p class="g-say">' + fmt(p) + '</p>'; }).join("");
+  if (s.scene) html += (s.sceneNote ? '<p class="hint">' + fmt(s.sceneNote) + '</p>' : "") + renderScene(s.scene);
+  return html;
+}
 function renderGuide(){
   var G = GUIDES[guideOpen], s = G.steps[guideStep], n = G.steps.length;
   var solved = s.kind === "read" || !!guideSolved[guideStep];
@@ -111,30 +136,50 @@ function renderGuide(){
   html += '<div class="g-prog"><span class="px-label gold">Step ' + (guideStep + 1) + ' / ' + n + '</span><div class="xpbar gold"><b style="width:' + Math.round((guideStep + 1) / n * 100) + '%"></b></div></div>';
   html += '<div class="lsec"><h2 id="guide-title">' + esc(s.t) + '</h2><p class="g-say">' + fmt(s.say) + '</p></div>';
   if (s.kind === "read"){
-    if (s.code) html += '<pre class="code">' + hl(s.code) + '</pre>';
-    if (s.parts) html += '<div class="ltable-wrap"><table class="lt"><tbody>' + s.parts.map(function(r){ return '<tr><td>' + fmt(r[0]) + '</td><td>' + fmt(r[1]) + '</td></tr>'; }).join("") + '</tbody></table></div>';
-    if (s.like) html += '<p class="g-like"><b>打個比方　</b>' + fmt(s.like) + '</p>';
-    if (s.table) html += '<div class="ltable-wrap"><table class="lt"><thead><tr><th>寫法</th><th>白話</th></tr></thead><tbody>' + s.table.map(function(r){ return '<tr><td>' + fmt(r[0]) + '</td><td>' + fmt(r[1]) + '</td></tr>'; }).join("") + '</tbody></table></div>';
-    if (s.after) html += s.after.split("\n\n").map(function(p){ return '<p class="g-say">' + fmt(p) + '</p>'; }).join("");
-    if (s.scene) html += renderScene(s.scene);
+    html += readBlocks(s);
   } else if (s.kind === "lab"){
     html += '<div class="g-lab"><label class="px-label" for="guide-sel">你的選擇器</label>' +
       '<input id="guide-sel" type="text" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="在這裡輸入選擇器" value="' + esc(guideSolved[guideStep] ? s.answer : "") + '">' +
       '<p class="g-status" id="g-status" aria-live="polite"></p></div>' + renderScene(s.scene) +
       '<div class="g-fb" id="g-fb"></div>' +
       '<div class="try-actions"><button class="btn ghost small" data-act="guide-hint">給我提示</button><span class="hint" id="g-hint"></span></div>';
-  } else {
-    html += '<pre class="code">' + hl(s.code) + '</pre><p class="qq"><b>' + esc(s.q) + '</b></p><div class="qopts">' +
+  } else if (s.kind === "predict"){
+    if (s.like) html += '<p class="g-like"><b>打個比方　</b>' + fmt(s.like) + '</p>';
+    if (s.code) html += '<pre class="code">' + hl(s.code) + '</pre>';
+    html += '<p class="qq"><b>' + fmt(s.q) + '</b></p><div class="qopts">' +
       s.o.map(function(o, i){ return '<button class="qopt' + (guideSolved[guideStep] && i === s.a ? " ok" : "") + '" data-act="guide-pick" data-i="' + i + '"' + (guideSolved[guideStep] ? " disabled" : "") + '>' + fmt(o) + '</button>'; }).join("") +
       '</div><div class="g-fb" id="g-fb"></div><div class="pv-host" id="g-pv" hidden></div>';
+  } else if (s.kind === "play"){
+    var tried = guideTried[guideStep] || {};
+    html += '<div class="g-play" role="group" aria-label="試試不同的寫法">' + s.options.map(function(o, i){
+      return '<button class="btn ghost small" data-act="guide-play" data-i="' + i + '" aria-pressed="false">' + (tried[i] ? "✓ " : "") + esc(o.label) + '</button>';
+    }).join("") + '</div>' +
+      '<pre class="code" id="g-play-code"></pre><span class="pv-label" id="g-play-w">畫面上會長這樣 ↓</span><div class="pv-host" id="g-pv"></div>' +
+      '<div class="g-fb" id="g-fb"></div><p class="hint" id="g-play-left"></p>';
+  } else if (s.kind === "code"){
+    html += '<p class="g-goal"><span class="px-label gold">Goal</span><span>' + fmt(s.goal) + '</span></p>' +
+      '<div class="try"><textarea id="g-code" class="try-input-g" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="寫寫看">' + esc(guideSolved[guideStep] && s.answer ? s.answer : s.start || "") + '</textarea>' +
+      '<div class="pv-host" id="g-pv" aria-label="預覽"></div></div>' +
+      '<div class="g-fb" id="g-fb"></div>' +
+      '<div class="try-actions"><button class="btn ghost small" data-act="guide-hint">給我提示</button><span class="hint" id="g-hint"></span></div>';
+  } else if (s.kind === "term"){
+    html += '<p class="g-goal"><span class="px-label gold">Goal</span><span>' + fmt(s.goal) + '</span></p>' +
+      '<div class="term" id="g-term-out" aria-live="polite"></div>' +
+      '<div class="term-in"><span aria-hidden="true">$</span><input id="g-term-in" type="text" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="輸入指令" placeholder="輸入 help 看可以用的指令"></div>' +
+      '<div class="g-fb" id="g-fb"></div>' +
+      '<div class="try-actions"><button class="btn ghost small" data-act="guide-hint">給我提示</button><span class="hint" id="g-hint"></span></div>';
   }
   html += '<div class="g-nav"><button class="btn ghost" data-act="guide-prev"' + (guideStep === 0 ? " disabled" : "") + '>上一步</button>' +
-    (last ? '<button class="btn green" data-act="guide-finish" id="g-next">完成，去練功場</button>'
+    (last ? '<button class="btn green" data-act="guide-finish" id="g-next"' + (solved ? "" : " disabled") + '>' + (WORK[guideOpen] ? "完成，去練功場" : "完成") + '</button>'
           : '<button class="btn" data-act="guide-next" id="g-next"' + (solved ? "" : " disabled") + '>下一步</button>') + '</div>';
   var panel = document.getElementById("guide-panel");
   panel.innerHTML = html; panel.scrollTop = 0;
+  if (s.kind === "read" && s.pv) paint(document.getElementById("g-pv"), s.code);
   if (s.kind === "lab"){ updateLab(); var inp = document.getElementById("guide-sel"); if (inp) inp.focus(); }
   else if (s.kind === "predict" && guideSolved[guideStep]) revealPredict();
+  else if (s.kind === "play") playOption(guideTried[guideStep] ? +Object.keys(guideTried[guideStep]).pop() : 0, true);
+  else if (s.kind === "code") updateCode();
+  else if (s.kind === "term"){ guideTerm = termNew(s.scenario); renderGuideTerm(); var ti = document.getElementById("g-term-in"); if (ti) ti.focus(); }
   else { var c = document.getElementById("guide-close"); if (c) c.focus(); }
 }
 function updateLab(){
@@ -147,21 +192,62 @@ function updateLab(){
   r.list.forEach(function(el){ var i = guideBoxes.indexOf(el); if (i >= 0) document.querySelector('#g-scene .el[data-i="' + i + '"]').classList.add("hit"); });
   status.textContent = "選到 " + r.list.length + " 個元素";
   var target = pick(s.answer).list;
-  if (sameSet(r.list, target)){
-    fb.innerHTML = '<div class="verdict ok"><span class="px-label green">Nice</span><span>' + fmt(s.ok) + '</span></div>';
-    if (!guideSolved[guideStep]){ guideSolved[guideStep] = true; sfx("correct"); }
-    var nx = document.getElementById("g-next"); if (nx) nx.disabled = false;
-  } else {
-    fb.innerHTML = '<p class="hint">還不太對：目標是選到 ' + target.length + ' 個，你現在選到 ' + r.list.length + ' 個。</p>';
-  }
+  if (sameSet(r.list, target)){ fb.innerHTML = okBox(s.ok); markSolved(); }
+  else fb.innerHTML = '<p class="hint">還不太對：目標是選到 ' + target.length + ' 個，你現在選到 ' + r.list.length + ' 個。</p>';
 }
 function revealPredict(){
   var s = GUIDES[guideOpen].steps[guideStep];
-  document.getElementById("g-fb").innerHTML = '<div class="verdict ok"><span class="px-label green">Nice</span><span>' + fmt(s.ok) + '</span></div><span class="pv-label">實際畫面 ↓</span>';
-  var pv = document.getElementById("g-pv"); pv.hidden = false; paint(pv, s.code);
-  var nx = document.getElementById("g-next"); if (nx) nx.disabled = false;
+  var showPv = s.code && /</.test(s.code) && !s.noPv;
+  document.getElementById("g-fb").innerHTML = okBox(s.ok) + (showPv ? '<span class="pv-label">實際畫面 ↓</span>' : "");
+  if (showPv){ var pv = document.getElementById("g-pv"); pv.hidden = false; paint(pv, s.code, s.width ? {width:s.width} : null); }
+  enableNext();
+}
+function playOption(i, quiet){
+  var s = GUIDES[guideOpen].steps[guideStep], o = s.options[i]; if (!o) return;
+  var tried = guideTried[guideStep] = guideTried[guideStep] || {};
+  tried[i] = true;
+  Array.prototype.forEach.call(document.querySelectorAll('[data-act="guide-play"]'), function(b){
+    var bi = +b.getAttribute("data-i"); b.setAttribute("aria-pressed", String(bi === i));
+    b.textContent = (tried[bi] ? "✓ " : "") + s.options[bi].label;
+  });
+  var code = o.code || ((s.base || "").replace("/*PLAY*/", o.css || ""));
+  document.getElementById("g-play-code").innerHTML = hl(o.css && !o.code ? o.css : code);
+  document.getElementById("g-play-w").textContent = o.width ? "螢幕寬度 " + o.width + "px 時的畫面 ↓" : "畫面上會長這樣 ↓";
+  paint(document.getElementById("g-pv"), code, o.width ? {width:o.width} : null);
+  var left = s.options.length - Object.keys(tried).length;
+  document.getElementById("g-fb").innerHTML = o.note ? '<p class="g-note">' + fmt(o.note) + '</p>' : "";
+  document.getElementById("g-play-left").textContent = left > 0 ? "還有 " + left + " 種寫法沒試過，每一種都按按看。" : "";
+  if (left <= 0){ if (s.ok) document.getElementById("g-fb").innerHTML += okBox(s.ok); if (quiet && guideSolved[guideStep]) enableNext(); else markSolved(); }
+}
+function updateCode(){
+  var s = GUIDES[guideOpen].steps[guideStep], ta = document.getElementById("g-code"); if (!ta) return;
+  var src = ta.value, pv = document.getElementById("g-pv");
+  paint(pv, src);
+  var doc = new DOMParser().parseFromString(src, "text/html"), hosts = [], ok = false;
+  try { ok = !!s.check(doc, src, pv.shadowRoot, function(W){ return guideAt(src, W, hosts); }); } catch(e){ ok = false; }
+  hosts.forEach(function(h){ h.remove(); });
+  var fb = document.getElementById("g-fb");
+  if (ok){ fb.innerHTML = okBox(s.ok); markSolved(); }
+  else fb.innerHTML = src.trim() && src !== s.start ? '<p class="hint">還沒達成目標，照著上面的 Goal 再改改看。</p>' : "";
+}
+function renderGuideTerm(){
+  var out = document.getElementById("g-term-out"); if (!out || !guideTerm) return;
+  out.innerHTML = guideTerm.out.map(function(o){
+    return o.k === "cmd" ? '<div class="cmd">$ ' + esc(o.t) + '</div>' : '<div class="' + (o.k === "err" ? "err" : "out") + '">' + esc(o.t) + '</div>';
+  }).join("") || '<div class="out">輸入 help 看可以用的指令。</div>';
+  out.scrollTop = out.scrollHeight;
+  var s = GUIDES[guideOpen].steps[guideStep], ok = false;
+  try { ok = !!s.check(guideTerm); } catch(e){ ok = false; }
+  if (ok){ document.getElementById("g-fb").innerHTML = okBox(s.ok); markSolved(); }
 }
 document.addEventListener("input", function(e){
-  if (!e.target || e.target.id !== "guide-sel") return;
-  clearTimeout(guideTimer); guideTimer = setTimeout(updateLab, 120);
+  if (!e.target) return;
+  if (e.target.id === "guide-sel"){ clearTimeout(guideTimer); guideTimer = setTimeout(updateLab, 120); }
+  if (e.target.id === "g-code"){ clearTimeout(guideTimer); guideTimer = setTimeout(updateCode, 250); }
+});
+document.addEventListener("keydown", function(e){
+  if (!e.target || e.target.id !== "g-term-in" || e.key !== "Enter" || !guideTerm) return;
+  e.preventDefault();
+  var line = e.target.value.trim(); e.target.value = "";
+  if (line){ termRun(guideTerm, line); renderGuideTerm(); }
 });

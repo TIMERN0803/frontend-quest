@@ -71,9 +71,15 @@ document.addEventListener("click", function(e){
     if (guideOpen && guideStep > 0){ guideStep--; renderGuide(); }
   } else if (act === "guide-hint"){
     var gs = GUIDES[guideOpen].steps[guideStep], gh = document.getElementById("g-hint");
-    if (gh) gh.innerHTML = gh.getAttribute("data-shown") ? "答案是：" + fmt("`" + gs.answer + "`") : "提示：" + fmt(gs.hint);
+    if (gh && gh.getAttribute("data-shown") && gs.answer){
+      if (gs.kind === "code"){ var gc = document.getElementById("g-code"); gc.value = gs.answer; updateCode(); gh.innerHTML = "已經幫你填上答案，對照看看哪裡不一樣。"; }
+      else if (gs.kind === "term") gh.innerHTML = "依序輸入：" + gs.answer.split("\n").map(function(c){ return fmt("`" + c + "`"); }).join(" → ");
+      else gh.innerHTML = "答案是：" + fmt("`" + gs.answer + "`");
+    } else if (gh) gh.innerHTML = "提示：" + fmt(gs.hint);
     if (gh) gh.setAttribute("data-shown", "1");
-    el.textContent = "還是不會？看答案";
+    if (gs.answer) el.textContent = "還是不會？看答案";
+  } else if (act === "guide-play"){
+    playOption(+el.getAttribute("data-i"));
   } else if (act === "guide-pick"){
     var ps = GUIDES[guideOpen].steps[guideStep], pi = +el.getAttribute("data-i");
     if (pi === ps.a){
@@ -83,7 +89,7 @@ document.addEventListener("click", function(e){
       revealPredict();
     } else {
       el.classList.add("bad"); el.disabled = true; sfx("wrong");
-      document.getElementById("g-fb").innerHTML = '<p class="hint">不太對，再想想看：瀏覽器會比較哪一條規則點名點得比較準確？</p>';
+      document.getElementById("g-fb").innerHTML = '<p class="hint">' + fmt(ps.retry || "不太對，再想想看。") + '</p>';
     }
   } else if (act === "guide-finish"){
     var gid = guideOpen;
