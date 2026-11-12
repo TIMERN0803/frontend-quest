@@ -85,4 +85,33 @@ function currentStage(){
   return STAGES.length-1;
 }
 function stageDone(i){ return STAGES[i].quests.filter(function(q){ return !!st.done[q.id]; }).length; }
+/* 自動完成：網站能自己檢查的任務（有練功場的任務），條件都達成就自動完成，不用再按按鈕
+   條件：區域已解鎖、有課程的話測驗已通過、練功場已合格 */
+function laterDate(a, b){ return !a ? b : (!b ? a : (a > b ? a : b)); }
+function tryAutoQuest(id){
+  var info = QUEST_INDEX[id];
+  if (!info || st.done[id] || !WORK[id] || !st.work[id]) return false;
+  if (stageState(info.stage) !== "open") return false;
+  if (LESSONS[id] && !st.quiz[id]) return false;
+  st.done[id] = laterDate(st.work[id].date, st.quiz[id]) || today();
+  return true;
+}
+function tryAutoBoss(i){
+  var sg = STAGES[i], k = "boss-" + sg.id;
+  if (st.bosses[sg.id] || stageState(i) !== "open" || stageDone(i) !== sg.quests.length) return false;
+  if (!WORK[k] || !st.work[k]) return false;
+  st.bosses[sg.id] = {date: today(), link: ""};
+  return true;
+}
+/* 載入時補上：以前已經達成條件、但還沒按完成的任務 */
+function sweepAutoComplete(){
+  var changed = false, again = true;
+  while (again){
+    again = false;
+    Object.keys(QUEST_INDEX).forEach(function(id){ if (tryAutoQuest(id)) again = changed = true; });
+    STAGES.forEach(function(sg, i){ if (tryAutoBoss(i)){ st.bosses[sg.id].date = st.work["boss-" + sg.id].date || today(); again = changed = true; } });
+  }
+  if (changed){ st.updatedAt = Date.now(); saveLocal(); }
+  return changed;
+}
 function earnedBadges(s){ var o = {}; BADGES.forEach(function(b){ if (b.ok(s)) o[b.id] = 1; }); return o; }

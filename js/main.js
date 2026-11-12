@@ -163,9 +163,12 @@ document.addEventListener("click", function(e){
       sfx("correct");
       if (Object.keys(quizSession.ok).length === LESSONS[lid].quiz.length && !st.quiz[lid]){
         st.quiz[lid] = today();
+        var qAuto = tryAutoQuest(lid), qBoss = -1, qsi = QUEST_INDEX[lid].stage;
+        if (qAuto && tryAutoBoss(qsi)){ qBoss = qsi; if (qsi + 1 < STAGES.length) selected = qsi + 1; }
         var fq = commit(before);
         var nc = (LESSONS[lid].cards||[]).length;
-        toast('<span class="x">+'+QUIZ_XP+' XP</span> 測驗通過'+(nc ? "，收集到 "+nc+" 張知識卡" : "")+(before.todayActive ? "" : " · 今天打卡成功")+(fq.length ? " · 獲得徽章「"+esc(fq[0].n)+"」" : ""));
+        if (qAuto || qBoss >= 0) announceAuto(lid, qAuto, qBoss, fq, "");
+        else toast('<span class="x">+'+QUIZ_XP+' XP</span> 測驗通過'+(nc ? "，收集到 "+nc+" 張知識卡" : "")+(WORK[lid] && !st.work[lid] ? " · 練功場合格後，任務會自動完成" : "")+(before.todayActive ? "" : " · 今天打卡成功")+(fq.length ? " · 獲得徽章「"+esc(fq[0].n)+"」" : ""));
       } else refreshLesson();
     } else {
       el.classList.add("bad"); el.disabled = true;
@@ -227,7 +230,7 @@ function initCloud(){
         if (snap.metadata.hasPendingWrites) return;
         var remote = snap.exists ? normalize((snap.data()||{}).state) : null;
         if (remote && remote.updatedAt > st.updatedAt){
-          st = remote; saveLocal(); render();
+          st = remote; saveLocal(); if (sweepAutoComplete()) scheduleRemote(); render();
         } else if (first && !snap.metadata.fromCache && hasProgress(st) && (!remote || remote.updatedAt < st.updatedAt)){
           setTimeout(flush, 0);
         }
@@ -239,6 +242,7 @@ function initCloud(){
   }).catch(function(){ setSync("local"); });
 }
 
+sweepAutoComplete();
 render();
 setView(validView(location.hash.slice(1)) ? location.hash.slice(1) : "world", true);
 renderSoundBtn();

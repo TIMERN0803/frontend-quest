@@ -341,12 +341,36 @@ function closeWork(){
 }
 /* 合格時記錄下來（第一次合格會跳提示） */
 function recordWorkPass(key, code){
-  var before = stats(), first = !st.work[key];
+  var before = stats(), first = !st.work[key], autoQ = false, autoB = -1, si;
   st.work[key] = {date: today(), code: code.slice(0, 20000)};
-  commit(before);
-  if (first){
-    sfx("correct");
-    toast("作業合格！" + (key.indexOf("boss-") === 0 ? "可以打敗 Boss 了" : (needsQuiz(key) ? "再通過課程測驗，就能完成任務" : "可以完成任務了")));
+  if (key.indexOf("boss-") === 0){
+    si = STAGES.map(function(s){ return s.id; }).indexOf(key.slice(5));
+    if (tryAutoBoss(si)) autoB = si;
+  } else {
+    autoQ = tryAutoQuest(key);
+    si = QUEST_INDEX[key].stage;
+    if (autoQ && tryAutoBoss(si)) autoB = si;
+  }
+  if (autoB >= 0 && autoB + 1 < STAGES.length) selected = autoB + 1;
+  var fresh = commit(before);
+  announceAuto(key, autoQ, autoB, fresh, first ? (key.indexOf("boss-") === 0 ? "作業合格！完成這一區的所有任務後，就會自動打敗 Boss" : (needsQuiz(key) ? "作業合格！再通過課程測驗，任務就會自動完成" : "作業合格！")) : "");
+}
+/* 自動完成之後的提示：任務完成跳 XP，打敗 Boss 播放通關畫面 */
+function announceAuto(id, autoQ, autoB, fresh, fallback){
+  var badge = fresh && fresh.length ? " · 獲得徽章「" + esc(fresh[0].n) + "」" : "";
+  if (autoB >= 0){
+    sfx("boss");
+    if (workOpen) closeWork();
+    if (lessonOpen) closeLesson();
+    if (dlgState) closeDlg();
+    toast('<span class="x">+' + STAGES[autoB].boss.xp + ' XP</span> 自動打敗 Boss「' + esc(REGIONS[autoB].boss) + '」' + badge);
+    showClear(autoB);
+  } else if (autoQ){
+    var info = QUEST_INDEX[id], sg = STAGES[info.stage];
+    sfx("quest");
+    toast('<span class="x">+' + info.q.xp + ' XP</span> 條件都達成了，任務自動完成：' + esc(info.q.t) + (stageDone(info.stage) === sg.quests.length ? " · Boss 出現了！" : "") + badge);
+  } else if (fallback){
+    sfx("correct"); toast(fallback + badge);
   }
 }
 /* 邊打字邊檢查：停下來半秒就檢查一次，全部達成時自動合格 */
