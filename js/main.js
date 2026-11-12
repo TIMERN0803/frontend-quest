@@ -14,7 +14,8 @@ function commit(before){
 
 document.addEventListener("click", function(e){
   var el = e.target.closest("[data-act]");
-  if (!el){ var tid0 = e.target && e.target.id; if (tid0 === "lesson") closeLesson(); else if (tid0 === "clear") hideClear(); else if (tid0 === "dlg") closeDlg(); else if (tid0 === "work") closeWork(); return; }
+  // 點視窗外面的暗色區域不會關閉課程、練功場和任務視窗，避免誤觸；要關閉請按「關閉」或 X（鍵盤可按 Esc）。
+  if (!el){ if (e.target && e.target.id === "clear") hideClear(); return; }
   if (el.disabled) return;
   var act = el.getAttribute("data-act");
   var before = stats();
@@ -68,8 +69,12 @@ document.addEventListener("click", function(e){
     var wk = workOpen; if (!wk) return;
     try { localStorage.removeItem(draftKey(wk)); } catch(err){}
     if (WORK[wk].mode === "terminal"){ termHist = []; termCursor = 0; termState = termNew(WORK[wk].scenario); renderTerm(); }
-    else { var ta2 = document.getElementById("work-code"); ta2.value = WORK[wk].start || ""; if (!WORK[wk].mode) paint(document.getElementById("work-pv"), ta2.value); }
+    else { var ta2 = document.getElementById("work-code"); ta2.value = WORK[wk].start || ""; if (!WORK[wk].mode) paintWork(ta2.value); }
     workResults = null; renderWorkResult();
+  } else if (act === "pv-width"){
+    workPvW = +el.getAttribute("data-w");
+    Array.prototype.forEach.call(document.querySelectorAll('[data-act="pv-width"]'), function(b){ b.setAttribute("aria-pressed", String(b === el)); });
+    paintWork(workSource());
   } else if (act === "ai-work"){
     askClaude();
   } else if (act === "check-work"){
