@@ -17,8 +17,26 @@ function placeholder(alt, src){
     '<text x="12" y="24" font-family="sans-serif" font-size="12" fill="#2b3a46">示意圖 · '+esc(label)+'</text></svg>';
   return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
 }
-function paint(host, html){
+/* 預覽前處理：讓 :root、body 在預覽框裡也能生效；需要時模擬某個螢幕寬度的 media query */
+function evalMedia(cond, W){
+  var c = cond.toLowerCase().replace(/only\s+/g, "").replace(/screen\s+and\s+/g, "").replace(/screen/g, "");
+  var re = /\(\s*(max|min)-width\s*:\s*([\d.]+)(px|em|rem)\s*\)/g, m, found = false, ok = true;
+  while ((m = re.exec(c))){ found = true; var v = parseFloat(m[2]) * (m[3] === "px" ? 1 : 16); if (m[1] === "max" ? !(W <= v) : !(W >= v)) ok = false; }
+  return found ? ok : null;
+}
+function simMedia(css, W){
+  return css.replace(/@media([^{]+)\{/g, function(all, cond){ var r = evalMedia(cond, W); return r === null ? all : "@media " + (r ? "all" : "not all") + " {"; });
+}
+function prepSrc(src, simW){
+  return String(src).replace(/<style([^>]*)>([\s\S]*?)<\/style>/gi, function(all, attrs, css){
+    css = css.replace(/:root\b/g, ":host").replace(/(^|[\s,{}])(?:html|body)(?=\s*[,{])/g, "$1.pv");
+    if (simW) css = simMedia(css, simW);
+    return "<style" + attrs + ">" + css + "</style>";
+  });
+}
+function paint(host, html, opts){
   if (!host) return;
+  html = prepSrc(html, opts && opts.width);
   var root = host.shadowRoot;
   if (!root){
     root = host.attachShadow({mode:"open"});
@@ -33,6 +51,13 @@ function paint(host, html){
     var src = img.getAttribute("src") || "";
     if (!/^data:/i.test(src)) img.src = placeholder(img.getAttribute("alt"), src);
   });
+  var pv = root.querySelector(".pv");
+  if (opts && opts.width){
+    var sc = Math.min(1, host.clientWidth / opts.width);
+    pv.style.boxSizing = "border-box"; pv.style.width = opts.width + "px";
+    pv.style.transformOrigin = "0 0"; pv.style.transform = sc < 1 ? "scale(" + sc + ")" : "";
+    host.style.overflow = "hidden"; host.style.height = Math.ceil(pv.offsetHeight * sc) + "px";
+  } else { host.style.overflow = ""; host.style.height = ""; }
 }
 function lessonHTML(id){
   var L = LESSONS[id], info = QUEST_INDEX[id], q = info.q, sg = STAGES[info.stage], pv = [];

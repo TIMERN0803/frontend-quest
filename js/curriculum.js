@@ -33,12 +33,12 @@ var STAGES = [
 
   { id:"lv2", glyph:"{css}", name:"CSS 外觀", weeks:"3 週", summary:"讓網頁變好看，在手機上也排得整齊，最後把網站正式發布上線。",
     quests:[
-      {id:"c1", t:"盒模型", d:"用開發者工具觀察 margin、border、padding 三層。", c:"說得出三者的差別，並把一張卡片的內距改成 24px", xp:30, link:"https://developer.mozilla.org/zh-CN/docs/Learn_web_development/Core/Styling_basics/Box_model", lt:"盒模型（MDN 簡體中文）"},
-      {id:"c2", t:"Flexbox Froggy", d:"用排列青蛙的遊戲學 Flexbox。", c:"24 關全破", xp:80, link:"https://flexboxfroggy.com/#zh-tw", lt:"開始玩 Flexbox Froggy"},
-      {id:"c3", t:"Grid Garden", d:"用澆花遊戲學 CSS Grid。", c:"28 關全破", xp:80, link:"https://cssgridgarden.com/#zh-tw", lt:"開始玩 Grid Garden"},
-      {id:"c4", t:"響應式設計", d:"用 media query 讓版面在手機上變成單欄。", c:"開發者工具切到手機尺寸也不會跑版", xp:50, link:"https://developer.mozilla.org/zh-CN/docs/Web/CSS/Guides/Media_queries/Using", lt:"Media query（MDN 簡體中文）"},
-      {id:"c5", t:"CSS 變數", d:"把顏色整理成 --main-color 這類變數。", c:"改一個變數，全站顏色一起改變", xp:30, link:"https://developer.mozilla.org/zh-CN/docs/Web/CSS/Guides/Cascading_variables/Using_custom_properties", lt:"CSS 變數（MDN 簡體中文）"},
-      {id:"c6", t:"網站上線", d:"用 GitHub Pages 發布你的網站。", c:"拿到一個可以分享給別人的網址", xp:80, link:"https://docs.github.com/zh/pages/getting-started-with-github-pages", lt:"GitHub Pages 教學"}
+      {id:"c1", t:"盒模型", d:"在練功場幫卡片加上 24px 內距、3px 邊框、16px 外距，並讓總寬度剛好 300px。", c:"內距、邊框、外距都正確，卡片總寬度 300px", xp:30, link:"https://developer.mozilla.org/zh-CN/docs/Learn_web_development/Core/Styling_basics/Box_model", lt:"盒模型（MDN 簡體中文）"},
+      {id:"c2", t:"Flexbox 導覽列", d:"在練功場用 Flexbox 排出一條導覽列：Logo 在左、連結在右。", c:"Logo 在左、連結排成一排靠右、上下置中、彼此有間距", xp:80, link:"https://flexboxfroggy.com/#zh-tw", lt:"延伸：Flexbox Froggy 闖關遊戲（選做）"},
+      {id:"c3", t:"Grid 相簿", d:"在練功場用 CSS Grid 排出一面 3 欄的相簿，第一張照片橫跨 2 欄。", c:"3 欄、間距 12px、第一格橫跨 2 欄", xp:80, link:"https://cssgridgarden.com/#zh-tw", lt:"延伸：Grid Garden 闖關遊戲（選做）"},
+      {id:"c4", t:"響應式設計", d:"在練功場用 media query，讓三張卡片在電腦上橫排、在手機上直排。", c:"電腦橫排、手機直排，而且手機上不會左右超出畫面", xp:50, link:"https://developer.mozilla.org/zh-CN/docs/Web/CSS/Guides/Media_queries/Using", lt:"Media query（MDN 簡體中文）"},
+      {id:"c5", t:"CSS 變數", d:"在練功場把重複的顏色整理成 CSS 變數 `--main-color`。", c:"在 `:root` 定義變數，三個地方都改用 `var()`，色碼只寫一次", xp:30, link:"https://developer.mozilla.org/zh-CN/docs/Web/CSS/Guides/Cascading_variables/Using_custom_properties", lt:"CSS 變數（MDN 簡體中文）"},
+      {id:"c6", t:"網站上線", d:"照著課程用 GitHub Pages 發布一個網站（作品集，或這個學習網站的 repo 都可以），再把網址寫在練功場。", c:"寫出正確格式的 GitHub Pages 網址", xp:80, link:"https://docs.github.com/zh/pages/getting-started-with-github-pages", lt:"GitHub Pages 教學"}
     ],
     boss:{ t:"個人作品集網站", xp:200, d:"之後每完成一個實作項目，都要放進這個作品集。",
       req:["有首頁、關於我、作品區","手機和電腦的排版都正常","部署在 GitHub Pages"], bonus:"加分：完成一題 Frontend Mentor 的入門題目" } },

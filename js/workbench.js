@@ -74,17 +74,20 @@ var WORK = {
 function bossWorkKey(i){ return "boss-" + STAGES[i].id; }
 function runChecks(key, src){
   var w = WORK[key]; if (!w) return [];
-  var subject, live = null, host = null;
+  var subject, live = null, hosts = [];
+  function at(W){
+    var h = document.createElement("div");
+    h.style.cssText = "position:absolute;left:-99999px;top:0;width:" + W + "px;visibility:hidden";
+    document.body.appendChild(h); hosts.push(h);
+    var r = h.attachShadow({mode:"open"});
+    r.innerHTML = '<style>:host{display:block}.pv{all:initial;display:block;box-sizing:border-box;width:' + W + 'px;font-family:system-ui,sans-serif;color:#1a1a1a;background:#fff;padding:14px 16px;line-height:1.5;font-size:16px}</style><div class="pv">' + prepSrc(src, W) + '</div>';
+    return r;
+  }
   if (w.mode === "terminal") subject = termReplay(key, src.split("\n"));
   else subject = new DOMParser().parseFromString(w.mode === "text" ? "" : src, "text/html");
-  if (w.live){
-    host = document.createElement("div"); host.style.cssText = "position:absolute;left:-99999px;top:0;width:600px;visibility:hidden";
-    document.body.appendChild(host);
-    live = host.attachShadow({mode:"open"});
-    live.innerHTML = '<style>.pv{all:initial;display:block;font-family:system-ui,sans-serif;color:#1a1a1a;background:#fff;padding:14px 16px;line-height:1.5;font-size:16px}</style><div class="pv">'+src+'</div>';
-  }
-  var res = w.checks.map(function(c){ var ok = false; try { ok = !!c.ok(subject, src, live); } catch(e){ ok = false; } return {t:c.t, hint:c.hint, ok:ok}; });
-  if (host) host.remove();
+  if (w.live) live = at(w.liveWidth || 600);
+  var res = w.checks.map(function(c){ var ok = false; try { ok = !!c.ok(subject, src, live, at); } catch(e){ ok = false; } return {t:c.t, hint:c.hint, ok:ok}; });
+  hosts.forEach(function(h){ h.remove(); });
   return res;
 }
 function workSource(){
@@ -252,7 +255,11 @@ function loadDraft(key){
   if (st.work[key] && st.work[key].code) return st.work[key].code;
   return WORK[key].start || "";
 }
-var workOpen = null, workResults = null, workTimer = null, aiCtl = null;
+var workOpen = null, workResults = null, workTimer = null, aiCtl = null, workPvW = 960;
+function paintWork(src){
+  var w = WORK[workOpen]; if (!w) return;
+  paint(document.getElementById("work-pv"), src, w.rwd ? {width: workPvW} : null);
+}
 function workMeta(key){
   if (key.indexOf("boss-") === 0){
     var idx = STAGES.map(function(s){ return s.id; }).indexOf(key.slice(5)), sg = STAGES[idx];
@@ -277,9 +284,11 @@ function openWork(key){
       '<div class="'+(w.preview ? "try" : "")+'"><textarea id="work-code" class="work-input" spellcheck="false" aria-label="作業內容">'+esc(loadDraft(key))+'</textarea>'+
       (w.preview ? '<div class="pv-host" id="work-pv" aria-label="要調查的頁面"></div>' : "")+'</div>';
   } else {
+    workPvW = 960;
     editor = '<h3>寫程式碼</h3><p class="hint">直接在這裡寫，或把 CodePen 的程式碼貼進來。右邊會即時預覽，內容會自動存在這個瀏覽器。</p>'+
       '<div class="try"><textarea id="work-code" class="work-input" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="作業內容">'+esc(loadDraft(key))+'</textarea>'+
-      '<div class="pv-host" id="work-pv" aria-label="預覽"></div></div>';
+      '<div class="pv-col">'+(w.rwd ? '<div class="pv-modes" role="group" aria-label="預覽寬度"><button class="btn ghost small" data-act="pv-width" data-w="960" aria-pressed="true">電腦 960px</button><button class="btn ghost small" data-act="pv-width" data-w="375" aria-pressed="false">手機 375px</button></div>' : "")+
+      '<div class="pv-host" id="work-pv" aria-label="預覽"></div></div></div>';
   }
   panel.innerHTML =
     '<div class="lesson-bar"><span class="eyebrow">練功場 · '+esc(m.label)+'</span><button class="btn ghost" data-act="close-work" id="work-close">關閉</button></div>'+
@@ -290,7 +299,7 @@ function openWork(key){
         '<button class="btn ghost small" data-act="reset-work">'+(mode === "terminal" ? "重新開始" : "還原起始內容")+'</button></div></section>'+
     '<section class="lsec" id="work-result" aria-live="polite"></section>'+
     '<section class="lsec" id="work-ai" hidden><h3>Claude 導師的回饋</h3><div class="ai-box" id="ai-text"></div></section>';
-  if (mode === "html") paint(document.getElementById("work-pv"), document.getElementById("work-code").value);
+  if (mode === "html") paintWork(document.getElementById("work-code").value);
   if (mode === "text" && w.preview) paint(document.getElementById("work-pv"), w.preview);
   if (mode === "terminal") renderTerm();
   document.getElementById("work").hidden = false;
@@ -347,7 +356,7 @@ document.addEventListener("input", function(e){
   clearTimeout(workTimer);
   workTimer = setTimeout(function(){
     try { localStorage.setItem(draftKey(key), t.value); } catch(err){}
-    if (!WORK[key].mode) paint(document.getElementById("work-pv"), t.value);
+    if (!WORK[key].mode) paintWork(t.value);
   }, 250);
 });
 document.addEventListener("keydown", function(e){

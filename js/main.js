@@ -68,8 +68,12 @@ document.addEventListener("click", function(e){
     var wk = workOpen; if (!wk) return;
     try { localStorage.removeItem(draftKey(wk)); } catch(err){}
     if (WORK[wk].mode === "terminal"){ termHist = []; termCursor = 0; termState = termNew(WORK[wk].scenario); renderTerm(); }
-    else { var ta2 = document.getElementById("work-code"); ta2.value = WORK[wk].start || ""; if (!WORK[wk].mode) paint(document.getElementById("work-pv"), ta2.value); }
+    else { var ta2 = document.getElementById("work-code"); ta2.value = WORK[wk].start || ""; if (!WORK[wk].mode) paintWork(ta2.value); }
     workResults = null; renderWorkResult();
+  } else if (act === "pv-width"){
+    workPvW = +el.getAttribute("data-w");
+    Array.prototype.forEach.call(document.querySelectorAll('[data-act="pv-width"]'), function(b){ b.setAttribute("aria-pressed", String(b === el)); });
+    paintWork(workSource());
   } else if (act === "ai-work"){
     askClaude();
   } else if (act === "check-work"){

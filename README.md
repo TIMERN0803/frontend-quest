@@ -24,12 +24,14 @@ frontend-quest/
 │   └── style.css     全站樣式（像素 RPG 風格）
 └── js/               依照下面的順序載入
     ├── curriculum.js 課程地圖：7 個關卡、任務、Boss 挑戰
-    ├── lessons.js    課程內容：觀念說明、範例、小測驗、知識卡
+    ├── lessons.js    課程內容（Lv0–Lv1）：觀念說明、範例、小測驗、知識卡
+    ├── lessons-lv2.js  Lv2 樣式花園的課程
     ├── world.js      遊戲世界：區域、Boss、像素角色、程式產生的地圖
     ├── state.js      規則與進度：XP 數值、徽章、存檔格式、統計
     ├── ui.js         畫面：HUD、地圖、冒險路線、任務對話框、圖鑑
     ├── lesson.js     課程面板：練習區預覽、小測驗
     ├── workbench.js  練功場：自動檢查規則、模擬 Git 終端機
+    ├── exercises-lv2.js  Lv2 的練功場題目（用真的排版結果檢查 CSS）
     ├── audio.js      音效與背景音樂（Web Audio 即時合成）
     └── main.js       按鈕事件、雲端存檔、啟動遊戲（最後載入）
 ```
@@ -41,8 +43,8 @@ frontend-quest/
 | 想做的事 | 改哪裡 |
 |---|---|
 | 新增或修改任務 | `js/curriculum.js` 的 `STAGES` |
-| 幫任務加課程和小測驗 | `js/lessons.js` 的 `LESSONS`，key 用任務的 `id` |
-| 幫任務加練功場檢查 | `js/workbench.js` 的 `WORK`，key 用任務的 `id` |
+| 幫任務加課程和小測驗 | `js/lessons.js` 的 `LESSONS`，key 用任務的 `id`；新的關卡可以像 `lessons-lv2.js` 一樣另開檔案 |
+| 幫任務加練功場檢查 | `js/workbench.js` 的 `WORK`，key 用任務的 `id`；Lv2 的題目在 `exercises-lv2.js` |
 | 新增成就徽章 | `js/state.js` 的 `BADGES` |
 | 改顏色或字體 | `css/style.css` 最上面的 `:root` 變數 |
 
