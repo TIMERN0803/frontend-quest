@@ -144,18 +144,20 @@ WORK.h1 = { draftVer:2, start:VSCODE_SKELETON, checks:[
    hint:"有一部分骨架被刪掉了。按「還原起始內容」重來，只改需要改的地方就好。"}
 ]};
 /* 開發者工具尋寶：密語放在「看得到的寶箱」上，在寶箱上按右鍵 → 檢查，開發者工具就會直接跳到那一行 */
-WORK.h2 = { mode:"text",
-  preview:'<h3>寶藏地圖</h3>\n<p>密語不在畫面上，而是寫在寶箱的程式碼裡。</p>\n<div data-secret="OWL-7319" style="display:inline-block;padding:14px 20px;background:#c8873a;color:#fff;border:4px solid #5a3a12;font-weight:700;font-size:18px">寶箱：在我身上按右鍵 → 檢查</div>',
+WORK.h2 = { mode:"text", draftVer:2,
+  preview:'<style>\n  :root { --color-treasure: #c8873a; }\n  .chest { display: inline-block; padding: 14px 20px; background: var(--color-treasure); color: #fff; border: 4px solid #5a3a12; font-weight: 700; font-size: 18px; }\n</style>\n<h3>寶藏地圖</h3>\n<p>密語不在畫面上，而是寫在寶箱的程式碼裡。</p>\n<div class="chest" data-secret="OWL-7319">寶箱：在我身上按右鍵 → 檢查</div>',
   howto:[
     "這一題要用電腦做（手機沒有開發者工具）。",
     "在右邊預覽裡的 **寶箱** 上按 **滑鼠右鍵**，選 **「檢查」**（英文是 Inspect）。Mac 的觸控板是兩指一起按。",
     "開發者工具會打開，而且 **自動跳到寶箱那一行**，那一行會被反白。",
     "在反白的那一行裡找 `data-secret=\"…\"`，引號裡面就是密語，把它寫在下面。",
-    "再用同樣的方法，在 **「寶藏地圖」** 這幾個字上按右鍵 → 檢查，看反白那一行開頭是哪個標籤。"
+    "再用同樣的方法，在 **「寶藏地圖」** 這幾個字上按右鍵 → 檢查，看反白那一行開頭是哪個標籤。",
+    "回到寶箱那一行，看開發者工具的 **Styles** 面板（樣式）：找到 `.chest` 的 `background`，`var( )` 括號裡、`--` 開頭的名字就是 token。查公司 DS 元件用了哪個 token，也是這樣查。"
   ],
-  start:"密語：\n標題標籤：\n", checks:[
+  start:"密語：\n標題標籤：\n寶箱顏色 token：\n", checks:[
   {t:"找到寶箱上的密語", ok:function(d, src){ return /密語[：:]\s*OWL-?7319/i.test(src); }, hint:"在寶箱上按右鍵 → 檢查，反白的那一行裡有 `data-secret=\"…\"`，密語是引號裡面那串英文和數字。"},
-  {t:"說出標題用的是哪個標籤", ok:function(d, src){ return /標題標籤[：:]\s*<?\s*h3\s*>?/i.test(src); }, hint:"在「寶藏地圖」上按右鍵 → 檢查，反白那一行開頭的 `<` 後面就是標籤名稱，例如 h1、h2……"}
+  {t:"說出標題用的是哪個標籤", ok:function(d, src){ return /標題標籤[：:]\s*<?\s*h3\s*>?/i.test(src); }, hint:"在「寶藏地圖」上按右鍵 → 檢查，反白那一行開頭的 `<` 後面就是標籤名稱，例如 h1、h2……"},
+  {t:"找出寶箱背景色用的 token", ok:function(d, src){ return /寶箱顏色 token[：:]\s*`?(var\(\s*)?--color-treasure\b/i.test(src); }, hint:"選取寶箱後看 Styles 面板，`.chest` 的 `background: var(--…)`，把 `--` 開頭的名字抄下來。"}
 ]};
 WORK.h6 = { mode:"terminal", scenario:{inited:false, remote:false, commits:0, files:{"index.html":"new"}}, checks:[
   {t:"用 `git init` 建立 repository", ok:function(s){ return s.inited; }, hint:"第一步輸入 `git init`。"},
