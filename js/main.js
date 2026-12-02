@@ -137,6 +137,20 @@ document.addEventListener("click", function(e){
       if (workResults && !workResults.every(function(r){ return r.ok; })) sfx("wrong");
       var wr = document.getElementById("work-result"); if (wr) wr.scrollIntoView({block:"nearest"});
     });
+  } else if (act === "skip-test"){
+    if (dlgState && dlgState.t === "skip"){ dlgState = {t:"skip", id:el.getAttribute("data-s"), ans:{}}; renderDlg(); }
+    else openSkipTest(el.getAttribute("data-s"));
+  } else if (act === "skip-pick"){
+    if (!dlgState || dlgState.t !== "skip") return;
+    var sqi = +el.getAttribute("data-qi"), soi = +el.getAttribute("data-oi"), sT = SKIP_TESTS[dlgState.id];
+    if (dlgState.ans.hasOwnProperty(sqi)) return;
+    dlgState.ans[sqi] = soi; sfx(soi === sT.qs[sqi].a ? "correct" : "wrong");
+    var allRight = Object.keys(dlgState.ans).length === sT.qs.length && sT.qs.every(function(q, k){ return dlgState.ans[k] === q.a; });
+    if (allRight && !st.skip[dlgState.id]){ var sb = stats(); st.skip[dlgState.id] = today(); commit(sb); sfx("boss"); }
+    renderDlg();
+    var sfb = document.querySelectorAll("#dlg-box .qitem")[sqi]; if (sfb) { var nb = document.querySelectorAll("#dlg-box .qitem")[sqi+1] || document.querySelector("#dlg-box .skip-end"); if (nb) nb.scrollIntoView({block:"nearest"}); }
+  } else if (act === "skip-go"){
+    closeDlg(); selected = +el.getAttribute("data-s"); renderAdventure(); setView("adventure");
   } else if (act === "close-dlg"){
     closeDlg();
   } else if (act === "chest"){

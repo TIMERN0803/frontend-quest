@@ -386,3 +386,11 @@ table.lt td:first-child{white-space:nowrap}
 
 /* 程式碼不要用連字（ligature），不然 <!-- 和 -> 會變成箭頭符號，初學者會看不懂 */
 pre, code, textarea, .code, .term, input[type="text"] { font-variant-ligatures: none; font-feature-settings: "liga" 0, "calt" 0; }
+
+/* 跳關小測驗 */
+.skip-note{display:flex;flex-wrap:wrap;align-items:center;gap:10px;border-left:4px solid var(--sky,#78CBFF);padding-left:10px}
+.skip-note span{flex:1 1 240px}
+.skip-end{margin-top:14px;padding:12px 14px;border:3px solid var(--edge);background:var(--sunken)}
+.skip-end.ok{border-color:var(--green)}
+.skip-end .row{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+#dlg-box .quiz{display:flex;flex-direction:column;gap:14px}

@@ -86,3 +86,20 @@ var STAGES = [
     boss:{ t:"Figma ↔ 程式碼對照", xp:500, d:"把 Figma 的六種概念，一一對到程式碼裡的對應物。這張對照表就是你之後每天工作的地圖。",
       req:["Variables、Component Properties、Variants","Auto Layout、Instance swap、元件頁面","六種都寫出程式碼裡的對應物"], bonus:"加分：請 mentor 用公司的 Button 元件，跟你一起對照一次" } }
 ];
+
+/* 跳關小測驗：已經會基礎的人，答對全部題目就能直接解鎖某個區域（前面的區域也會一起打開，之後想補隨時回去做）。
+   每題只能選一次；答錯會告訴你該複習哪個單元。 */
+var SKIP_TESTS = {
+  lv2: {
+    title: "跳關小測驗：直接進入版面花園",
+    intro: "盒模型的練習都建立在兩件事上：看得懂 HTML 的標籤和 class，會寫一條 CSS 規則。6 題全對，就直接解鎖 Lv2 版面花園；新手村和標籤森林也會一起打開，之後想補隨時回去做。",
+    qs: [
+      {q:"`<p class=\"note\">重點</p>` 裡，class 的值是？", o:["`p`","`note`","`重點`","`class`"], a:1, why:"等號後面、引號裡面的才是值。", review:"d5"},
+      {q:"要用 CSS 選到上面那個段落，選擇器要寫？", o:["`note`","`.note`","`#note`","`<note>`"], a:1, why:"class 選擇器前面要加一個點；`#` 是給 id 用的。", review:"d5"},
+      {q:"哪一行是正確的 CSS 規則？", o:["`.card { padding: 24px; }`","`.card ( padding = 24px )`","`<card padding=\"24px\">`","`card: padding 24px`"], a:0, why:"格式是 `選擇器 { 屬性: 值; }`。", review:"d4"},
+      {q:"`h1 { color: teal; }` 裡，`color` 是？", o:["選擇器","屬性","值","標籤"], a:1, why:"`h1` 是選擇器，`color` 是屬性，`teal` 是值。", review:"d4"},
+      {q:"哪一個是正確的巢狀（標籤裡面放標籤）？", o:["`<ul><li>A</li></ul>`","`<ul><li>A</ul></li>`","`<li><ul>A</li></ul>`","`<ul>A<li></ul>`"], a:0, why:"先打開的標籤要後關：ul 包住 li，li 要在 ul 結束之前關好。", review:"d2"},
+      {q:"想讓頁面上所有卡片都套用同一個樣式，最好的做法是？", o:["每張卡片都寫 `style` 屬性","每張卡片都加 `class=\"card\"`，再寫一條 `.card { }`","每張卡片取不同的 id","把卡片都改成 `<h1>`"], a:1, why:"同一個 class 可以給很多元素用，改一條規則全部一起變。", review:"d5"}
+    ]
+  }
+};
