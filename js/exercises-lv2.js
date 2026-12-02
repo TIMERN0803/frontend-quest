@@ -1,4 +1,4 @@
-/* Lv2 樣式花園的練功場題目：用真的瀏覽器排版結果來檢查 CSS。要在 workbench.js 之後載入。 */
+/* Lv2 版面花園的練功場題目：用真的瀏覽器排版結果來檢查 CSS。要在 workbench.js 之後載入。 */
 "use strict";
 
 function cs(el){ return getComputedStyle(el); }
@@ -44,12 +44,6 @@ WORK.c5 = { live:true, start:"<style>\n  /* 把重複的顏色整理成 CSS 變�
   {t:"色碼 `#0c7c71` 只寫在變數裡一次", ok:function(d){ return (cssOf(d).match(/#0c7c71/gi) || []).length <= 1; }, hint:"其他地方的色碼都換成 var()。"},
   {t:"標題、按鈕、外框的顏色一致", ok:function(d, src, live){ var a = cs(live.querySelector("h1")).color, b = cs(live.querySelector(".btn")).backgroundColor, c = cs(live.querySelector(".box")).borderTopColor; return a === b && b === c && a !== "rgb(26, 26, 26)"; }, hint:"三個地方用同一個變數，顏色就會一樣。"}
 ]};
-
-WORK.c6 = { mode:"text", start:"我的網址：\n首頁的檔名：\n", checks:[
-  {t:"寫出 GitHub Pages 網址", ok:function(d, src){ return /我的網址[：:]\s*https:\/\/[a-z0-9-]+\.github\.io(\/[\w.\-]*)*\/?\s*$/im.test(src); }, hint:"格式是 `https://帳號.github.io/repo名稱/`，帳號要用小寫。"},
-  {t:"首頁的檔名正確", ok:function(d, src){ return /首頁的檔名[：:]\s*index\.html\s*$/im.test(src); }, hint:"GitHub Pages 會找哪一個檔案當首頁？"}
-]};
-
 WORK["boss-lv2"] = { live:true, liveWidth:960, rwd:true, start:"<!-- Boss 戰：做出你的個人作品集網站。記得用 Flexbox 或 Grid、media query 和 CSS 變數 -->\n", checks:[
   {t:"有 `<header>`、`<main>`、`<footer>`", ok:function(d){ return !!d.querySelector("header") && d.querySelectorAll("main").length === 1 && !!d.querySelector("footer"); }, hint:"用語意標籤分出頁首、主要內容、頁尾。"},
   {t:"有導覽列 `<nav>`，裡面至少 2 個連結", ok:function(d){ return d.querySelectorAll("nav a").length >= 2; }, hint:"例如連到「關於我」和「作品」。"},

@@ -192,28 +192,30 @@ GUIDES.h6 = { title:"Git 存檔", steps:[
     answer:"git switch -c style\nedit\ngit add .\ngit commit -m \"加上顏色\"\ngit switch main\ngit merge style",
     hint:"`edit` 會假裝你改了 index.html。要 commit 之前記得先 add。",
     check:function(s){ return s.commits.some(function(c){ return c.merge && c.branch === "main"; }); },
-    ok:"平行世界的修改，成功合併回主線了。在 GitHub 上，這個流程會變成你已經看過的 Pull Request。" }
+    ok:"平行世界的修改，成功合併回主線了。在公司，這個「分支 → 合併」的流程會變成 Pull Request：合併前先請同事看過。" }
 ]};
 
-GUIDES.h7 = { title:"推上 GitHub", steps:[
-  { kind:"read", t:"Git 在電腦裡，GitHub 在網路上",
-    say:"到目前為止，存檔都在你自己的電腦裡。**GitHub** 是放 Git 專案的網站，`git push` 會把存檔上傳到那裡。",
-    like:"Git 像手機裡的相簿，GitHub 像雲端相簿。手機壞了，雲端還有一份；換一支新手機，也能把照片全部下載回來。`push` 就是「上傳備份」。" },
-  { kind:"read", t:"三個指令走一遍",
-    say:"每次改完程式碼，都是一樣的三步：",
-    code:"git add .\ngit commit -m \"新增自我介紹頁\"\ngit push",
-    parts:[["`add`","挑好要存的檔案"],["`commit`","在電腦裡存檔"],["`push`","把存檔上傳到 GitHub"]] },
-  { kind:"term", t:"上傳到 GitHub",
-    say:"這個專案已經連上 GitHub 了，而且你剛改好 index.html。把它存檔並上傳。",
-    goal:"add → commit（說明寫清楚做了什麼）→ push。",
-    scenario:{inited:true, remote:true, commits:1, files:{"index.html":"modified"}},
-    answer:"git add .\ngit commit -m \"新增自我介紹頁\"\ngit push",
-    hint:"commit 說明不要只寫 update，寫出這次做了什麼。",
-    check:function(s){ return s.commits.some(function(c){ return c.user && c.goodMsg; }) && s.pushed === s.commits.length && s.pushed > 1; },
-    ok:"上傳成功！這就是你之後每天會重複的流程。" },
-  { kind:"predict", t:"好的存檔說明", say:"三個月後你回頭看存檔紀錄，哪一則最有用？",
-    q:"哪一個是好的 commit 說明？", o:["update","aaa","新增聯絡表單","改了一些東西"], a:2, retry:"想像三個月後的你，只看這句話能不能知道當時改了什麼。",
-    ok:"好的說明會寫出「做了什麼」。這個學習網站的 GitHub 存檔紀錄，就是這樣寫的。" }
+var FEATURE_SCN_G = {inited:true, remote:true, protectMain:true, commits:2, files:{"src/DsButton.vue":"clean", "src/DsButton.stories.js":"clean"}};
+GUIDES.h7 = { title:"分支與上傳", steps:[
+  { kind:"read", t:"公司的 main 不能直接改",
+    say:"到目前為止，你都在自己的專案裡練習。到了公司，大家共用同一個 repo，**main 分支受保護**，不能直接 push。所有修改都要走這條路：",
+    table:[["1. 開分支","`git switch -c feature/做什麼`"],["2. 改檔案","在編輯器裡修改並存檔"],["3. 存檔","`git add .` → `git commit -m \"說明\"`"],["4. 上傳分支","`git push -u origin 分支名稱`"],["5. 發 PR","到公司的 Git 平台開 Pull Request"]],
+    th:["步驟","怎麼做"],
+    like:"像交報告：你不會直接改老師的正本，而是影印一份（分支）在上面改，改好交給老師（PR），老師看過沒問題才放進正本（合併進 main）。" },
+  { kind:"read", t:"push 的是分支",
+    say:"`git push -u origin feature/button-size` 的意思是：把 **feature/button-size 這個分支** 上傳到遠端（origin）。`-u` 只有第一次需要，之後在同一個分支直接 `git push` 就好。",
+    parts:[["`origin`","遠端 repo 的名字（公司的 Git 平台）"],["`feature/button-size`","要上傳的分支"],["`-u`","記住這個對應，下次只要打 git push"]] },
+  { kind:"term", t:"走一次完整流程",
+    say:"這是模擬的公司 DS repo，裡面有 `src/DsButton.vue`。你要幫按鈕加一個尺寸。試試看直接 `git push`，會發生什麼事？然後照正確的流程做一次。",
+    goal:"開分支 → `edit` → add → commit（說明寫清楚）→ push 分支。",
+    scenario:FEATURE_SCN_G,
+    answer:"git switch -c feature/button-size\nedit\ngit add .\ngit commit -m \"按鈕新增 sm 尺寸\"\ngit push -u origin feature/button-size",
+    hint:"`edit` 會假裝你改了 DsButton.vue。commit 說明不要只寫 update。",
+    check:function(s){ return s.commits.some(function(c){ return c.user && c.goodMsg && c.branch !== "main"; }) && Object.keys(s.pushedBranches || {}).length > 0; },
+    ok:"分支上傳成功！下一步就是到公司的 Git 平台，為這個分支開 PR。" },
+  { kind:"predict", t:"好的存檔說明", say:"同事審你的 PR 時，會先看 commit 說明。哪一則最有用？",
+    q:"哪一個是好的 commit 說明？", o:["update","aaa","按鈕新增 sm 尺寸","改了一些東西"], a:2, retry:"想像同事只看這句話，能不能知道你改了什麼。",
+    ok:"好的說明會寫出「做了什麼」。這個學習網站自己的存檔紀錄，也是這樣寫的。" }
 ]};
 
 GUIDES.h8 = { title:"規劃一頁網頁", steps:[

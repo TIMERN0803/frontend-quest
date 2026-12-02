@@ -106,12 +106,21 @@ document.addEventListener("click", function(e){
     try { localStorage.removeItem(draftKey(wk)); } catch(err){}
     clearTimeout(liveTimer);
     if (WORK[wk].mode === "terminal"){ termHist = []; termCursor = 0; termState = termNew(WORK[wk].scenario); renderTerm(); }
-    else { var ta2 = document.getElementById("work-code"); ta2.value = WORK[wk].start || ""; if (!WORK[wk].mode) paintWork(ta2.value); }
+    else { var ta2 = document.getElementById("work-code"); ta2.value = WORK[wk].start || ""; var wmd = WORK[wk].mode; if (!wmd || wmd === "vue" || wmd === "story") paintWork(ta2.value); }
     workResults = null; renderWorkResult();
   } else if (act === "pv-width"){
     workPvW = +el.getAttribute("data-w");
     Array.prototype.forEach.call(document.querySelectorAll('[data-act="pv-width"]'), function(b){ b.setAttribute("aria-pressed", String(b === el)); });
     paintWork(workSource());
+  } else if (act === "pr-submit"){
+    var pid = el.getAttribute("data-q"), pin = document.getElementById("pr-" + pid), purl = pin ? pin.value.trim() : "";
+    if (!/^https?:\/\/\S+$/.test(purl)){ toast("請貼上完整的 PR 網址（https:// 開頭）"); if (pin) pin.focus(); return; }
+    st.pr[pid] = {url: purl.slice(0, 300), date: today()};
+    var pAuto = tryAutoQuest(pid), pBoss = -1, psi = QUEST_INDEX[pid].stage;
+    if (pAuto && tryAutoBoss(psi)){ pBoss = psi; if (psi + 1 < STAGES.length) selected = psi + 1; }
+    var pf = commit(before);
+    if (pAuto || pBoss >= 0) announceAuto(pid, pAuto, pBoss, pf, "");
+    else { sfx("correct"); toast("PR 已提交！" + (!st.work[pid] ? "在練功場完成模擬練習後，任務會自動完成" : (needsQuiz(pid) ? "通過課程測驗後，任務會自動完成" : ""))); }
   } else if (act === "copy-work"){
     var cw = workSource();
     var copied = function(){ toast("已複製，可以貼到留言裡問我"); };
@@ -123,9 +132,11 @@ document.addEventListener("click", function(e){
   } else if (act === "check-work"){
     var ck = workOpen; if (!ck) return;
     try { localStorage.setItem(draftKey(ck), workSource()); } catch(err){}
-    clearTimeout(liveTimer); liveCheckWork();
-    if (!workResults.every(function(r){ return r.ok; })) sfx("wrong");
-    var wr = document.getElementById("work-result"); if (wr) wr.scrollIntoView({block:"nearest"});
+    clearTimeout(liveTimer);
+    liveCheckWork().then(function(){
+      if (workResults && !workResults.every(function(r){ return r.ok; })) sfx("wrong");
+      var wr = document.getElementById("work-result"); if (wr) wr.scrollIntoView({block:"nearest"});
+    });
   } else if (act === "close-dlg"){
     closeDlg();
   } else if (act === "chest"){
@@ -155,7 +166,7 @@ document.addEventListener("click", function(e){
     closeLesson();
   } else if (act === "try-reset"){
     var tid = el.getAttribute("data-q"), ta = document.getElementById("try-"+tid);
-    if (ta && LESSONS[tid].tr){ ta.value = LESSONS[tid].tr.code; paint(document.getElementById("try-pv"), ta.value); updateTryGoals(); }
+    if (ta && LESSONS[tid].tr){ ta.value = LESSONS[tid].tr.code; paintAny(document.getElementById("try-pv"), ta.value, trOpts(LESSONS[tid])).then(updateTryGoals); }
   } else if (act === "answer"){
     var lid = lessonOpen; if (!lid) return;
     var qi = +el.getAttribute("data-qi"), oi = +el.getAttribute("data-oi"), item = LESSONS[lid].quiz[qi];

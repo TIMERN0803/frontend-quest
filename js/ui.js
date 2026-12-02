@@ -304,7 +304,18 @@ function renderDlg(){
     steps += '<li class="step '+(done ? "ok" : (canDo && sst==="open" ? "cur" : ""))+'"><span class="num">'+(done ? "OK" : k)+'</span><div class="sb">'+
       '<span class="st">動手做</span><span>'+fmt(q.d)+'</span><span class="cond">完成條件：<b>'+fmt(q.c)+'</b></span>'+
       (q.link ? '<a href="'+esc(q.link)+'" target="_blank" rel="noopener">'+esc(q.lt||"開啟教材")+' ↗</a>' : "")+
-      '<div class="row">'+workBtn+act+'</div></div></li>';
+      '<div class="row">'+workBtn+(q.realPR && !done ? "" : act)+'</div></div></li>';
+    if (q.realPR){
+      k++;
+      var pr = st.pr[id], prAct;
+      if (pr) prAct = '<span class="pass-tag">已提交 PR</span><a href="'+esc(/^https?:\/\//.test(pr.url) ? pr.url : "#")+'" target="_blank" rel="noopener">'+esc(pr.url)+'</a>';
+      else if (sst === "locked") prAct = '<span class="hint">這個區域還沒解鎖。</span>';
+      else prAct = '<div class="boss-form"><label class="hint" for="pr-'+id+'" style="flex-basis:100%">PR 連結（公司 Git 平台上的網址）</label><input id="pr-'+id+'" type="url" inputmode="url" placeholder="https://" autocomplete="off"><button class="btn small" data-act="pr-submit" data-q="'+id+'">提交 PR</button></div>';
+      steps += '<li class="step '+(pr ? "ok" : (st.work[id] ? "cur" : ""))+'"><span class="num">'+(pr ? "OK" : k)+'</span><div class="sb">'+
+        '<span class="st">實戰：在公司 repo 發 PR</span><span>'+fmt(q.real || "")+'</span>'+
+        '<span class="cond">網站在模擬練習合格、PR 連結也提交之後，任務會自動完成。發 PR 前，記得要能逐行說明 diff 在做什麼。</span>'+
+        '<div class="row">'+prAct+'</div>'+(done ? '<div class="row"><span class="pass-tag">任務已完成</span></div>' : "")+'</div></li>';
+    }
     box.innerHTML =
       '<div class="dlg-top"><div><span class="px-label gold">LV '+si+' · '+esc(REGIONS[si].name)+(q.day ? " · "+esc(q.day) : "")+'</span><h3 id="dlg-title">'+esc(q.t)+'</h3></div>'+closeBtn+'</div>'+
       '<div><span class="chip">+'+q.xp+' XP</span></div>'+
