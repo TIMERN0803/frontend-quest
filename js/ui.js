@@ -243,6 +243,12 @@ function renderAdventure(){
     '<button class="btn ghost arrow" data-act="region" data-d="1" aria-label="下一個區域"'+(i===STAGES.length-1?" disabled":"")+'>&gt;</button>';
   var notes = '<p class="adv-note">'+esc(sg.summary)+'</p>';
   if (s === "locked") notes += '<p class="adv-note">這個區域還在迷霧中。可以先看看會學到什麼，但要先打敗 Lv'+(i-1)+'「'+esc(REGIONS[i-1].boss)+'」才能開始。</p>';
+  Object.keys(SKIP_TESTS).forEach(function(tid){
+    var ti = STAGES.map(function(x){ return x.id; }).indexOf(tid);
+    if (st.skip[tid] || stageState(ti) !== "locked" || i > ti) return;
+    notes += '<div class="adv-note skip-note"><span>'+(i === ti ? "已經會 HTML 和 CSS 的基礎了？" : "已經會 HTML 和 CSS 的基礎，想直接從 Lv"+ti+" "+esc(REGIONS[ti].name)+"開始？")+'做 6 題跳關小測驗，全對就直接解鎖。</span>'+
+      '<button class="btn sky small" data-act="skip-test" data-s="'+tid+'">跳關小測驗</button></div>';
+  });
   if (!sg.quests.some(function(q){ return LESSONS[q.id]; })) notes += '<p class="adv-note">這個區域的課程內容（觀念說明、練習區、小測驗）會在你快抵達時補上。</p>';
   document.getElementById("adv-notes").innerHTML = notes;
 
@@ -269,6 +275,37 @@ function renderAdventure(){
 var dlgState = null, dlgOpener = null;
 function openQuest(id){ if (!QUEST_INDEX[id]) return; dlgOpener = document.activeElement; dlgState = {t:"q", id:id}; showDlg(); }
 function openBoss(i){ dlgOpener = document.activeElement; dlgState = {t:"b", i:i}; showDlg(); }
+function openSkipTest(id){ dlgOpener = document.activeElement; dlgState = {t:"skip", id:id, ans:{}}; showDlg(); }
+function renderSkipDlg(box, closeBtn){
+  var T = SKIP_TESTS[dlgState.id], ans = dlgState.ans, ti = STAGES.map(function(x){ return x.id; }).indexOf(dlgState.id);
+  var answered = Object.keys(ans).length, total = T.qs.length;
+  var right = T.qs.filter(function(q, qi){ return ans[qi] === q.a; }).length;
+  var qs = T.qs.map(function(it, qi){
+    var picked = ans.hasOwnProperty(qi);
+    return '<div class="qitem"><div class="qq">'+(qi+1)+'. '+fmt(it.q)+'</div><div class="qopts">'+
+      it.o.map(function(o, oi){
+        var cls = picked && oi === it.a ? " ok" : (picked && oi === ans[qi] ? " bad" : "");
+        return '<button class="qopt'+cls+'" data-act="skip-pick" data-qi="'+qi+'" data-oi="'+oi+'"'+(picked ? " disabled" : "")+'>'+fmt(o)+'</button>';
+      }).join("")+'</div>'+
+      (picked ? '<div class="qfb'+(ans[qi] === it.a ? " ok" : "")+'">'+(ans[qi] === it.a ? "答對了！" : "不對喔。")+fmt(it.why)+'</div>' : "")+'</div>';
+  }).join("");
+  var end = "";
+  if (answered === total){
+    if (right === total){
+      end = '<div class="skip-end ok"><p><b>全對！Lv'+ti+' '+esc(REGIONS[ti].name)+'解鎖了。</b>前面的區域也打開了，之後想補隨時回去做。</p>'+
+        '<button class="btn green" data-act="skip-go" data-s="'+ti+'">前往'+esc(REGIONS[ti].name)+'</button></div>';
+    } else {
+      var rv = {}; T.qs.forEach(function(q, qi){ if (ans[qi] !== q.a) rv[q.review] = 1; });
+      end = '<div class="skip-end"><p><b>答對 '+right+' / '+total+' 題。</b>差一點！先把下面的單元看一下，再回來挑戰，跳關不會扣分。</p><div class="row">'+
+        Object.keys(rv).map(function(id){ return '<button class="btn sky small" data-act="lesson" data-q="'+id+'">複習：'+esc(QUEST_INDEX[id].q.t)+'</button>'; }).join("")+
+        '<button class="btn ghost small" data-act="skip-test" data-s="'+dlgState.id+'">重新挑戰</button></div></div>';
+    }
+  }
+  box.innerHTML =
+    '<div class="dlg-top"><div><span class="px-label gold">SKIP · LV '+ti+' '+esc(REGIONS[ti].name)+'</span><h3 id="dlg-title">'+esc(T.title)+'</h3></div>'+closeBtn+'</div>'+
+    '<p class="hint">'+fmt(T.intro)+'</p><p class="quiz-status">每題只能選一次。已作答 '+answered+' / '+total+'</p>'+
+    '<div class="quiz">'+qs+'</div>'+end;
+}
 function showDlg(){
   renderDlg();
   document.getElementById("dlg").hidden = false;
@@ -282,6 +319,7 @@ function renderDlg(){
   if (!dlgState) return;
   var box = document.getElementById("dlg-box");
   var closeBtn = '<button class="btn ghost x-btn" data-act="close-dlg" aria-label="關閉">X</button>';
+  if (dlgState.t === "skip"){ renderSkipDlg(box, closeBtn); return; }
   if (dlgState.t === "q"){
     var id = dlgState.id, info = QUEST_INDEX[id], q = info.q, L = LESSONS[id], si = info.stage, sst = stageState(si);
     var passed = !!st.quiz[id], done = !!st.done[id];

@@ -25,7 +25,7 @@ var BADGES = [
 
 /* ---------- State ---------- */
 var LS_KEY = "frontend-quest-log-v1";
-function blank(){ return {v:1, done:{}, bosses:{}, mini:{}, quiz:{}, chest:{}, work:{}, guide:{}, pr:{}, updatedAt:0}; }
+function blank(){ return {v:1, done:{}, bosses:{}, mini:{}, quiz:{}, chest:{}, work:{}, guide:{}, pr:{}, skip:{}, updatedAt:0}; }
 function normalize(x){
   var b = blank();
   if (!x || typeof x !== "object") return b;
@@ -37,12 +37,13 @@ function normalize(x){
   b.work = (x.work && typeof x.work === "object") ? x.work : {};
   b.guide = (x.guide && typeof x.guide === "object") ? x.guide : {};
   b.pr = (x.pr && typeof x.pr === "object") ? x.pr : {};
+  b.skip = (x.skip && typeof x.skip === "object") ? x.skip : {};
   b.updatedAt = typeof x.updatedAt === "number" ? x.updatedAt : 0;
   return b;
 }
 function loadLocal(){ try { var r = localStorage.getItem(LS_KEY); return r ? normalize(JSON.parse(r)) : blank(); } catch(e){ return blank(); } }
 function saveLocal(){ try { localStorage.setItem(LS_KEY, JSON.stringify(st)); } catch(e){} }
-function hasProgress(x){ return Object.keys(x.done).length + Object.keys(x.bosses).length + Object.keys(x.mini).length + Object.keys(x.quiz).length + Object.keys(x.chest).length + Object.keys(x.work).length + Object.keys(x.guide).length + Object.keys(x.pr).length > 0; }
+function hasProgress(x){ return Object.keys(x.done).length + Object.keys(x.bosses).length + Object.keys(x.mini).length + Object.keys(x.quiz).length + Object.keys(x.chest).length + Object.keys(x.work).length + Object.keys(x.guide).length + Object.keys(x.pr).length + Object.keys(x.skip || {}).length > 0; }
 
 var st = loadLocal();
 var selected = null;
@@ -76,13 +77,20 @@ function stats(){
   sorted.forEach(function(d){ run = (prev && shift(prev,1) === d) ? run+1 : 1; if (run > best) best = run; prev = d; });
   return {xp:xp, chestCount:chestCount, questCount:questCount, quizCount:quizCount, cardCount:cardCount, miniCount:miniCount, streak:streak, bestStreak:best, todayActive:!!dates[t], todayMini:!!st.mini[t]};
 }
+/* 跳關小測驗解鎖到的最遠區域（沒有跳關就是 -1） */
+function skipIdx(){
+  var m = -1;
+  Object.keys(st.skip || {}).forEach(function(id){ for (var i=0;i<STAGES.length;i++){ if (STAGES[i].id === id && i > m) m = i; } });
+  return m;
+}
 function stageState(i){
   if (st.bosses[STAGES[i].id]) return "cleared";
-  if (i === 0 || st.bosses[STAGES[i-1].id]) return "open";
+  if (i === 0 || st.bosses[STAGES[i-1].id] || i <= skipIdx()) return "open";
   return "locked";
 }
 function currentStage(){
-  for (var i=0;i<STAGES.length;i++){ if (stageState(i) === "open") return i; }
+  for (var i=Math.max(0, skipIdx());i<STAGES.length;i++){ if (stageState(i) === "open") return i; }
+  for (i=0;i<STAGES.length;i++){ if (stageState(i) === "open") return i; }
   return STAGES.length-1;
 }
 function stageDone(i){ return STAGES[i].quests.filter(function(q){ return !!st.done[q.id]; }).length; }
