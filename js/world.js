@@ -3,13 +3,13 @@
 
 /* ---------- World: regions, bosses, pixel art ---------- */
 var REGIONS = [
-  {name:"新手村",   x:34,  y:110, title:"見習生",   boss:"空白頁史萊姆",     color:"#EDE8DA", flavor:"什麼都還沒寫的白色史萊姆。用你的第一個網頁打敗它。"},
-  {name:"標籤森林", x:86,  y:50,  title:"標籤學徒", boss:"漏寫標籤史萊姆",   color:"#7BD88F", flavor:"老是忘記寫結束標籤，整個頁面都被它弄得亂七八糟。"},
-  {name:"樣式花園", x:140, y:104, title:"樣式師",   boss:"跑版史萊姆",       color:"#FF8FB1", flavor:"一切換到手機尺寸，它就讓版面東倒西歪。"},
-  {name:"腳本山脈", x:188, y:40,  title:"腳本術士", boss:"undefined 史萊姆", color:"#FFC94A", flavor:"最常出沒在 console 裡的神祕生物。"},
-  {name:"資料書庫", x:230, y:102, title:"資料賢者", boss:"非同步史萊姆",     color:"#78CBFF", flavor:"每次都慢一步才回應你，還常常不守約定。"},
-  {name:"元件王城", x:268, y:46,  title:"元件騎士", boss:"無限重繪史萊姆",   color:"#A98BFF", flavor:"一不小心，它就讓畫面不停重新渲染。"},
-  {name:"部署之塔", x:300, y:106, title:"部署勇者", boss:"部署失敗大魔王",   color:"#FF6F61", flavor:"守在塔頂的最終頭目。打敗它，你的作品就能讓全世界看到。", crown:true}
+  {name:"新手村",     x:34,  y:110, title:"見習生",   boss:"空白頁史萊姆",     color:"#EDE8DA", flavor:"什麼都還沒寫的白色史萊姆。用你的第一個網頁打敗它。"},
+  {name:"標籤森林",   x:86,  y:50,  title:"結構偵探", boss:"漏寫標籤史萊姆",   color:"#7BD88F", flavor:"老是忘記寫結束標籤，整個頁面都被它弄得亂七八糟。"},
+  {name:"版面花園",   x:140, y:104, title:"版面師",   boss:"跑版史萊姆",       color:"#FF8FB1", flavor:"一切換到手機尺寸，它就讓版面東倒西歪。"},
+  {name:"工具山脈",   x:188, y:40,  title:"工具達人", boss:"手刻 CSS 史萊姆",  color:"#FFC94A", flavor:"每個畫面都要從頭寫一份 CSS，顏色還都不一樣。"},
+  {name:"元件工坊",   x:230, y:102, title:"元件工匠", boss:"複製貼上史萊姆",   color:"#78CBFF", flavor:"同一個按鈕被複製了二十份，改一個顏色要改二十次。"},
+  {name:"協作王城",   x:268, y:46,  title:"協作騎士", boss:"合併衝突史萊姆",   color:"#A98BFF", flavor:"兩個人改到同一行，它就從縫隙裡冒出來。"},
+  {name:"設計系統之塔", x:300, y:106, title:"DS 守護者", boss:"元件不足大魔王", color:"#FF6F61", flavor:"守在塔頂的最終頭目。打敗它，你就能用 DS 組出真正的產品畫面。", crown:true}
 ];
 
 var SPR_PLAYER = [

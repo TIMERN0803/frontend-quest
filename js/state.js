@@ -10,22 +10,22 @@ var BADGES = [
   {id:"s3", g:"3d", n:"三日不輟", d:"連續打卡 3 天", ok:function(s){return s.bestStreak>=3;}},
   {id:"s7", g:"7d", n:"一週全勤", d:"連續打卡 7 天", ok:function(s){return s.bestStreak>=7;}},
   {id:"boss1", g:"Lv0", n:"初次討伐", d:"打敗第一個 Boss", ok:function(s){return !!st.bosses.lv0;}},
-  {id:"push", g:"git", n:"第一次 Push", d:"把程式碼推上 GitHub", ok:function(){return !!st.done.h7;}},
-  {id:"live", g:"www", n:"網站上線", d:"用 GitHub Pages 發布網站", ok:function(){return !!st.done.c6;}},
+  {id:"push", g:"git", n:"第一次 Push", d:"在模擬終端機把自己的分支 push 上去", ok:function(){return !!st.done.h7;}},
+  {id:"pr1", g:"PR", n:"第一個真實 PR", d:"在公司 repo 發出第一個 PR 並回報連結", ok:function(){return Object.keys(st.pr||{}).length>=1;}},
   {id:"mini", g:"+1", n:"累了也不放棄", d:"用迷你任務守住連續天數", ok:function(s){return s.miniCount>=1;}},
   {id:"xp500", g:"500", n:"小有成就", d:"累積 500 XP", ok:function(s){return s.xp>=500;}},
-  {id:"js", g:"fn()", n:"會寫程式了", d:"打敗 JavaScript 的 Boss", ok:function(){return !!st.bosses.lv3;}},
+  {id:"tw", g:"tw", n:"不手刻 CSS", d:"打敗 Tailwind 的 Boss", ok:function(){return !!st.bosses.lv3;}},
   {id:"xp2000", g:"2k", n:"經驗豐富", d:"累積 2000 XP", ok:function(s){return s.xp>=2000;}},
-  {id:"react", g:"</>", n:"框架入門", d:"打敗 React 的 Boss", ok:function(){return !!st.bosses.lv5;}},
+  {id:"vue", g:"</>", n:"元件工匠", d:"打敗 Vue 的 Boss", ok:function(){return !!st.bosses.lv4;}},
   {id:"quiz1", g:"A+", n:"好學生", d:"通過第一次課程小測驗", ok:function(s){return s.quizCount>=1;}},
   {id:"cards20", g:"20", n:"圖鑑收藏家", d:"收集 20 張知識卡", ok:function(s){return s.cardCount>=20;}},
   {id:"chest1", g:"BOX", n:"寶箱獵人", d:"打開第一個每日寶箱", ok:function(s){return s.chestCount>=1;}},
-  {id:"grad", g:"GG", n:"畢業", d:"完成畢業專案", ok:function(){return !!st.bosses.lv6;}}
+  {id:"grad", g:"GG", n:"畢業", d:"完成 Figma ↔ 程式碼對照", ok:function(){return !!st.bosses.lv6;}}
 ];
 
 /* ---------- State ---------- */
 var LS_KEY = "frontend-quest-log-v1";
-function blank(){ return {v:1, done:{}, bosses:{}, mini:{}, quiz:{}, chest:{}, work:{}, guide:{}, updatedAt:0}; }
+function blank(){ return {v:1, done:{}, bosses:{}, mini:{}, quiz:{}, chest:{}, work:{}, guide:{}, pr:{}, updatedAt:0}; }
 function normalize(x){
   var b = blank();
   if (!x || typeof x !== "object") return b;
@@ -36,12 +36,13 @@ function normalize(x){
   b.chest = (x.chest && typeof x.chest === "object") ? x.chest : {};
   b.work = (x.work && typeof x.work === "object") ? x.work : {};
   b.guide = (x.guide && typeof x.guide === "object") ? x.guide : {};
+  b.pr = (x.pr && typeof x.pr === "object") ? x.pr : {};
   b.updatedAt = typeof x.updatedAt === "number" ? x.updatedAt : 0;
   return b;
 }
 function loadLocal(){ try { var r = localStorage.getItem(LS_KEY); return r ? normalize(JSON.parse(r)) : blank(); } catch(e){ return blank(); } }
 function saveLocal(){ try { localStorage.setItem(LS_KEY, JSON.stringify(st)); } catch(e){} }
-function hasProgress(x){ return Object.keys(x.done).length + Object.keys(x.bosses).length + Object.keys(x.mini).length + Object.keys(x.quiz).length + Object.keys(x.chest).length + Object.keys(x.work).length + Object.keys(x.guide).length > 0; }
+function hasProgress(x){ return Object.keys(x.done).length + Object.keys(x.bosses).length + Object.keys(x.mini).length + Object.keys(x.quiz).length + Object.keys(x.chest).length + Object.keys(x.work).length + Object.keys(x.guide).length + Object.keys(x.pr).length > 0; }
 
 var st = loadLocal();
 var selected = null;
@@ -93,7 +94,8 @@ function tryAutoQuest(id){
   if (!info || st.done[id] || !WORK[id] || !st.work[id]) return false;
   if (stageState(info.stage) !== "open") return false;
   if (LESSONS[id] && !st.quiz[id]) return false;
-  st.done[id] = laterDate(st.work[id].date, st.quiz[id]) || today();
+  if (info.q.realPR && !st.pr[id]) return false;
+  st.done[id] = laterDate(laterDate(st.work[id].date, st.quiz[id]), st.pr[id] && st.pr[id].date) || today();
   return true;
 }
 function tryAutoBoss(i){

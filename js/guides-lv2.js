@@ -1,4 +1,4 @@
-/* Lv2 樣式花園的「一步步學」：盒模型、Flexbox、Grid、響應式設計、CSS 變數、網站上線。要在 guide.js 之後載入。 */
+/* Lv2 版面花園的「一步步學」：盒模型、Flexbox、Grid、響應式設計、CSS 變數。要在 guide.js 之後載入。 */
 "use strict";
 
 var BOX_BASE = "<style>\n  .box { background: #fef3c7; outline: 2px dashed #b1412c; /*PLAY*/ }\n  .wrap { background: #e8edf1; padding: 1px; }\n</style>\n<div class=\"wrap\"><div class=\"box\">我是盒子</div><div class=\"box\">我是另一個盒子</div></div>";
@@ -181,18 +181,3 @@ GUIDES.c5 = { title:"CSS 變數", steps:[
     ok:"之後想換主色，只要改 `:root` 裡的那一行。" }
 ]};
 
-GUIDES.c6 = { title:"網站上線", steps:[
-  { kind:"read", t:"作品放在家裡，沒人看得到",
-    say:"你寫的網頁目前只在自己的電腦或練功場裡。要讓別人用網址打開，就要把檔案放到一台 **一直開著、連上網路** 的電腦上，這台電腦叫做 **主機**（hosting）。",
-    like:"像開店：作品放在家裡，只有你看得到。租一間店面（主機），再給客人一個地址（網址），大家就都能來逛。**GitHub Pages** 就是 GitHub 送你的免費店面。" },
-  { kind:"read", t:"開店五步驟",
-    say:"在 GitHub 上開店，照著這五步走：",
-    table:[["1","把網站檔案 push 到 GitHub 的 repo，首頁要叫 `index.html`，放在最外層"],["2","免費帳號要把 repo 設成 Public（Settings → General 最下面）"],["3","Settings → Pages：Branch 選 `main`、資料夾選 `/ (root)`，按 Save"],["4","等 1～2 分鐘，Pages 頁面最上方會出現網址"],["5","之後每次 push，網站都會自動更新"]],
-    th:["步驟","做什麼"] },
-  { kind:"predict", t:"你的店面地址", say:"GitHub Pages 的網址有固定的格式。假設帳號是 xiaoming、repo 叫 portfolio：",
-    q:"網址會是哪一個？", o:["`https://xiaoming.github.io/portfolio/`","`https://github.com/xiaoming/portfolio`","`https://portfolio.com`"], a:0, retry:"`github.com/...` 是 GitHub 上放程式碼的頁面，不是網站本身。",
-    ok:"格式是 `https://帳號.github.io/repo名稱/`。第二個是放程式碼的倉庫頁面，第三個要另外花錢買網域。" },
-  { kind:"predict", t:"店面要重新裝潢的話？", say:"",
-    q:"網站上線後，你改了一個錯字。要怎麼讓線上的網站也更新？", o:["重新申請一次 Pages","add、commit、push，等一兩分鐘","刪掉 repo 重建","上線後就不能改了"], a:1, retry:"還記得 Git 每天重複的那三個指令嗎？",
-    ok:"跟平常一樣存檔上傳就好，GitHub 會自動重新發布。" }
-]};

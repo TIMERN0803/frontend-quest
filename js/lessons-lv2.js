@@ -1,4 +1,4 @@
-/* Lv2 樣式花園的課程內容：盒模型、Flexbox、Grid、響應式設計、CSS 變數、網站上線。要在 state.js 之前載入。 */
+/* Lv2 版面花園的課程內容：盒模型、Flexbox、Grid、響應式設計、CSS 變數。要在 state.js 之前載入。 */
 "use strict";
 
 LESSONS.c1 = {
@@ -167,32 +167,3 @@ LESSONS.c5 = {
   ]
 };
 
-LESSONS.c6 = {
-  intro:"把網站放上網路，拿到一個可以分享給任何人的網址。",
-  blocks:[
-    {p:"目前你的網頁只在自己的電腦或練功場裡。要讓別人看到，要把檔案放到一台一直開著、連上網路的電腦上，這叫做 **主機**（hosting）。**GitHub Pages** 是 GitHub 提供的免費主機，可以把 repo 裡的檔案直接變成網站。"},
-    {h:"用 GitHub Pages 發布的步驟"},
-    {head:["步驟","做什麼"], rows:[
-      ["1","把網站檔案 push 到 GitHub 的 repo。首頁的檔名要是 `index.html`，而且放在 repo 最外層"],
-      ["2","免費帳號要把 repo 設成 Public（Settings → General 最下面的 Danger Zone）"],
-      ["3","到 Settings → Pages，Branch 選 `main`、資料夾選 `/ (root)`，按 Save"],
-      ["4","等 1～2 分鐘，Pages 頁面上方會出現網址"],
-      ["5","之後每次 push，網站都會自動更新"]
-    ]},
-    {h:"網址長什麼樣子"},
-    {code:"https://你的帳號.github.io/repo名稱/"},
-    {p:"例如帳號是 xiaoming、repo 叫 portfolio，網址就是 `https://xiaoming.github.io/portfolio/`。網址裡的帳號一律是小寫。"},
-    {tip:"網站打不開時，先檢查三件事：檔名是不是 `index.html`、是不是放在 repo 最外層、push 之後有沒有等一兩分鐘。"},
-    {p:"還沒有自己的作品集也沒關係，可以先用這個學習網站的 repo 練習發布。"}
-  ],
-  quiz:[
-    {q:"GitHub Pages 的首頁檔名要叫什麼？", o:["`home.html`","`index.html`","`main.html`","`start.html`"], a:1, why:"主機預設會找 index.html 當首頁。"},
-    {q:"GitHub Pages 的網址格式是？", o:["`https://帳號.github.io/repo名稱/`","`https://github.com/帳號`","`https://repo名稱.com`","`http://localhost`"], a:0, why:"github.com/帳號 是你的 GitHub 個人頁，不是網站。"},
-    {q:"改了網站內容後，怎麼更新線上的網站？", o:["重新申請一次 Pages","再 push 一次，等一兩分鐘","刪掉 repo 重建","上線後就不能改了"], a:1, why:"每次 push 都會自動重新發布。"}
-  ],
-  cards:[
-    {k:"主機 hosting", m:"一直開著、連上網路，放網站檔案的電腦"},
-    {k:"GitHub Pages", m:"GitHub 的免費主機，repo 直接變網站"},
-    {k:"index.html", m:"網站的首頁檔名，放在最外層"}
-  ]
-};

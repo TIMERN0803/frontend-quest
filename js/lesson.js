@@ -50,11 +50,17 @@ function simMedia(css, W){
 }
 function prepSrc(src, simW){
   return String(src).replace(/<style([^>]*)>([\s\S]*?)<\/style>/gi, function(all, attrs, css){
-    css = css.replace(/:root\b/g, ":host").replace(/(^|[\s,{}])(?:html|body)(?=\s*[,{])/g, "$1.pv");
+    css = css.replace(/@theme\s*(?:inline\s*)?\{/g, ":host{").replace(/:root\b/g, ":host").replace(/(^|[\s,{}])(?:html|body)(?=\s*[,{])/g, "$1.pv");
     if (simW) css = simMedia(css, simW);
     return "<style" + attrs + ">" + css + "</style>";
   });
 }
+/* 預覽：一般 HTML 用 paint，Vue 元件用 vueMount */
+function paintAny(host, src, opts){
+  if (opts && opts.vue) return vueMount(host, src, opts);
+  paint(host, src, opts); return Promise.resolve({root: host && host.shadowRoot});
+}
+function trOpts(L){ return L && L.tr ? {tw: L.tr.tw, tokens: L.tr.tokens, vue: L.tr.vue, files: L.tr.files, props: L.tr.props} : null; }
 function paint(host, html, opts){
   if (!host) return;
   html = prepSrc(html, opts && opts.width);
@@ -72,6 +78,8 @@ function paint(host, html, opts){
     var src = img.getAttribute("src") || "";
     if (!/^data:/i.test(src)) img.src = placeholder(img.getAttribute("alt"), src);
   });
+  if (opts && opts.tokens){ var tk = document.createElement("style"); tk.textContent = DS_TOKENS; root.insertBefore(tk, root.firstChild); }
+  if (opts && opts.tw) twInject(root, opts.width);
   var pv = root.querySelector(".pv");
   if (opts && opts.width){
     var sc = Math.min(1, host.clientWidth / opts.width);
@@ -81,14 +89,14 @@ function paint(host, html, opts){
   } else { host.style.overflow = ""; host.style.height = ""; }
 }
 function lessonHTML(id){
-  var L = LESSONS[id], info = QUEST_INDEX[id], q = info.q, sg = STAGES[info.stage], pv = [];
+  var L = LESSONS[id], info = QUEST_INDEX[id], q = info.q, sg = STAGES[info.stage], pv = [], pvo = [];
   var blocks = L.blocks.map(function(b){
     if (b.h) return '<h3>'+fmt(b.h)+'</h3>';
     if (b.p) return '<p class="lp">'+fmt(b.p)+'</p>';
     if (b.tip) return '<p class="ltip"><b>小提醒　</b>'+fmt(b.tip)+'</p>';
     if (b.code != null){
       var out = '<pre class="code">'+hl(b.code)+'</pre>';
-      if (b.pv){ pv.push(b.code); out = '<div class="pv-wrap">'+out+'<span class="pv-label">畫面上會長這樣 ↓</span><div class="pv-host" data-pv="'+(pv.length-1)+'"></div></div>'; }
+      if (b.pv){ pv.push(b.code); pvo.push({tw:b.tw, tokens:b.tokens, vue:b.vue, files:b.files, props:b.props}); out = '<div class="pv-wrap">'+out+'<span class="pv-label">畫面上會長這樣 ↓</span><div class="pv-host" data-pv="'+(pv.length-1)+'"></div></div>'; }
       return out;
     }
     if (b.rows){
@@ -118,7 +126,7 @@ function lessonHTML(id){
     tryHTML+ quizHTML+
     '<section class="lsec" id="lesson-cards"></section>'+
     '<section class="lsec"><h3>動手做</h3><div id="lesson-task"></div></section>';
-  return {html:html, pv:pv};
+  return {html:html, pv:pv, pvo:pvo};
 }
 function refreshLesson(){
   if (!lessonOpen) return;
@@ -153,10 +161,10 @@ function openLesson(id){
   lessonOpen = id; quizSession = {ok:{}};
   var built = lessonHTML(id), panel = document.getElementById("lesson-panel");
   panel.innerHTML = built.html;
-  Array.prototype.forEach.call(panel.querySelectorAll("[data-pv]"), function(host){ paint(host, built.pv[+host.getAttribute("data-pv")]); });
+  Array.prototype.forEach.call(panel.querySelectorAll("[data-pv]"), function(host){ var bi = +host.getAttribute("data-pv"); paintAny(host, built.pv[bi], built.pvo[bi]); });
   var ta = document.getElementById("try-"+id);
   tryDone = false;
-  if (ta){ paint(document.getElementById("try-pv"), ta.value); updateTryGoals(); }
+  if (ta){ paintAny(document.getElementById("try-pv"), ta.value, trOpts(LESSONS[id])).then(updateTryGoals); }
   document.getElementById("lesson").hidden = false;
   document.body.style.overflow = "hidden";
   panel.scrollTop = 0;
@@ -175,7 +183,7 @@ document.addEventListener("input", function(e){
   var t = e.target;
   if (!t || !t.classList || !t.classList.contains("try-input")) return;
   clearTimeout(tryTimer);
-  tryTimer = setTimeout(function(){ paint(document.getElementById("try-pv"), t.value); updateTryGoals(); }, 200);
+  tryTimer = setTimeout(function(){ paintAny(document.getElementById("try-pv"), t.value, trOpts(LESSONS[lessonOpen])).then(updateTryGoals); }, 200);
 });
 document.addEventListener("keydown", function(e){
   if (e.key === "Escape"){ if (!document.getElementById("clear").hidden) hideClear(); else if (guideOpen) closeGuide(); else if (lessonOpen) closeLesson(); else if (workOpen) closeWork(); else if (dlgState) closeDlg(); }

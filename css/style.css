@@ -383,3 +383,6 @@ table.lt td:first-child{white-space:nowrap}
 @media (prefers-reduced-motion: reduce){
   *{transition:none!important;animation:none!important}
 }
+
+/* 程式碼不要用連字（ligature），不然 <!-- 和 -> 會變成箭頭符號，初學者會看不懂 */
+pre, code, textarea, .code, .term, input[type="text"] { font-variant-ligatures: none; font-feature-settings: "liga" 0, "calt" 0; }

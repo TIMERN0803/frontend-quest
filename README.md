@@ -1,9 +1,20 @@
 # 前端冒險地圖
 
-一個遊戲化的前端學習網站。在像素風的世界地圖上，一個區域一個區域解鎖 HTML、CSS、JavaScript 和 React：
+一個遊戲化的前端學習網站。地圖依照「前端入門課表」排序，目標是能讀懂、修改設計系統（DS）的元件，用 DS 組 prototype，並在公司 repo 發 PR：
+
+| 區域 | 學什麼 |
+|---|---|
+| Lv0 新手村 | HTML 和 CSS 的第一步 |
+| Lv1 標籤森林 | HTML 結構、表格、表單、開發者工具 |
+| Lv2 版面花園 | 盒模型、Flexbox、Grid、響應式、CSS 變數、Figma Auto Layout ↔ CSS |
+| Lv3 工具山脈 | Tailwind：utility class、響應式前綴、token 怎麼接進 Tailwind |
+| Lv4 元件工坊 | Vue 單檔元件：props、emit、slot、用 CVA 管理 variants |
+| Lv5 協作王城 | Git 分支流程、讀 diff、寫 PR 說明、用 AI 的兩個規則 |
+| Lv6 設計系統之塔 | DS 實戰：先在網站裡用 Mini DS 模擬，再到公司 repo 發 PR、貼回連結 |
 
 - **先學再做**：每個任務先讀課程、在練習區試寫、通過小測驗，再動手做。
-- **練功場**：直接在網站裡寫程式碼，網站會逐項檢查有沒有達成完成條件。
+- **練功場**：直接在網站裡寫程式碼（HTML、Tailwind、Vue 元件、Storybook stories、模擬 Git 終端機），網站會逐項檢查有沒有達成完成條件。
+- **實戰任務**：DS 實戰區的任務要模擬練習合格，再貼上公司 repo 的真實 PR 連結，才算完成。
 - **遊戲機制**：XP、連續天數、每日任務寶箱、Boss 戰、知識圖鑑、成就徽章、8-bit 音效和背景音樂。
 
 ## 怎麼在自己的電腦上打開
@@ -25,18 +36,27 @@ frontend-quest/
 └── js/               依照下面的順序載入
     ├── curriculum.js 課程地圖：7 個關卡、任務、Boss 挑戰
     ├── lessons.js    課程內容（Lv0–Lv1）：觀念說明、範例、小測驗、知識卡
-    ├── lessons-lv2.js  Lv2 樣式花園的課程
+    ├── lessons-lv2.js  Lv2 版面花園的課程
+    ├── lessons-lv3.js  Auto Layout ↔ CSS、Lv3 Tailwind 的課程
+    ├── lessons-lv4.js  Lv4 Vue 元件的課程
+    ├── lessons-lv5.js  Lv5 Git 與 PR、Lv6 DS 實戰的課程
     ├── try-goals.js  課程練習區的小目標與即時提示
     ├── world.js      遊戲世界：區域、Boss、像素角色、程式產生的地圖
     ├── state.js      規則與進度：XP 數值、徽章、存檔格式、統計
     ├── ui.js         畫面：HUD、地圖、冒險路線、任務對話框、圖鑑
+    ├── tailwind-lite.js  迷你 Tailwind：把 class 轉成 CSS，讓預覽能用 Tailwind（官方版無法套進預覽用的 shadow DOM）
+    ├── vue-runner.js 在瀏覽器裡執行 .vue 元件（需要時才從 CDN 下載 Vue），內建迷你 cva 和練習用的 Mini DS
     ├── lesson.js     課程面板：練習區預覽、小測驗
     ├── guide.js      一步步學的引擎，以及第一套「選擇器 = 點名」
     ├── guides-lv0.js  Lv0 各單元的一步步學
     ├── guides-lv1.js  Lv1 各單元的一步步學
     ├── guides-lv2.js  Lv2 各單元的一步步學
+    ├── guides-lv3.js  Auto Layout、Tailwind、Vue、讀 diff 的一步步學
     ├── workbench.js  練功場：自動檢查規則、模擬 Git 終端機
     ├── exercises-lv2.js  Lv2 的練功場題目（用真的排版結果檢查 CSS）
+    ├── exercises-lv3.js  Auto Layout 和 Tailwind 的練功場題目
+    ├── exercises-lv4.js  Vue 的練功場題目（真的掛載元件，傳 props、塞 slot、點按鈕來檢查）
+    ├── exercises-lv5.js  diff、PR 說明和 DS 實戰的模擬練習
     ├── audio.js      音效與背景音樂（Web Audio 即時合成）
     └── main.js       按鈕事件、雲端存檔、啟動遊戲（最後載入）
 ```
@@ -49,7 +69,8 @@ frontend-quest/
 |---|---|
 | 新增或修改任務 | `js/curriculum.js` 的 `STAGES` |
 | 幫任務加課程和小測驗 | `js/lessons.js` 的 `LESSONS`，key 用任務的 `id`；新的關卡可以像 `lessons-lv2.js` 一樣另開檔案 |
-| 幫任務加練功場檢查 | `js/workbench.js` 的 `WORK`，key 用任務的 `id`；Lv2 的題目在 `exercises-lv2.js` |
+| 幫任務加練功場檢查 | `js/workbench.js` 的 `WORK`，key 用任務的 `id`；Lv2 之後的題目在 `exercises-lv*.js`。`mode` 可以是 `html`（預設）、`text`、`terminal`、`vue`、`story`；加上 `tw:true` 就能用 Tailwind class，`tokens:true` 會帶入 Mini DS 的 token |
+| 做成「要交真實 PR」的實戰任務 | 在 `curriculum.js` 的任務加上 `realPR:true` 和 `real:"在公司 repo 要做的事"` |
 | 幫任務加「一步步學」 | `js/guide.js` 的 `GUIDES`，key 用任務的 `id`；步驟有六種：`read`（說明）、`lab`（輸入選擇器、方框即時亮起）、`predict`（先猜再看）、`play`（按按看不同寫法）、`code`（寫寫看，達成目標自動過關）、`term`（模擬終端機） |
 | 新增成就徽章 | `js/state.js` 的 `BADGES` |
 | 改顏色或字體 | `css/style.css` 最上面的 `:root` 變數 |
@@ -61,6 +82,7 @@ frontend-quest/
 | 功能 | 在 claude.ai | 在自己電腦或 GitHub Pages |
 |---|---|---|
 | 進度存到帳號、換裝置同步 | 可以 | 只存在目前的瀏覽器（localStorage） |
+| Vue 題目 | 可以 | 可以（需要連網，第一次會從 jsDelivr 下載 Vue） |
 | 請 Claude 導師給回饋 | 可以 | 按鈕會自動隱藏 |
 | 其他所有功能 | 可以 | 可以 |
 
@@ -68,7 +90,6 @@ frontend-quest/
 
 ## 用這個專案練習 Git
 
-- **每完成一個小改動就 commit 一次**，說明寫「做了什麼」，例如 `新增 Lv2 盒模型課程`。
-- **做大一點的功能時開分支**，例如 `git switch -c add-lv2-lessons`，做完再合併回 `main`。
-- **Lv2 的「網站上線」任務**：到 repo 的 Settings → Pages 開啟 GitHub Pages，就能拿到一個可以分享的網址。注意：免費帳號要把 repo 設成 public 才能用 Pages。
-- **Lv6 的畢業專案**：開一個分支，用 React 或你學到的新技術重做這個網站。
+- **每完成一個小改動就 commit 一次**，說明寫「做了什麼」，例如 `新增 Lv3 Tailwind 課程`。
+- **做大一點的功能時開分支**，例如 `git switch -c feature/add-lesson`，做完發 PR 再合併回 `main`。這跟 Lv5 協作王城練的流程一樣。
+- **發 PR 前**，先自己讀一次 diff，確認每一行都說得出在做什麼。

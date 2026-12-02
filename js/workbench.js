@@ -80,7 +80,8 @@ function runChecks(key, src){
     h.style.cssText = "position:absolute;left:-99999px;top:0;width:" + W + "px;visibility:hidden";
     document.body.appendChild(h); hosts.push(h);
     var r = h.attachShadow({mode:"open"});
-    r.innerHTML = '<style>:host{display:block}.pv{all:initial;display:block;box-sizing:border-box;width:' + W + 'px;font-family:system-ui,sans-serif;color:#1a1a1a;background:#fff;padding:14px 16px;line-height:1.5;font-size:16px}</style><div class="pv">' + prepSrc(src, W) + '</div>';
+    r.innerHTML = '<style>:host{display:block}.pv{all:initial;display:block;box-sizing:border-box;width:' + W + 'px;font-family:system-ui,sans-serif;color:#1a1a1a;background:#fff;padding:14px 16px;line-height:1.5;font-size:16px}' + (w.tokens ? DS_TOKENS : "") + '</style><div class="pv">' + prepSrc(src, W) + '</div>';
+    if (w.tw) twInject(r, W);
     return r;
   }
   if (w.mode === "terminal") subject = termReplay(key, src.split("\n"));
@@ -89,6 +90,29 @@ function runChecks(key, src){
   var res = w.checks.map(function(c){ var ok = false; try { ok = !!c.ok(subject, src, live, at); } catch(e){ ok = false; } return {t:c.t, hint:c.hint, ok:ok}; });
   hosts.forEach(function(h){ h.remove(); });
   return res;
+}
+/* Vue 題目的檢查是非同步的：每個檢查拿到一個 T，用 T.render({props, slots}) 在畫面外掛載元件來測試 */
+function computeChecks(key, src){
+  var w = WORK[key];
+  if (w.mode !== "vue" && w.mode !== "story") return Promise.resolve(runChecks(key, src));
+  var base = {tw: w.tw, tokens: w.tokens, files: w.files, story: w.mode === "story", entry: w.entry, props: w.previewProps, slots: w.previewSlots};
+  if (w.mode === "story"){ base.files = Object.assign({}, w.files); base.files[w.entry] = src; }
+  var T = { src: src, render: function(o){ return vueTest(w.mode === "story" ? "" : src, Object.assign({}, base, o || {})); } };
+  var first = T.render();
+  return first.then(function(a){
+    var compiled = !a.error;
+    return w.checks.reduce(function(chain, c){
+      return chain.then(function(out){
+        if (!compiled && !c.always){ out.push({t:c.t, hint: c.hint, ok:false}); return out; }
+        return Promise.resolve().then(function(){ return c.ok(a, T, src); }).then(function(ok){ out.push({t:c.t, hint:c.hint, ok:!!ok}); return out; },
+          function(){ out.push({t:c.t, hint:c.hint, ok:false}); return out; });
+      });
+    }, Promise.resolve([])).then(function(out){
+      a.done();
+      if (!compiled) out.unshift({t:"程式碼可以正常編譯", hint:"預覽區有紅色的錯誤訊息，先照著它修好。" + esc(friendlyVueError(a.error)).slice(0, 120), ok:false});
+      return out;
+    });
+  });
 }
 function workSource(){
   if (!workOpen) return "";
@@ -120,18 +144,20 @@ WORK.h1 = { draftVer:2, start:VSCODE_SKELETON, checks:[
    hint:"有一部分骨架被刪掉了。按「還原起始內容」重來，只改需要改的地方就好。"}
 ]};
 /* 開發者工具尋寶：密語放在「看得到的寶箱」上，在寶箱上按右鍵 → 檢查，開發者工具就會直接跳到那一行 */
-WORK.h2 = { mode:"text",
-  preview:'<h3>寶藏地圖</h3>\n<p>密語不在畫面上，而是寫在寶箱的程式碼裡。</p>\n<div data-secret="OWL-7319" style="display:inline-block;padding:14px 20px;background:#c8873a;color:#fff;border:4px solid #5a3a12;font-weight:700;font-size:18px">寶箱：在我身上按右鍵 → 檢查</div>',
+WORK.h2 = { mode:"text", draftVer:2,
+  preview:'<style>\n  :root { --color-treasure: #c8873a; }\n  .chest { display: inline-block; padding: 14px 20px; background: var(--color-treasure); color: #fff; border: 4px solid #5a3a12; font-weight: 700; font-size: 18px; }\n</style>\n<h3>寶藏地圖</h3>\n<p>密語不在畫面上，而是寫在寶箱的程式碼裡。</p>\n<div class="chest" data-secret="OWL-7319">寶箱：在我身上按右鍵 → 檢查</div>',
   howto:[
     "這一題要用電腦做（手機沒有開發者工具）。",
     "在右邊預覽裡的 **寶箱** 上按 **滑鼠右鍵**，選 **「檢查」**（英文是 Inspect）。Mac 的觸控板是兩指一起按。",
     "開發者工具會打開，而且 **自動跳到寶箱那一行**，那一行會被反白。",
     "在反白的那一行裡找 `data-secret=\"…\"`，引號裡面就是密語，把它寫在下面。",
-    "再用同樣的方法，在 **「寶藏地圖」** 這幾個字上按右鍵 → 檢查，看反白那一行開頭是哪個標籤。"
+    "再用同樣的方法，在 **「寶藏地圖」** 這幾個字上按右鍵 → 檢查，看反白那一行開頭是哪個標籤。",
+    "回到寶箱那一行，看開發者工具的 **Styles** 面板（樣式）：找到 `.chest` 的 `background`，`var( )` 括號裡、`--` 開頭的名字就是 token。查公司 DS 元件用了哪個 token，也是這樣查。"
   ],
-  start:"密語：\n標題標籤：\n", checks:[
+  start:"密語：\n標題標籤：\n寶箱顏色 token：\n", checks:[
   {t:"找到寶箱上的密語", ok:function(d, src){ return /密語[：:]\s*OWL-?7319/i.test(src); }, hint:"在寶箱上按右鍵 → 檢查，反白的那一行裡有 `data-secret=\"…\"`，密語是引號裡面那串英文和數字。"},
-  {t:"說出標題用的是哪個標籤", ok:function(d, src){ return /標題標籤[：:]\s*<?\s*h3\s*>?/i.test(src); }, hint:"在「寶藏地圖」上按右鍵 → 檢查，反白那一行開頭的 `<` 後面就是標籤名稱，例如 h1、h2……"}
+  {t:"說出標題用的是哪個標籤", ok:function(d, src){ return /標題標籤[：:]\s*<?\s*h3\s*>?/i.test(src); }, hint:"在「寶藏地圖」上按右鍵 → 檢查，反白那一行開頭的 `<` 後面就是標籤名稱，例如 h1、h2……"},
+  {t:"找出寶箱背景色用的 token", ok:function(d, src){ return /寶箱顏色 token[：:]\s*`?(var\(\s*)?--color-treasure\b/i.test(src); }, hint:"選取寶箱後看 Styles 面板，`.chest` 的 `background: var(--…)`，把 `--` 開頭的名字抄下來。"}
 ]};
 WORK.h6 = { mode:"terminal", scenario:{inited:false, remote:false, commits:0, files:{"index.html":"new"}}, checks:[
   {t:"用 `git init` 建立 repository", ok:function(s){ return s.inited; }, hint:"第一步輸入 `git init`。"},
@@ -140,10 +166,18 @@ WORK.h6 = { mode:"terminal", scenario:{inited:false, remote:false, commits:0, fi
   {t:"在新分支上 commit 至少 1 次", ok:function(s){ return s.commits.some(function(c){ return c.branch !== "main" && !c.merge; }); }, hint:"切到分支後，`edit` → `git add .` → `git commit -m \"...\"`。"},
   {t:"切回 main，把分支合併回來", ok:function(s){ return s.commits.some(function(c){ return c.merge && c.branch === "main"; }); }, hint:"`git switch main`，再 `git merge 分支名稱`。"}
 ]};
-WORK.h7 = { mode:"terminal", scenario:{inited:true, remote:true, commits:1, files:{"index.html":"modified"}}, checks:[
-  {t:"用 `git add` 把改過的檔案放進準備區", ok:function(s){ return s.everAdded; }, hint:"`git add .`。"},
-  {t:"commit 說明寫清楚做了什麼", ok:function(s){ return s.commits.some(function(c){ return c.user && c.goodMsg; }); }, hint:"例如 `git commit -m \"新增自我介紹頁\"`；不要只寫 update。"},
-  {t:"`git push` 成功，GitHub 上是最新版本", ok:function(s){ return s.pushed > 1 && s.pushed === s.commits.length && !Object.keys(s.files).some(function(f){ return s.files[f] !== "clean"; }); }, hint:"commit 完再 `git push`；之後如果又改了檔案，要再 add、commit、push 一次。"}
+var FEATURE_SCN = {inited:true, remote:true, protectMain:true, commits:2, files:{"src/DsButton.vue":"clean", "src/DsButton.stories.js":"clean"}};
+function branchPushed(s){ return Object.keys(s.pushedBranches || {}).filter(function(b){ return b !== "main"; }); }
+WORK.h7 = { mode:"terminal", scenario:FEATURE_SCN, checks:[
+  {t:"開一個新分支並切換過去", ok:function(s){ return s.head !== "main" || Object.keys(s.branches).length > 1; }, hint:"`git switch -c feature/button-size`。"},
+  {t:"在新分支上改檔案、add、commit（說明寫清楚）", ok:function(s){ return s.commits.some(function(c){ return c.user && c.goodMsg && c.branch !== "main"; }); }, hint:"`edit` → `git add .` → `git commit -m \"按鈕新增 sm 尺寸\"`。"},
+  {t:"把這個分支 push 上去", ok:function(s){ return branchPushed(s).length > 0; }, hint:"`git push -u origin 分支名稱`。直接 push main 會被擋下來。"}
+]};
+WORK["boss-lv5"] = { mode:"terminal", scenario:FEATURE_SCN, checks:[
+  {t:"分支名稱用 `feature/` 開頭", ok:function(s){ return Object.keys(s.branches).some(function(b){ return /^feature\/[\w.-]+$/.test(b); }); }, hint:"例如 `git switch -c feature/badge-color`。"},
+  {t:"在分支上 commit，說明寫清楚做了什麼", ok:function(s){ return s.commits.some(function(c){ return c.user && c.goodMsg && /^feature\//.test(c.branch); }); }, hint:"`edit` → `git add .` → `git commit -m \"Badge 新增 danger 顏色\"`。"},
+  {t:"改兩個檔案（元件和它的 story 都要改）", ok:function(s){ return s.touched && Object.keys(s.touched).length >= 2; }, hint:"`edit src/DsButton.vue` 和 `edit src/DsButton.stories.js`，改元件時通常也要更新 story。"},
+  {t:"把 feature 分支 push 上去，而且沒有留下沒存檔的修改", ok:function(s){ return branchPushed(s).some(function(b){ return /^feature\//.test(b) && s.pushedBranches[b] === s.commits.filter(function(c){ return c.branch === b && !c.merge; }).length; }) && !Object.keys(s.files).some(function(f){ return s.files[f] !== "clean"; }); }, hint:"最後一次 commit 之後要再 push 一次；`git status` 應該顯示 working tree clean。"}
 ]};
 WORK.h8 = { start:"<!-- 綜合練習：我的相簿頁 -->\n", checks:[
   {t:"有 `<h1>` 和至少一個 `<h2>`", ok:function(d){ return hasText(d.querySelector("h1")) && hasText(d.querySelector("h2")); }, hint:"大標題用 h1，區塊標題用 h2。"},
@@ -173,6 +207,8 @@ function termNew(scn){
   if (scn.inited){ s.branches.main = null; }
   for (var i=0;i<scn.commits;i++){ s.n++; var id = hashId(s.n); s.commits.push({id:id, msg:"初始版本", branch:"main"}); s.branches.main = id; }
   if (scn.remote) s.pushed = s.commits.length;
+  if (scn.remoteUrl) s.remoteUrl = scn.remoteUrl;
+  if (scn.protectMain) s.protectMain = true;
   return s;
 }
 function hashId(n){ return ((n * 2654435761) >>> 0).toString(16).slice(0,7); }
@@ -181,10 +217,10 @@ function termRun(s, line){
   line = line.trim(); if (!line) return;
   s.out.push({k:"cmd", t:line});
   var m;
-  if (line === "help"){ say("可以用的指令：\n  git init / git status / git add . / git commit -m \"說明\"\n  git branch / git branch 名稱 / git switch 名稱 / git switch -c 名稱 / git checkout -b 名稱\n  git merge 名稱 / git log / git push\n  ls（看檔案）/ edit（假裝修改並存檔 index.html）/ clear"); return; }
+  if (line === "help"){ say("可以用的指令：\n  git init / git status / git add . / git commit -m \"說明\"\n  git branch / git branch 名稱 / git switch 名稱 / git switch -c 名稱 / git checkout -b 名稱\n  git merge 名稱 / git log / git push\n  ls（看檔案）/ edit（假裝修改並存檔第一個檔案）/ edit 檔名 / clear"); return; }
   if (line === "clear"){ s.out = []; return; }
   if (line === "ls"){ say(Object.keys(s.files).join("  ")); return; }
-  if (/^(edit|touch)(\s+\S+)?$/.test(line)){ var f = (line.split(/\s+/)[1]) || "index.html"; s.files[f] = s.files[f] === "new" ? "new" : (s.files[f] ? "modified" : "new"); say("（你在編輯器裡修改了 "+f+" 並存檔）"); return; }
+  if (/^(edit|touch)(\s+\S+)?$/.test(line)){ var f = (line.split(/\s+/)[1]) || Object.keys(s.files)[0] || "index.html"; s.files[f] = s.files[f] === "new" ? "new" : (s.files[f] ? "modified" : "new"); s.touched = s.touched || {}; s.touched[f] = true; say("（你在編輯器裡修改了 "+f+" 並存檔）"); return; }
   if (!/^git(\s|$)/.test(line)){ say("找不到指令："+line+"。輸入 help 看可以用的指令。", "err"); return; }
   if (line === "git init"){ if (s.inited){ say("這裡已經是 Git 專案了。"); return; } s.inited = true; s.branches.main = null; say("Initialized empty Git repository（建立好 Git 專案了，目前在 main 分支）"); return; }
   if (!s.inited){ say("fatal: not a git repository（這裡還不是 Git 專案，先輸入 git init）", "err"); return; }
@@ -242,9 +278,21 @@ function termRun(s, line){
     say(s.commits.slice().reverse().map(function(c){ return c.id+" ("+c.branch+") "+c.msg; }).join("\n")); return;
   }
   if (line === "git remote -v"){ say(s.remote ? "origin  https://github.com/you/my-first-site.git" : "（還沒有設定遠端）"); return; }
-  if (/^git push(\s+(-u\s+)?origin(\s+\S+)?)?\s*$/.test(line)){
+  if ((m = /^git push(\s+(-u\s+)?origin(\s+(\S+))?)?\s*$/.exec(line))){
     if (!s.remote){ say("fatal: No configured push destination（這個練習不需要 push，專心練 commit 和分支吧）", "err"); return; }
-    if (s.head !== "main"){ say("這個練習請在 main 分支上 push。", "err"); return; }
+    var target = m[4] || s.head;
+    if (target !== s.head){ say("你現在在 " + s.head + " 分支，要上傳的是 " + target + "。先切到那個分支，或寫 git push -u origin " + s.head + "。", "err"); return; }
+    if (s.head !== "main"){
+      s.pushedBranches = s.pushedBranches || {};
+      var onBranch = s.commits.filter(function(c){ return c.branch === s.head && !c.merge; }).length;
+      if (!onBranch){ say("這個分支還沒有新的 commit，先改檔案、add、commit。", "err"); return; }
+      if (s.pushedBranches[s.head] === onBranch){ say("Everything up-to-date（沒有新的 commit 要上傳）"); return; }
+      var isNew = !s.pushedBranches[s.head];
+      s.pushedBranches[s.head] = onBranch;
+      say("To " + (s.remoteUrl || "https://git.example.com/team/design-system.git") + "\n" + (isNew ? " * [new branch]      " : "   ") + s.head + " -> " + s.head + "\n（分支上傳成功！到公司的 Git 平台，就能為這個分支開 PR）");
+      return;
+    }
+    if (s.protectMain){ say("remote: main 分支受保護，不能直接 push（公司 repo 的 main 只能透過 PR 合併）。\n先用 git switch -c feature/名稱 開一個分支，在分支上 commit，再 push 那個分支。", "err"); return; }
     if (s.pushed === s.commits.length){ say("Everything up-to-date（沒有新的 commit 要上傳）"); return; }
     s.pushed = s.commits.length; say("To https://github.com/you/my-first-site.git\n   main -> main（上傳成功！GitHub 上看得到最新版本了）"); return;
   }
@@ -273,7 +321,12 @@ function loadDraft(key){
 var workOpen = null, workResults = null, workTimer = null, aiCtl = null, workPvW = 960;
 function paintWork(src){
   var w = WORK[workOpen]; if (!w) return;
-  paint(document.getElementById("work-pv"), src, w.rwd ? {width: workPvW} : null);
+  var o = {tw: w.tw, tokens: w.tokens, width: w.rwd ? workPvW : undefined};
+  if (w.mode === "vue" || w.mode === "story"){
+    o.vue = true; o.files = Object.assign({}, w.files || {}); o.props = w.previewProps; o.slots = w.previewSlots;
+    if (w.mode === "story"){ o.story = true; o.entry = w.entry; o.files[w.entry] = src; }
+  }
+  paintAny(document.getElementById("work-pv"), src, o);
 }
 function workMeta(key){
   if (key.indexOf("boss-") === 0){
@@ -301,7 +354,12 @@ function openWork(key){
       (w.preview ? '<div class="pv-host" id="work-pv" aria-label="要調查的頁面"></div>' : "")+'</div>';
   } else {
     workPvW = 960;
-    editor = '<h3>寫程式碼</h3><p class="hint">直接在這裡寫，或把 CodePen 的程式碼貼進來。右邊會即時預覽，內容會自動存在這個瀏覽器。</p>'+
+    var isVue = mode === "vue" || mode === "story";
+    editor = '<h3>' + (mode === "story" ? "寫 stories 檔案" : isVue ? "寫 Vue 元件（.vue）" : "寫程式碼") + '</h3>' +
+      (isVue ? '<p class="hint">這裡跑的是真的 Vue 3（Composition API + &lt;script setup&gt;）。第一次打開要下載 Vue，需要幾秒鐘。</p>' : '<p class="hint">直接在這裡寫，或把 CodePen 的程式碼貼進來。右邊會即時預覽，內容會自動存在這個瀏覽器。</p>') +
+      (w.tw ? '<p class="hint">預覽支援常用的 Tailwind class（練習用的簡化版，沒支援的 class 會被忽略）。</p>' : "") +
+      (w.howto ? '<ol class="howto">' + w.howto.map(function(t){ return '<li>' + fmt(t) + '</li>'; }).join("") + '</ol>' : "") +
+      (w.showFiles ? w.showFiles.map(function(f){ return '<details class="cheat"><summary>參考檔案：' + esc(f) + '（唯讀）</summary><pre class="code">' + hl(DS_FILES[f] || (w.files || {})[f] || "") + '</pre></details>'; }).join("") : "")+
       '<div class="try"><textarea id="work-code" class="work-input" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="作業內容">'+esc(loadDraft(key))+'</textarea>'+
       '<div class="pv-col">'+(w.rwd ? '<div class="pv-modes" role="group" aria-label="預覽寬度"><button class="btn ghost small" data-act="pv-width" data-w="960" aria-pressed="true">電腦 960px</button><button class="btn ghost small" data-act="pv-width" data-w="375" aria-pressed="false">手機 375px</button></div>' : "")+
       '<div class="pv-host" id="work-pv" aria-label="預覽"></div></div></div>';
@@ -317,7 +375,7 @@ function openWork(key){
         '<button class="btn ghost small" data-act="reset-work">'+(mode === "terminal" ? "重新開始" : "還原起始內容")+'</button></div></section>'+
     '<section class="lsec" id="work-result" aria-live="polite"></section>'+
     '<section class="lsec" id="work-ai" hidden><h3>Claude 導師的回饋</h3><div class="ai-box" id="ai-text"></div></section>';
-  if (mode === "html") paintWork(document.getElementById("work-code").value);
+  if (mode === "html" || mode === "vue" || mode === "story") paintWork(document.getElementById("work-code").value);
   if (mode === "text" && w.preview) paint(document.getElementById("work-pv"), w.preview);
   if (mode === "terminal") renderTerm();
   if (workSource().trim() && workSource() !== (w.start || "")) setTimeout(liveCheckWork, 0);
@@ -364,7 +422,7 @@ function recordWorkPass(key, code){
   }
   if (autoB >= 0 && autoB + 1 < STAGES.length) selected = autoB + 1;
   var fresh = commit(before);
-  announceAuto(key, autoQ, autoB, fresh, first ? (key.indexOf("boss-") === 0 ? "作業合格！完成這一區的所有任務後，就會自動打敗 Boss" : (needsQuiz(key) ? "作業合格！再通過課程測驗，任務就會自動完成" : "作業合格！")) : "");
+  announceAuto(key, autoQ, autoB, fresh, first ? (key.indexOf("boss-") === 0 ? "作業合格！完成這一區的所有任務後，就會自動打敗 Boss" : (needsQuiz(key) ? "作業合格！再通過課程測驗，任務就會自動完成" : (QUEST_INDEX[key].q.realPR && !st.pr[key] ? "模擬練習合格！到公司 repo 發 PR 後，把連結貼回任務視窗" : "作業合格！"))) : "");
 }
 /* 自動完成之後的提示：任務完成跳 XP，打敗 Boss 播放通關畫面 */
 function announceAuto(id, autoQ, autoB, fresh, fallback){
@@ -385,14 +443,17 @@ function announceAuto(id, autoQ, autoB, fresh, fallback){
   }
 }
 /* 邊打字邊檢查：停下來半秒就檢查一次，全部達成時自動合格 */
-var liveTimer = null;
+var liveTimer = null, liveSeq = 0;
 function liveCheckWork(){
-  if (!workOpen) return;
-  var key = workOpen, src = workSource();
-  workResults = runChecks(key, src);
-  var allOk = workResults.every(function(r){ return r.ok; });
-  if (allOk && !st.work[key]) recordWorkPass(key, src);
-  else renderWorkResult();
+  if (!workOpen) return Promise.resolve();
+  var key = workOpen, src = workSource(), seq = ++liveSeq;
+  return computeChecks(key, src).then(function(res){
+    if (seq !== liveSeq || workOpen !== key) return;
+    workResults = res;
+    var allOk = workResults.every(function(r){ return r.ok; });
+    if (allOk && !st.work[key]) recordWorkPass(key, src);
+    else renderWorkResult();
+  });
 }
 function scheduleLiveCheck(){ clearTimeout(liveTimer); liveTimer = setTimeout(liveCheckWork, 500); }
 function renderWorkResult(){
@@ -417,6 +478,7 @@ function renderWorkResult(){
     } else {
       var q = QUEST_INDEX[key].q;
       if (st.done[key]) next = '<span class="pass-tag">任務已完成</span>';
+      else if (q.realPR && !st.pr[key]) next = '<span class="hint">模擬練習合格了！下一步：到公司 repo 實際做一次並發 PR，再把連結貼回任務視窗。</span><button class="btn sky small" data-act="quest" data-q="'+key+'">打開任務視窗</button>';
       else if (needsQuiz(key)) next = '<span class="hint">還差一步：先通過這一課的小測驗，就能領取任務 XP。</span><button class="btn sky small" data-act="lesson" data-q="'+key+'">去上課</button>';
       else if (stageState(QUEST_INDEX[key].stage) !== "open") next = '<span class="hint">這個區域還沒解鎖。</span>';
       else next = '<button class="btn green" data-act="toggle" data-q="'+key+'">完成任務 +'+q.xp+' XP</button>';
@@ -438,7 +500,8 @@ document.addEventListener("input", function(e){
   clearTimeout(workTimer);
   workTimer = setTimeout(function(){
     try { localStorage.setItem(draftKey(key), t.value); } catch(err){}
-    if (!WORK[key].mode) paintWork(t.value);
+    var md = WORK[key].mode;
+    if (!md || md === "vue" || md === "story") paintWork(t.value);
     scheduleLiveCheck();
   }, 250);
 });

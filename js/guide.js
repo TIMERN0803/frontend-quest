@@ -91,12 +91,14 @@ function pick(sel){
 }
 function sameSet(a, b){ return a.length === b.length && a.every(function(x){ return b.indexOf(x) >= 0; }); }
 /* 在畫面外用指定寬度排版一次，給「寫寫看」檢查 media query 用 */
+var guideTw = false;
 function guideAt(src, W, hosts){
   var h = document.createElement("div");
   h.style.cssText = "position:absolute;left:-99999px;top:0;width:" + W + "px;visibility:hidden";
   document.body.appendChild(h); hosts.push(h);
   var r = h.attachShadow({mode:"open"});
-  r.innerHTML = '<style>:host{display:block}.pv{all:initial;display:block;box-sizing:border-box;width:' + W + 'px;font-family:system-ui,sans-serif;color:#1a1a1a;background:#fff;padding:14px 16px;line-height:1.5;font-size:16px}</style><div class="pv">' + prepSrc(src, W) + '</div>';
+  r.innerHTML = '<style>:host{display:block}.pv{all:initial;display:block;box-sizing:border-box;width:' + W + 'px;font-family:system-ui,sans-serif;color:#1a1a1a;background:#fff;padding:14px 16px;line-height:1.5;font-size:16px}' + (guideTw ? DS_TOKENS : "") + '</style><div class="pv">' + prepSrc(src, W) + '</div>';
+  if (guideTw) twInject(r, W);
   return r;
 }
 function okBox(text){ return '<div class="verdict ok"><span class="px-label green">Nice</span><span>' + fmt(text) + '</span></div>'; }
@@ -174,7 +176,7 @@ function renderGuide(){
           : '<button class="btn" data-act="guide-next" id="g-next"' + (solved ? "" : " disabled") + '>下一步</button>') + '</div>';
   var panel = document.getElementById("guide-panel");
   panel.innerHTML = html; panel.scrollTop = 0;
-  if (s.kind === "read" && s.pv) paint(document.getElementById("g-pv"), s.code);
+  if (s.kind === "read" && s.pv) paintAny(document.getElementById("g-pv"), s.code, {tw:s.tw, tokens:s.tw || s.tokens, vue:s.vue, files:s.files, props:s.props});
   if (s.kind === "lab"){ updateLab(); var inp = document.getElementById("guide-sel"); if (inp) inp.focus(); }
   else if (s.kind === "predict" && guideSolved[guideStep]) revealPredict();
   else if (s.kind === "play") playOption(guideTried[guideStep] ? +Object.keys(guideTried[guideStep]).pop() : 0, true);
@@ -199,7 +201,7 @@ function revealPredict(){
   var s = GUIDES[guideOpen].steps[guideStep];
   var showPv = s.code && /</.test(s.code) && !s.noPv;
   document.getElementById("g-fb").innerHTML = okBox(s.ok) + (showPv ? '<span class="pv-label">實際畫面 ↓</span>' : "");
-  if (showPv){ var pv = document.getElementById("g-pv"); pv.hidden = false; paint(pv, s.code, s.width ? {width:s.width} : null); }
+  if (showPv){ var pv = document.getElementById("g-pv"); pv.hidden = false; paintAny(pv, s.code, {width:s.width, tw:s.tw, tokens:s.tw, vue:s.vue, files:s.files, props:s.props}); }
   enableNext();
 }
 function playOption(i, quiet){
@@ -213,7 +215,7 @@ function playOption(i, quiet){
   var code = o.code || ((s.base || "").replace("/*PLAY*/", o.css || ""));
   document.getElementById("g-play-code").innerHTML = hl(o.css && !o.code ? o.css : code);
   document.getElementById("g-play-w").textContent = o.width ? "螢幕寬度 " + o.width + "px 時的畫面 ↓" : "畫面上會長這樣 ↓";
-  paint(document.getElementById("g-pv"), code, o.width ? {width:o.width} : null);
+  paint(document.getElementById("g-pv"), code, {width:o.width, tw:s.tw, tokens:s.tw});
   var left = s.options.length - Object.keys(tried).length;
   document.getElementById("g-fb").innerHTML = o.note ? '<p class="g-note">' + fmt(o.note) + '</p>' : "";
   document.getElementById("g-play-left").textContent = left > 0 ? "還有 " + left + " 種寫法沒試過，每一種都按按看。" : "";
@@ -221,9 +223,24 @@ function playOption(i, quiet){
 }
 function updateCode(){
   var s = GUIDES[guideOpen].steps[guideStep], ta = document.getElementById("g-code"); if (!ta) return;
-  var src = ta.value, pv = document.getElementById("g-pv");
-  paint(pv, src);
+  var src = ta.value, pv = document.getElementById("g-pv"), gid = guideOpen, gstep = guideStep;
+  if (s.vue){
+    var vo = {tw: s.tw, tokens: s.tokens, files: s.files, props: s.props, slots: s.slots};
+    vueMount(pv, src, vo).then(function(){
+      return vueTest(src, vo).then(function(a){
+        return Promise.resolve(a.error ? false : s.check(a, src)).catch(function(){ return false; }).then(function(ok){ a.done(); return ok; });
+      });
+    }).then(function(ok){
+      if (guideOpen !== gid || guideStep !== gstep) return;
+      var fb2 = document.getElementById("g-fb");
+      if (ok){ fb2.innerHTML = okBox(s.ok); markSolved(); }
+      else fb2.innerHTML = src.trim() && src !== s.start ? '<p class="hint">還沒達成目標，照著上面的 Goal 再改改看。</p>' : "";
+    });
+    return;
+  }
+  paint(pv, src, {tw: s.tw, tokens: s.tokens});
   var doc = new DOMParser().parseFromString(src, "text/html"), hosts = [], ok = false;
+  guideTw = !!s.tw;
   try { ok = !!s.check(doc, src, pv.shadowRoot, function(W){ return guideAt(src, W, hosts); }); } catch(e){ ok = false; }
   hosts.forEach(function(h){ h.remove(); });
   var fb = document.getElementById("g-fb");

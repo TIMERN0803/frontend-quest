@@ -345,28 +345,29 @@ var LESSONS = {
     ]
   },
   h7:{
-    intro:"把程式碼放上 GitHub 只要三個指令：add、commit、push。",
+    intro:"在公司，不會直接改 main。標準流程是：開分支 → 改檔案 → commit → push 分支 → 發 PR。",
     blocks:[
-      {code:"git add .\ngit commit -m \"新增自我介紹頁\"\ngit push"},
+      {code:"git switch -c feature/button-size\n# …修改檔案…\ngit add .\ngit commit -m \"按鈕新增 sm 尺寸\"\ngit push -u origin feature/button-size"},
       {head:["指令","意思"], rows:[
+        ["`git switch -c 名稱`","開一個新分支並切過去，名稱常用 `feature/做什麼`"],
         ["`git add .`","把改過的檔案放進「準備存檔」區，`.` 代表全部"],
         ["`git commit -m \"說明\"`","正式存檔，`-m` 後面寫這次改了什麼"],
-        ["`git push`","把存檔上傳到 GitHub"]
+        ["`git push -u origin 名稱`","把這個分支上傳到公司的 Git 平台；`-u` 只有第一次需要"]
       ]},
-      {p:"這些指令要打在 **終端機** 裡。VS Code 下方就有終端機（選單：終端機 → 新增終端機）。"},
-      {tip:"第一次用 Git 要先設定名字和 Email，GitHub 的教學會一步步帶你。覺得指令太難的話，VS Code 左側的「原始檔控制」圖示也能用按的完成同樣的事。"},
-      {p:"commit 說明要寫「做了什麼」，例如「新增聯絡表單」，不要只寫「update」。三個月後的你會感謝現在的你。"}
+      {p:"push 完分支後，到公司的 Git 平台就能為這個分支開 **Pull Request（PR）**：請同事看過你的修改，沒問題才合併進 main。公司的 main 通常是 **受保護** 的，不能直接 push。"},
+      {p:"這些指令要打在 **終端機** 裡（VS Code：終端機 → 新增終端機）。mentor 也建議可以用 Sourcetree 或 GitHub Desktop 這類圖形介面工具，用按的完成一樣的事。"},
+      {tip:"commit 說明要寫「做了什麼」，例如「按鈕新增 sm 尺寸」，不要只寫「update」。同事審 PR 時，第一眼看的就是這些說明。"}
     ],
     quiz:[
-      {q:"哪個指令把存檔上傳到 GitHub？", o:["`git add`","`git commit`","`git save`","`git push`"], a:3, why:"push 是推上去，也就是上傳。"},
-      {q:"`git add .` 的 `.` 代表？", o:["結束","全部改過的檔案","目前的時間","沒有意義"], a:1, why:". 代表目前資料夾裡的全部變更。"},
-      {q:"哪一個是好的 commit 說明？", o:["update","aaa","新增聯絡表單","改了"], a:2, why:"好的說明清楚寫出這次做了什麼。"}
+      {q:"在公司要修改 DS 元件，第一步應該？", o:["直接在 main 上改","開一個 feature 分支","先 git push","刪掉 main"], a:1, why:"所有修改都在自己的分支上做，再透過 PR 合併。"},
+      {q:"`git push -u origin feature/x` 做了什麼？", o:["合併進 main","把 feature/x 分支上傳到遠端","刪除分支","建立新的 repo"], a:1, why:"push 是上傳，上傳的是你指定的分支。"},
+      {q:"哪一個是好的 commit 說明？", o:["update","aaa","按鈕新增 sm 尺寸","改了"], a:2, why:"好的說明清楚寫出這次做了什麼。"}
     ],
     cards:[
-      {k:"git add", m:"把變更放進準備存檔區"},
-      {k:"git commit -m", m:"正式存檔，附上說明"},
-      {k:"git push", m:"把存檔上傳到 GitHub"},
-      {k:"終端機", m:"用文字指令操作電腦的地方"}
+      {k:"feature 分支", m:"為一個修改開的分支，例如 feature/button-size"},
+      {k:"git push -u origin 分支", m:"把分支上傳到遠端，第一次要加 -u"},
+      {k:"受保護的 main", m:"不能直接 push，只能透過 PR 合併"},
+      {k:"Pull Request（PR）", m:"請同事審查，通過後把分支合併進 main"}
     ]
   },
   h8:{

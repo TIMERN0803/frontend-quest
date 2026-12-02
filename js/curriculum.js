@@ -1,4 +1,4 @@
-/* 課程地圖資料：7 個關卡（STAGES）、每關的任務與 Boss 挑戰。想新增或修改任務，改這個檔案。 */
+/* 課程地圖資料（依照 mentor 的前端入門課表排序）：7 個關卡（STAGES）、每關的任務與 Boss 挑戰。想新增或修改任務，改這個檔案。 */
 "use strict";
 
 /* ---------- Curriculum ---------- */
@@ -17,76 +17,72 @@ var STAGES = [
     boss:{ day:"Day 7", t:"自我介紹頁", xp:100, d:"不看教學，把這週學到的東西組合成一頁。",
       req:["有標題和一段自我介紹","有一個清單和一張圖片","至少用 CSS 改一個顏色"], bonus:"加分：在 CodePen 存檔，把 Pen 的網址貼上來" } },
 
-  { id:"lv1", glyph:"<html>", name:"HTML 骨架", weeks:"2 週", summary:"學會網頁的骨架：語意標籤、表格、表單。也開始用 Git 幫程式碼存檔。",
+  { id:"lv1", glyph:"<html>", name:"HTML 結構與開發者工具", weeks:"約 1 週", summary:"網頁的完整結構：文件骨架、語意標籤、表格、表單，並學會用開發者工具查看任何網頁的 HTML 和 CSS。",
     quests:[
       {id:"h1", t:"HTML 文件骨架", d:"骨架不用背：練功場已經放好 VS Code 打 `! + Tab` 會自動產生的骨架，把它改成你自己的網頁。有自己的電腦的話，也安裝 VS Code 試試看。", c:"語言改成繁體中文、分頁名稱改成自己的，並在 body 裡寫標題和段落", xp:30, link:"https://code.visualstudio.com/", lt:"延伸：下載 VS Code（選做）"},
-      {id:"h2", t:"認識開發者工具", d:"在電腦上用開發者工具，找出練功場預覽裡寶箱上的密語：在寶箱上按右鍵 → 檢查。", c:"寫出正確的密語，以及標題用的標籤", xp:20, link:"https://developer.chrome.com/docs/devtools?hl=zh-tw", lt:"Chrome 開發者工具"},
+      {id:"h2", t:"認識開發者工具", d:"在電腦上用開發者工具，找出練功場預覽裡寶箱上的密語，以及寶箱用的是哪個顏色 token：在寶箱上按右鍵 → 檢查。", c:"寫出密語、標題的標籤，以及寶箱背景色的 token 名稱", xp:20, link:"https://developer.chrome.com/docs/devtools?hl=zh-tw", lt:"Chrome 開發者工具"},
       {id:"h3", t:"語意標籤", d:"用 header、main、section、footer 重新整理你的自我介紹頁。", c:"頁面至少分成 3 個區塊", xp:30, link:"https://developer.mozilla.org/zh-CN/docs/Glossary/Semantics", lt:"什麼是語意（MDN 簡體中文）"},
       {id:"h4", t:"表格", d:"用 `<table>` 做一張「我的每週學習時間表」。", c:"至少 3 列 3 欄，而且有表頭", xp:30, link:"https://developer.mozilla.org/zh-TW/docs/Web/HTML/Reference/Elements/table", lt:"<table> 說明（MDN）"},
       {id:"h5", t:"表單", d:"做一個有姓名、Email 和送出按鈕的表單。", c:"每個欄位都有 `<label>`", xp:30, link:"https://developer.mozilla.org/zh-TW/docs/Web/HTML/Reference/Elements/form", lt:"<form> 說明（MDN）"},
-      {id:"h6", t:"Git 存檔練習", d:"在練功場的模擬終端機裡，練習建立 repo、commit、開分支和合併。", c:"完成 init、在 main 上 commit 2 次、開分支並在分支上 commit、合併回 main", xp:50, link:"https://learngitbranching.js.org/?locale=zh_TW", lt:"延伸：Learn Git Branching 動畫關卡（選做）"},
-      {id:"h7", t:"第一次 Push", d:"在模擬終端機裡，用 add → commit → push 把改好的檔案推上 GitHub。之後在自己的電腦上也是用一樣的指令。", c:"commit 說明寫清楚，而且 push 成功", xp:60, link:"https://docs.github.com/zh/get-started/start-your-journey/hello-world", lt:"延伸：GitHub 官方入門，註冊真正的帳號（選做）"},
       {id:"h8", t:"綜合練習：我的相簿頁", d:"把這一關學過的標籤組合起來，做一頁相簿介紹。", c:"包含標題、段落、圖片、連結、兩種清單和一個表單", xp:50, link:"https://www.freecodecamp.org/learn/", lt:"延伸：freeCodeCamp 貓咪相簿練習（選做）"}
     ],
     boss:{ t:"我最愛的食譜（或電影）介紹頁", xp:150, d:"選一個你喜歡的主題，做一頁結構完整的介紹。",
-      req:["使用語意標籤分出區塊","至少有清單、表格、圖片、連結","程式碼放上 GitHub"], bonus:"加分：加一份聯絡表單" } },
+      req:["使用語意標籤分出區塊","至少有清單、表格、圖片、連結","用開發者工具檢查一次自己的頁面結構"], bonus:"加分：加一份聯絡表單" } },
 
-  { id:"lv2", glyph:"{css}", name:"CSS 外觀", weeks:"3 週", summary:"讓網頁變好看，在手機上也排得整齊，最後把網站正式發布上線。",
+  { id:"lv2", glyph:"{css}", name:"CSS 版面", weeks:"約 1 週", summary:"盒模型、Flexbox、Grid、響應式和 CSS 變數，並學會把 Figma 的 Auto Layout 翻譯成 CSS。",
     quests:[
       {id:"c1", t:"盒模型", d:"在練功場幫卡片加上 24px 內距、3px 邊框、16px 外距，並讓總寬度剛好 300px。", c:"內距、邊框、外距都正確，卡片總寬度 300px", xp:30, link:"https://developer.mozilla.org/zh-CN/docs/Learn_web_development/Core/Styling_basics/Box_model", lt:"盒模型（MDN 簡體中文）"},
-      {id:"c2", t:"Flexbox 導覽列", d:"在練功場用 Flexbox 排出一條導覽列：Logo 在左、連結在右。", c:"Logo 在左、連結排成一排靠右、上下置中、彼此有間距", xp:80, link:"https://flexboxfroggy.com/#zh-tw", lt:"延伸：Flexbox Froggy 闖關遊戲（選做）"},
-      {id:"c3", t:"Grid 相簿", d:"在練功場用 CSS Grid 排出一面 3 欄的相簿，第一張照片橫跨 2 欄。", c:"3 欄、間距 12px、第一格橫跨 2 欄", xp:80, link:"https://cssgridgarden.com/#zh-tw", lt:"延伸：Grid Garden 闖關遊戲（選做）"},
+      {id:"c2", t:"Flexbox 導覽列", d:"在練功場用 Flexbox 排出一條導覽列：Logo 在左、連結在右。", c:"Logo 在左、連結排成一排靠右、上下置中、彼此有間距", xp:80, link:"https://flexboxfroggy.com/#zh-tw", lt:"Flexbox Froggy（mentor 指定必看，約 2–3 小時）"},
+      {id:"c3", t:"Grid 相簿", d:"在練功場用 CSS Grid 排出一面 3 欄的相簿，第一張照片橫跨 2 欄。", c:"3 欄、間距 12px、第一格橫跨 2 欄", xp:80, link:"https://cssgridgarden.com/#zh-tw", lt:"Grid Garden（mentor 指定必看，約 2–3 小時）"},
+      {id:"c7", t:"Auto Layout 翻譯成 CSS", d:"照著一份 Figma Auto Layout 的設定，在練功場寫出對應的 Flexbox CSS。", c:"方向、間距、內距、對齊都跟設定一樣", xp:60, link:"https://www.joshwcomeau.com/css/interactive-guide-to-flexbox/", lt:"延伸：An Interactive Guide to Flexbox（英文，約 1 小時）"},
       {id:"c4", t:"響應式設計", d:"在練功場用 media query，讓三張卡片在電腦上橫排、在手機上直排。", c:"電腦橫排、手機直排，而且手機上不會左右超出畫面", xp:50, link:"https://developer.mozilla.org/zh-CN/docs/Web/CSS/Guides/Media_queries/Using", lt:"Media query（MDN 簡體中文）"},
-      {id:"c5", t:"CSS 變數", d:"在練功場把重複的顏色整理成 CSS 變數 `--main-color`。", c:"在 `:root` 定義變數，三個地方都改用 `var()`，色碼只寫一次", xp:30, link:"https://developer.mozilla.org/zh-CN/docs/Web/CSS/Guides/Cascading_variables/Using_custom_properties", lt:"CSS 變數（MDN 簡體中文）"},
-      {id:"c6", t:"網站上線", d:"照著課程用 GitHub Pages 發布一個網站（作品集，或這個學習網站的 repo 都可以），再把網址寫在練功場。", c:"寫出正確格式的 GitHub Pages 網址", xp:80, link:"https://docs.github.com/zh/pages/getting-started-with-github-pages", lt:"GitHub Pages 教學"}
+      {id:"c5", t:"CSS 變數", d:"在練功場把重複的顏色整理成 CSS 變數 `--main-color`。", c:"在 `:root` 定義變數，三個地方都改用 `var()`，色碼只寫一次", xp:30, link:"https://developer.mozilla.org/zh-CN/docs/Web/CSS/Guides/Cascading_variables/Using_custom_properties", lt:"CSS 變數（MDN 簡體中文）"}
     ],
     boss:{ t:"個人作品集網站", xp:200, d:"之後每完成一個實作項目，都要放進這個作品集。",
-      req:["有首頁、關於我、作品區","手機和電腦的排版都正常","部署在 GitHub Pages"], bonus:"加分：完成一題 Frontend Mentor 的入門題目" } },
+      req:["有首頁、關於我、作品區","手機和電腦的排版都正常","用 Flex 或 Grid 排版、用 CSS 變數管理顏色"], bonus:"加分：完成一題 Frontend Mentor 的入門題目" } },
 
-  { id:"lv3", glyph:"fn()", name:"JavaScript 基礎", weeks:"5 週", summary:"讓網頁動起來。這是最關鍵的一關，慢慢來沒關係。",
+  { id:"lv3", glyph:"tw", name:"Tailwind 工具箱", weeks:"mentor 建議約 3 小時", summary:"不寫一整份 CSS，改用現成的 utility class 排版和上色，並了解設計系統的 token 怎麼接進 Tailwind。",
     quests:[
-      {id:"j1", t:"變數與型別", d:"在瀏覽器的 console 用 let、const 宣告字串、數字和布林值。", c:"用 console.log 印出每一個變數", xp:30, link:JSI+"variables", lt:"變數（javascript.info）"},
-      {id:"j2", t:"條件判斷", d:"寫一段程式：分數大於等於 60 印出「及格」，否則印出「再加油」。", c:"換不同分數都能印出正確結果", xp:30, link:JSI+"ifelse", lt:"if 判斷（javascript.info）"},
-      {id:"j3", t:"迴圈", d:"用 for 迴圈印出 1 到 10。", c:"console 出現 1 到 10", xp:30, link:JSI+"while-for", lt:"迴圈（javascript.info）"},
-      {id:"j4", t:"函式", d:"寫一個函式 addXp(current, amount)，回傳加完後的 XP。", c:"addXp(30, 20) 回傳 50", xp:40, link:JSI+"function-basics", lt:"函式（javascript.info）"},
-      {id:"j5", t:"陣列與物件", d:"用陣列存 3 個任務物件（名稱、XP、是否完成）。", c:"印出所有任務的名稱", xp:40, link:JSI+"array", lt:"陣列（javascript.info）"},
-      {id:"j6", t:"操作網頁元素", d:"用 `document.querySelector` 抓到標題，用程式改掉它的文字。", c:"重新整理後，標題變成程式設定的文字", xp:40, link:MDN+"Web/API/Document/querySelector", lt:"querySelector（MDN）"},
-      {id:"j7", t:"事件", d:"做一個按鈕，按下去畫面上的數字就 +1。", c:"連按 5 下，數字變成 5", xp:50, link:JSI+"introduction-browser-events", lt:"瀏覽器事件（javascript.info）"}
+      {id:"t1", t:"Utility class 是什麼", d:"在練功場只用 Tailwind class（不寫 `<style>`），做出一張卡片。", c:"卡片有內距、圓角、陰影、背景色和文字顏色", xp:40, link:"https://tailwindcss.com/docs", lt:"Tailwind 官方文件（mentor 指定：先看 Utility-First）"},
+      {id:"t2", t:"用 class 排版", d:"用 `flex`、`gap`、`p`、`items`、`justify` 這些 class 排出一條導覽列。", c:"不寫 CSS，做出 Logo 在左、連結在右、上下置中、彼此有間距", xp:50, link:"https://play.tailwindcss.com", lt:"延伸：Tailwind Play 線上實驗（選做）"},
+      {id:"t3", t:"響應式前綴", d:"用 `md:` 前綴，讓卡片在手機上排一欄、在電腦上排三欄。", c:"手機 1 欄、電腦 3 欄", xp:50, link:"https://tailwindcss.com/docs/responsive-design", lt:"Responsive Design（mentor 指定）"},
+      {id:"t4", t:"Token 接進 Tailwind", d:"定義顏色 token，再用 `bg-primary`、`text-on-primary` 這種 class 套到按鈕上。", c:"按鈕的顏色來自 token，改 token 按鈕就跟著變", xp:60, link:"https://tailwindcss.com/docs/theme", lt:"Theme 設定（官方文件）"},
+      {id:"t5", t:"讀懂元件上的 class", d:"讀一個按鈕元件上的 class，回答它的樣式從哪裡來。", c:"4 題 class 解讀都答對", xp:40}
     ],
-    boss:{ t:"待辦清單", xp:250, d:"做出你的第一個互動式小工具。",
-      req:["可以新增、完成、刪除任務","顯示還剩幾項沒做","放進作品集"], bonus:"加分：做一個猜數字遊戲" } },
+    boss:{ t:"不手刻 CSS 的商品卡片", xp:250, d:"只用 Tailwind class 和 token，做出一張商品卡片。",
+      req:["不寫自訂 CSS 規則、也不用 style 屬性（token 區塊除外）","用 flex 或 grid 排版","至少用到一個 token 顏色 class"], bonus:"加分：用 `md:` 讓卡片在電腦上變成橫排" } },
 
-  { id:"lv4", glyph:"{json}", name:"資料與存檔", weeks:"3 週", summary:"學會處理資料：存檔、讀檔、向外部服務要資料。",
+  { id:"lv4", glyph:"<vue>", name:"Vue 元件", weeks:"mentor 建議約 1.5 天", summary:"用 Vue 的單檔元件（SFC）寫元件，學會元件的輸入（props）、輸出（emit）和插槽（slot），以及用 CVA 管理 variants。",
     quests:[
-      {id:"k1", t:"JSON", d:"把你的任務清單改寫成 JSON 格式。", c:"用 JSON.parse 讀回來不會出錯", xp:30, link:JSI+"json", lt:"JSON（javascript.info）"},
-      {id:"k2", t:"localStorage", d:"讓待辦清單重新整理後資料還在。", c:"關掉分頁再打開，任務都還在", xp:50, link:MDN+"Web/API/Window/localStorage", lt:"localStorage（MDN）"},
-      {id:"k3", t:"fetch", d:"用 fetch 讀取一個 JSON 檔，把內容顯示在畫面上。", c:"畫面顯示 JSON 裡的資料", xp:50, link:JSI+"fetch", lt:"fetch（javascript.info）"},
-      {id:"k4", t:"async / await", d:"把上一題的 fetch 改寫成 async / await。", c:"功能和改寫前一樣", xp:40, link:JSI+"async-await", lt:"async/await（javascript.info）"},
-      {id:"k5", t:"除錯", d:"用 console.log 和中斷點，找出一個你自己的 bug。", c:"說得出 bug 的原因並修好它", xp:30, link:"https://developer.chrome.com/docs/devtools/javascript?hl=zh-tw", lt:"用開發者工具除錯"}
+      {id:"v1", t:"SFC 的三個區塊", d:"寫一個 `.vue` 元件：在 `<script setup>` 宣告一個值，在 `<template>` 裡顯示出來。", c:"畫面顯示 script 裡宣告的值", xp:50, link:"https://vuejs.org/tutorial/", lt:"Vue 官方互動教學（mentor 指定，選 Composition API + SFC）"},
+      {id:"v2", t:"模板語法", d:"用 `v-for` 把陣列畫成清單，再用 `v-if` 在沒有資料時顯示提示。", c:"清單項目數量跟陣列一樣，空陣列時顯示提示", xp:60, link:"https://vuejs.org/guide/essentials/template-syntax.html", lt:"Template Syntax（官方文件）"},
+      {id:"v3", t:"props：元件的輸入", d:"做一個 Tag 元件，用 props 決定文字和樣式。", c:"傳入不同的 props，畫面跟著變", xp:60, link:"https://vuejs.org/guide/components/props.html", lt:"Props（mentor 指定）"},
+      {id:"v4", t:"emit：元件的輸出", d:"做一個按鈕元件，被點擊時用 emit 通知外面。", c:"點擊後發出 press 事件，並帶上按鈕文字", xp:60, link:"https://vuejs.org/guide/components/events.html", lt:"Events（mentor 指定）"},
+      {id:"v5", t:"slot：元件的插槽", d:"做一個卡片元件，用 slot 讓外面決定卡片的內容。", c:"有傳內容時顯示傳入的內容，沒傳時顯示預設文字", xp:60, link:"https://vuejs.org/guide/components/slots.html", lt:"Slots（mentor 指定）"},
+      {id:"v6", t:"Variants 與 CVA", d:"用 `cva` 幫按鈕做出 primary、secondary 兩種 variant。", c:"傳入不同的 variant，按鈕套用不同的 class", xp:70, link:"https://cva.style/docs", lt:"CVA 官方文件（英文）"}
     ],
-    boss:{ t:"測驗 App", xp:250, d:"做一個選擇題測驗，答對可以拿分。",
-      req:["題庫放在 JSON 檔","會計分，最後顯示成績","會記住最高分"], bonus:"加分：串接公開 API，做一個天氣查詢" } },
+    boss:{ t:"DS 按鈕元件", xp:300, d:"做一個完整的按鈕元件：variant、size、disabled、slot 和 click 事件都要有。",
+      req:["用 cva 管理 variant 和 size","disabled 時按鈕不能按","文字用 slot 傳進來","點擊時 emit click 事件"], bonus:"加分：在 Figma 裡找到對應的 Button 元件，對照它的 properties 和 variants" } },
 
-  { id:"lv5", glyph:"<App/>", name:"React 框架", weeks:"6 週", summary:"用元件的方式組網站，這是現在業界最常見的寫法。",
+  { id:"lv5", glyph:"git", name:"Git 與 PR", weeks:"mentor 建議約 3–4 小時", summary:"branch、commit、push、PR 四個動作，以及發 PR 前一定要能逐行說明自己改了什麼。",
     quests:[
-      {id:"r1", t:"npm 與 Vite", d:"用 npm create vite@latest 建立一個 React 專案並跑起來。", c:"瀏覽器打開 localhost 看到 Vite 的畫面", xp:50, link:"https://vite.dev/guide/", lt:"Vite 入門"},
-      {id:"r2", t:"元件與 props", d:"把任務卡片做成 <TaskCard> 元件，用 props 傳入標題和 XP。", c:"同一個元件顯示 3 張不同的卡片", xp:50, link:"https://react.dev/learn/your-first-component", lt:"第一個元件（react.dev）"},
-      {id:"r3", t:"state", d:"用 useState 做一個計數器。", c:"按按鈕，數字會變", xp:50, link:"https://react.dev/learn/state-a-components-memory", lt:"State（react.dev）"},
-      {id:"r4", t:"列表渲染", d:"用 map 把任務陣列渲染成清單。", c:"新增一筆資料，畫面自動多一項", xp:40, link:"https://react.dev/learn/rendering-lists", lt:"渲染列表（react.dev）"},
-      {id:"r5", t:"useEffect", d:"state 改變時，自動存到 localStorage。", c:"重新整理後資料還在", xp:50, link:"https://react.dev/learn/synchronizing-with-effects", lt:"Effect（react.dev）"},
-      {id:"r6", t:"分支與 Pull Request", d:"在新的 branch 開發一個功能，再用 Pull Request 合併。", c:"GitHub 上看得到一個已合併的 PR", xp:50, link:"https://docs.github.com/zh/pull-requests", lt:"Pull Request 說明"},
-      {id:"r7", t:"部署到 Vercel", d:"把 React 專案連到 Vercel，自動部署。", c:"拿到一個 vercel.app 網址", xp:50, link:"https://vercel.com/docs", lt:"Vercel 文件"}
+      {id:"h6", t:"Git 存檔練習", d:"在模擬終端機裡，練習建立 repo、commit、開分支和合併。", c:"完成 init、在 main 上 commit 2 次、開分支並在分支上 commit、合併回 main", xp:50, link:"https://learngitbranching.js.org/?locale=zh_TW", lt:"Learn Git Branching（mentor 指定：完成基礎篇，約 2–3 小時）"},
+      {id:"h7", t:"分支與上傳", d:"在模擬終端機開一個新分支、改檔案並 commit，再把這個分支 push 上去，準備發 PR。", c:"在新分支上 commit（說明寫清楚），並把分支 push 上去", xp:60, link:"https://www.atlassian.com/git/tutorials", lt:"Atlassian Git Tutorials（mentor 指定，約 1 小時）"},
+      {id:"g3", t:"逐行說明 diff", d:"讀一段 diff，用自己的話逐行說明每一處改動在做什麼。", c:"每一處改動都有說明", xp:50},
+      {id:"g4", t:"寫 PR 說明", d:"幫一個 PR 寫說明：做了什麼、為什麼、怎麼驗證。", c:"三段都有寫，而且提到這次改了什麼", xp:50}
     ],
-    boss:{ t:"React 待辦清單或記帳本", xp:300, d:"用 React 重做一個完整的小工具。",
-      req:["用 Vite 建立專案","拆成至少 3 個元件","部署到 Vercel，並放進作品集"], bonus:"加分：用 React Router 做出多個頁面" } },
+    boss:{ t:"第一個 PR", xp:250, d:"在模擬終端機走完一次發 PR 前的完整流程。",
+      req:["從 main 開一個 feature/ 開頭的分支","在分支上改檔案，commit 說明寫清楚","把分支 push 上去（不是 push main）"], bonus:"加分：在公司的 Git 平台上，看一個同事的 PR 是怎麼寫的" } },
 
-  { id:"lv6", glyph:"ship()", name:"進階與畢業", weeks:"選修", summary:"補上進階工具，最後自己動手做出這個學習網站的 v2。",
+  { id:"lv6", glyph:"DS", name:"DS 實戰", weeks:"在公司 repo 進行", summary:"在公司的設計系統 repo 裡實際動手：每個任務先在練功場用 Mini DS 模擬一次，再到公司 repo 做一次並發 PR。",
     quests:[
-      {id:"s1", t:"TypeScript 入門", d:"幫一個函式的參數和回傳值加上型別。", c:"故意傳錯型別時，編輯器會報錯", xp:50, link:"https://www.typescriptlang.org/docs/", lt:"TypeScript 文件"},
-      {id:"s2", t:"Tailwind CSS", d:"用 Tailwind 重做一張任務卡片。", c:"卡片長得跟原本一樣", xp:50, link:"https://tailwindcss.com/docs", lt:"Tailwind 文件"},
-      {id:"s3", t:"登入與雲端存檔", d:"用 Supabase 做出登入，把資料存到雲端。", c:"換一台裝置登入，資料還在", xp:80, link:"https://supabase.com/docs", lt:"Supabase 文件"},
-      {id:"s4", t:"需求與線框圖", d:"為學習網站 v2 寫 5 條使用者故事，再畫出線框圖。", c:"每個頁面都有一張線框圖", xp:50}
+      {id:"p1", t:"結對操作", d:"跟 mentor 結對 30 分鐘，看一次完整流程：改元件 → Storybook 驗證 → commit → 發 PR。在練功場記下每一步的重點。", c:"四個步驟都記下自己看到的重點", xp:50},
+      {id:"p2", t:"新增一個 story", d:"在練功場幫 Button 補一個 disabled 狀態的 story。", c:"模擬練習合格，並提交真實的 PR 連結", xp:80, realPR:true, real:"在公司的 DS repo 找一個缺少某個狀態（例如 disabled、loading）的元件，補上它的 story，用 Storybook 確認畫面，然後發 PR。"},
+      {id:"p3", t:"調整或補一個 token", d:"在練功場補一個 danger token，並用在按鈕上。", c:"模擬練習合格，並提交真實的 PR 連結", xp:80, realPR:true, real:"在公司的 DS repo 調整一個 token 的值，或補一個缺少的 token，確認用到它的元件都正常，然後發 PR。"},
+      {id:"p4", t:"為元件加一個 variant", d:"在練功場幫按鈕的 cva 加一個 danger variant。", c:"模擬練習合格，並提交真實的 PR 連結", xp:100, realPR:true, real:"在公司的 DS repo 為一個既有元件加一個 variant，同時補上它的 story，然後發 PR。"},
+      {id:"p5", t:"元件盤點", d:"在練功場用固定格式寫一份元件盤點：已經有哪些元件、缺少哪些小元件。", c:"模擬練習合格，並提交真實的 PR 連結", xp:80, realPR:true, real:"對照 Figma 和 Storybook，盤點公司 DS 已經有的元件，記錄發現缺少的小元件，然後發 PR（或依 mentor 指定的方式提交）。"},
+      {id:"p6", t:"用 DS 組 prototype", d:"在練功場只用 Mini DS 元件和 Tailwind class 組一個功能頁，不寫手刻 CSS。", c:"模擬練習合格，並提交真實的 PR 連結", xp:120, realPR:true, real:"在公司 repo 用 DS 元件組出一個功能頁 prototype，不寫手刻 CSS。沒有現成元件可用的地方，記下原因並回饋到「元件不足清單」，然後發 PR。"}
     ],
-    boss:{ t:"畢業專案：學習網站 v2", xp:500, d:"用你學到的一切，做出取代這個網站的自己的版本。",
-      req:["包含 XP、等級、連續天數、課程地圖","有登入和雲端存檔","部署上線，放進作品集"], bonus:"加分：邀請朋友一起用，加上排行榜" } }
+    boss:{ t:"Figma ↔ 程式碼對照", xp:500, d:"把 Figma 的六種概念，一一對到程式碼裡的對應物。這張對照表就是你之後每天工作的地圖。",
+      req:["Variables、Component Properties、Variants","Auto Layout、Instance swap、元件頁面","六種都寫出程式碼裡的對應物"], bonus:"加分：請 mentor 用公司的 Button 元件，跟你一起對照一次" } }
 ];
