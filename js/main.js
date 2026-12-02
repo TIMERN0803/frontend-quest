@@ -112,6 +112,12 @@ document.addEventListener("click", function(e){
     workPvW = +el.getAttribute("data-w");
     Array.prototype.forEach.call(document.querySelectorAll('[data-act="pv-width"]'), function(b){ b.setAttribute("aria-pressed", String(b === el)); });
     paintWork(workSource());
+  } else if (act === "copy-work"){
+    var cw = workSource();
+    var copied = function(){ toast("已複製，可以貼到留言裡問我"); };
+    try {
+      navigator.clipboard.writeText(cw).then(copied, function(){ var ta3 = document.getElementById("work-code"); if (ta3){ ta3.focus(); ta3.select(); } toast("請按 Ctrl+C（Mac 按 Cmd+C）複製已選取的程式碼"); });
+    } catch(err){ var ta4 = document.getElementById("work-code"); if (ta4){ ta4.focus(); ta4.select(); } toast("請按 Ctrl+C（Mac 按 Cmd+C）複製已選取的程式碼"); }
   } else if (act === "ai-work"){
     askClaude();
   } else if (act === "check-work"){

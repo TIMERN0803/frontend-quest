@@ -20,7 +20,7 @@ var STAGES = [
   { id:"lv1", glyph:"<html>", name:"HTML 骨架", weeks:"2 週", summary:"學會網頁的骨架：語意標籤、表格、表單。也開始用 Git 幫程式碼存檔。",
     quests:[
       {id:"h1", t:"HTML 文件骨架", d:"骨架不用背：練功場已經放好 VS Code 打 `! + Tab` 會自動產生的骨架，把它改成你自己的網頁。有自己的電腦的話，也安裝 VS Code 試試看。", c:"語言改成繁體中文、分頁名稱改成自己的，並在 body 裡寫標題和段落", xp:30, link:"https://code.visualstudio.com/", lt:"延伸：下載 VS Code（選做）"},
-      {id:"h2", t:"認識開發者工具", d:"在電腦上按 F12（Mac 按 Cmd + Option + I）打開開發者工具，找出練功場預覽裡藏起來的密語。", c:"寫出正確的密語，以及標題用的標籤", xp:20, link:"https://developer.chrome.com/docs/devtools?hl=zh-tw", lt:"Chrome 開發者工具"},
+      {id:"h2", t:"認識開發者工具", d:"在電腦上用開發者工具，找出練功場預覽裡寶箱上的密語：在寶箱上按右鍵 → 檢查。", c:"寫出正確的密語，以及標題用的標籤", xp:20, link:"https://developer.chrome.com/docs/devtools?hl=zh-tw", lt:"Chrome 開發者工具"},
       {id:"h3", t:"語意標籤", d:"用 header、main、section、footer 重新整理你的自我介紹頁。", c:"頁面至少分成 3 個區塊", xp:30, link:"https://developer.mozilla.org/zh-CN/docs/Glossary/Semantics", lt:"什麼是語意（MDN 簡體中文）"},
       {id:"h4", t:"表格", d:"用 `<table>` 做一張「我的每週學習時間表」。", c:"至少 3 列 3 欄，而且有表頭", xp:30, link:"https://developer.mozilla.org/zh-TW/docs/Web/HTML/Reference/Elements/table", lt:"<table> 說明（MDN）"},
       {id:"h5", t:"表單", d:"做一個有姓名、Email 和送出按鈕的表單。", c:"每個欄位都有 `<label>`", xp:30, link:"https://developer.mozilla.org/zh-TW/docs/Web/HTML/Reference/Elements/form", lt:"<form> 說明（MDN）"},
