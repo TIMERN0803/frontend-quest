@@ -41,7 +41,7 @@ function renderReset(){
 function render(){
   if (selected === null) selected = currentStage();
   var s = stats();
-  renderHUD(s); renderNav(s); renderWorld(s); renderMap(); renderAdventure(); renderCodex(s); renderBadges(s); renderReset(); renderCompany();
+  renderHUD(s); renderNav(s); renderWorld(s); renderMap(); renderAdventure(); renderCodex(s); renderBadges(s); renderReset(); renderCompany(); renderMemory(); renderBackup();
   refreshLesson(); renderDlg(); renderWorkResult(); renderMusicUI();
 }
 
@@ -57,6 +57,7 @@ var ICON = {
   flame:  pxIcon("M3 0h1v1H3z M3 1h2v1H3z M1 2h1v1H1z M3 2h3v1H3z M1 3h5v1H1z M0 4h7v3H0z M1 7h5v1H1z"),
   gem:    pxIcon("M2 0h4v1H2z M1 1h6v1H1z M0 2h8v1H0z M1 3h6v1H1z M2 4h4v1H2z M3 5h2v1H3z"),
   card:   pxIcon("M1 0h6v1H1z M1 7h6v1H1z M1 1h1v6H1z M6 1h1v6H6z M3 3h2v1H3z M3 5h2v1H3z"),
+  crystal:pxIcon("M3 0h2v1H3z M2 1h4v1H2z M1 2h6v2H1z M2 4h4v1H2z M3 5h2v1H3z M1 6h6v2H1z"),
   check:  pxIcon("M6 1h2v1H6z M5 2h2v1H5z M4 3h2v1H4z M0 3h2v1H0z M1 4h2v1H1z M2 5h3v1H2z M3 6h1v1H3z"),
   brief:  pxIcon("M2 0h4v1H2z M2 1h1v1H2z M5 1h1v1H5z M0 2h8v2H0z M0 4h3v1H0z M5 4h3v1H5z M0 5h8v2H0z M3 4h2v1H3z")
 };
@@ -121,7 +122,9 @@ function todayInfo(){
   Object.keys(st.quiz).forEach(function(id){ if (st.quiz[id] === t && LESSONS[id]){ actions++; xp += QUIZ_XP; } });
   STAGES.forEach(function(sg){ var b = st.bosses[sg.id]; if (b && b.date === t){ actions++; xp += sg.boss.xp; } });
   if (st.mini[t]) xp += MINI_XP;
-  var active = actions > 0 || !!st.mini[t];
+  var rv = st.mem && st.mem.days[t] ? st.mem.days[t].n || 0 : 0;
+  if (rv >= 5) actions++;   // 做了 5 題以上的到期複習，算推進 1 步
+  var active = actions > 0 || !!st.mini[t] || rv > 0;
   var objs = [
     {t:"今日打卡：完成任何一件事", ok:active, prog:(active?1:0)+"/1"},
     {t:"推進 2 步：完成任務或通過測驗", ok:actions>=2, prog:Math.min(actions,2)+"/2"},
@@ -135,6 +138,7 @@ function todayInfo(){
 var VIEWS = [
   {id:"world", label:"地圖", icon:"world"},
   {id:"adventure", label:"冒險", icon:"sword"},
+  {id:"memory", label:"記憶", icon:"crystal"},
   {id:"company", label:"實務", icon:"brief"},
   {id:"codex", label:"圖鑑", icon:"book"},
   {id:"badges", label:"成就", icon:"trophy"},
@@ -158,7 +162,7 @@ window.addEventListener("hashchange", function(){ var v = location.hash.slice(1)
 function renderNav(s){
   var ti = todayInfo();
   document.getElementById("nav").innerHTML = VIEWS.map(function(x){
-    var dot = (x.id === "world" && ti.ready && !ti.opened);
+    var dot = (x.id === "world" && ti.ready && !ti.opened) || (x.id === "memory" && memDueCount() > 0);
     return '<button data-act="view" data-v="'+x.id+'"'+(x.id===view?' aria-current="page"':"")+'><span class="'+(dot?"dot":"")+'">'+ICON[x.icon]+'</span>'+x.label+'</button>';
   }).join("");
 }
@@ -329,6 +333,7 @@ function renderDlg(){
   var closeBtn = '<button class="btn ghost x-btn" data-act="close-dlg" aria-label="關閉">X</button>';
   if (dlgState.t === "skip"){ renderSkipDlg(box, closeBtn); return; }
   if (dlgState.t === "review"){ renderReviewDlg(box, closeBtn); return; }
+  if (dlgState.t === "mem"){ renderMemDlg(box, closeBtn); return; }
   if (dlgState.t === "q"){
     var id = dlgState.id, info = QUEST_INDEX[id], q = info.q, L = LESSONS[id], si = info.stage, sst = questOpen(id) ? "open" : "locked", stageOpen = stageState(si) === "open" || q.track === "company";
     var passed = !!st.quiz[id], done = !!st.done[id];
@@ -366,7 +371,7 @@ function renderDlg(){
     box.innerHTML =
       '<div class="dlg-top"><div><span class="px-label gold">LV '+si+' · '+esc(REGIONS[si].name)+(q.day ? " · "+esc(q.day) : "")+'</span><h3 id="dlg-title">'+esc(q.t)+'</h3></div>'+closeBtn+'</div>'+
       '<div><span class="chip">+'+q.xp+' XP</span></div>'+ metaChips(id) +
-      '<ol class="steps">'+steps+'</ol>' + levelSection(id);
+      '<ol class="steps">'+steps+'</ol>' + levelSection(id) + memQuestLine(id);
   } else {
     var i = dlgState.i, sg = STAGES[i], Rg = REGIONS[i], s = stageState(i), n = stageTotal(i), dn = stageDone(i);
     var bossSt = s==="cleared" ? "cleared" : (s==="open" && dn===n ? "ready" : "waiting");
@@ -397,7 +402,7 @@ function renderDlg(){
 /* ---------- Codex as inventory ---------- */
 function renderCodex(s){
   document.getElementById("codex-sub").textContent = "已收集 "+s.cardCount+" / "+ALL_CARDS.length;
-  var html = renderWrongBook();
+  var html = '<div class="card panel"><h3>知識圖鑑挑戰</h3><p class="hint">從已收集的知識卡抽題，不同區域交錯出題。熟練度和複習排程在「記憶」頁。</p><div class="row"><button class="btn sky small" data-act="mem-codex-start"' + (st.mem && Object.keys(st.mem.items).length >= 3 ? "" : " disabled") + '>開始圖鑑挑戰</button><button class="btn ghost small" data-act="view" data-v="memory">打開記憶殿堂</button></div></div>' + renderWrongBook();
   STAGES.forEach(function(sg, i){
     var cards = ALL_CARDS.filter(function(c){ return QUEST_INDEX[c.q].stage === i; });
     if (!cards.length) return;

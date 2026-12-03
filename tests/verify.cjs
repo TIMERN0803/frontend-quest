@@ -2,7 +2,9 @@
    1. 載入網站，確認沒有 JavaScript 錯誤
    2. 每一題練功場的「起始程式碼」都不能直接通關
    3. tests/solutions.cjs 裡的「正確答案」要全部通過，「錯誤答案」不能被判為通過
-   4. 舊版存檔載入後，進度不會遺失 */
+   4. 舊版存檔載入後，進度不會遺失
+   5. 記憶殿堂的介面與流程（單元測試另外執行：node tests/memory-unit.cjs）
+   只跑舊存檔、介面和記憶殿堂：ONLY=memory node tests/verify.cjs */
 const { chromium } = require("playwright");
 const http = require("http"), fs = require("fs"), path = require("path");
 const ROOT = path.resolve(__dirname, "..");
@@ -28,8 +30,9 @@ const OLD_SAVE = fs.existsSync(path.join(__dirname, "old-save.json")) ? fs.readF
   let fails = 0;
   const report = (ok, msg) => { if (!ok) fails++; console.log((ok ? "  ok   " : "  FAIL ") + msg); };
 
+  const ONLY = process.env.ONLY || "";   // ONLY=memory：只跑舊存檔、介面、記憶殿堂（不跑練功場答案，比較快）
   console.log("\n[1] 起始程式碼不能直接通關");
-  const starts = await page.evaluate(async () => {
+  const starts = ONLY ? [] : await page.evaluate(async () => {
     const out = [];
     for (const k of Object.keys(WORK)) {
       const w = WORK[k];
@@ -43,6 +46,7 @@ const OLD_SAVE = fs.existsSync(path.join(__dirname, "old-save.json")) ? fs.readF
 
   console.log("\n[2] 正確答案要通過、錯誤答案不能通過");
   const fillIn = (k, answers) => page.evaluate(([k, answers]) => answers.reduce((s, [n, a]) => s.replace(new RegExp("^(\\s*" + n + "\\.\\s[^\\n]*[：:])[ \\t]*$", "m"), (m, p1) => p1 + a), WORK[k].start), [k, answers]);
+  if (ONLY){ SOL.pass = {}; SOL.fail = {}; SOL.passText = {}; SOL.failText = {}; }
   for (const [k, ans] of Object.entries(SOL.passText || {})) SOL.pass[k] = await fillIn(k, ans);
   for (const [k, list] of Object.entries(SOL.failText || {})) { SOL.fail[k] = SOL.fail[k] || []; for (const [why, ans] of list) SOL.fail[k].push([why, await fillIn(k, ans)]); }
   for (const [k, src] of Object.entries(SOL.pass)) {
@@ -65,7 +69,12 @@ const OLD_SAVE = fs.existsSync(path.join(__dirname, "old-save.json")) ? fs.readF
     const res = await page.evaluate(SOL.ui);
     res.forEach(([ok, msg]) => report(ok, msg));
   }
-  console.log("\n[5] JavaScript 錯誤");
+  if (SOL.memory) {
+    console.log("\n[5] 記憶殿堂");
+    const res = await page.evaluate(SOL.memory);
+    res.forEach(([ok, msg]) => report(ok, msg));
+  }
+  console.log("\n[6] JavaScript 錯誤");
   report(errors.length === 0, errors.length ? errors.join("\n         ") : "沒有錯誤");
   await browser.close(); server.close();
   console.log("\n" + (fails ? fails + " 項失敗" : "全部通過"));

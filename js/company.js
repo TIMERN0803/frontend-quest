@@ -171,7 +171,7 @@ function renderCompany(){
       '<div class="ms-list">' + MILESTONES.map(renderMilestone).join("") + '</div></section>' +
     '<section class="card panel"><h3>公司實務支線</h3><p class="hint">這些任務不用先打敗 Lv0～Lv4 的 Boss，隨時都能做（' + coDone + ' / ' + co.length + ' 完成）。真實環境的任務要在自己的電腦上做，把真實的輸出貼回來。</p>' + questTable(co, true) + '</section>' +
     '<section class="card panel"><h3>正式 PR 進度</h3><p class="hint">手動記錄，不會連到公司的 Git 平台。每一步都記上日期，Mentor 審核和合併要寫是誰確認的。</p>' + renderPrFlow() + '</section>' +
-    '<section class="card panel"><h3>今天的複習</h3>' + (due.length ? '<p>有 <b>' + due.length + '</b> 題錯題該複習了。</p><button class="btn" data-act="review-start">開始複習</button>' : '<p class="hint">今天沒有要複習的錯題。小測驗答錯的題目會自動收進錯題本，隔天和一週後各複習一次。</p>') + '<p><button class="linkbtn" data-act="view" data-v="codex">打開錯題本</button></p></section>' +
+    '<section class="card panel"><h3>今天的複習</h3>' + (memDueCount() ? '<p>記憶殿堂今天有 <b>' + memDueCount() + '</b> 個知識點要複習。</p><button class="btn sky small" data-act="view" data-v="memory">打開記憶殿堂</button>' : "") + (due.length ? '<p>有 <b>' + due.length + '</b> 題錯題該複習了。</p><button class="btn" data-act="review-start">開始複習</button>' : '<p class="hint">今天沒有要複習的錯題。小測驗答錯的題目會自動收進錯題本，隔天和一週後各複習一次。</p>') + '<p><button class="linkbtn" data-act="view" data-v="codex">打開錯題本</button></p></section>' +
     '<section class="card panel co-wide"><h3>課程總表</h3><p class="hint">P0 = 驗收直接用到；P1 = 打底；P2 = 有空再做。尚未完成的預估時間：P0 約 ' + Math.round(mins(byPri.P0) / 60) + ' 小時、P1 約 ' + Math.round(mins(byPri.P1) / 60) + ' 小時、P2 約 ' + Math.round(mins(byPri.P2) / 60) + ' 小時。</p>' +
       ["P0","P1","P2"].map(function(p){ return '<details class="lv-more"' + (p === "P0" ? " open" : "") + '><summary>' + p + '（' + byPri[p].length + ' 個任務）</summary>' + questTable(byPri[p], true) + '</details>'; }).join("") + '</section>' +
     '<section class="co-wide"><h3 class="co-h">第二、三個月（規劃中）</h3>' + renderFuture() + '</section>' +
@@ -192,9 +192,9 @@ function wrongItem(k){ var p = k.split(":"); return LESSONS[p[0]].quiz[+p[1]]; }
 function renderWrongBook(){
   var keys = Object.keys(st.wrong).filter(function(k){ var p = k.split(":"); return LESSONS[p[0]] && LESSONS[p[0]].quiz[+p[1]]; });
   var due = dueReviews();
-  if (!keys.length) return '<div class="card panel wrongbook"><h3>錯題本</h3><p class="hint">還沒有錯題。小測驗答錯的題目會自動收進來，隔天和一週後各複習一次。</p></div>';
+  if (!keys.length) return '<div class="card panel wrongbook"><h3>錯題本</h3><p class="hint">還沒有錯題。小測驗答錯的題目會自動收進來，隔天和一週後各複習一次；也會同步到記憶殿堂的「錯題深淵」，用變化題再考一次。</p></div>';
   var label = function(w){ return w.step >= 2 ? "已熟練" : w.step === 1 ? "一週後複習（" + md(w.due) + "）" : (w.due <= today() ? "今天要複習" : "隔天複習（" + md(w.due) + "）"); };
-  return '<div class="card panel wrongbook"><h3>錯題本 · ' + keys.length + ' 題</h3>' +
+  return '<div class="card panel wrongbook"><h3>錯題本 · ' + keys.length + ' 題</h3><p class="hint">小測驗的原題複習。錯題也會同步到記憶殿堂的「錯題深淵」，那裡會用同一觀念的變化題再考你。</p>' +
     (due.length ? '<p>今天有 <b>' + due.length + '</b> 題要複習。</p><button class="btn" data-act="review-start">開始複習</button>' : '<p class="hint">今天沒有到期的題目。</p>') +
     '<details class="lv-more"><summary>全部錯題</summary><ul class="rules">' + keys.map(function(k){
       var w = st.wrong[k], id = k.split(":")[0];
