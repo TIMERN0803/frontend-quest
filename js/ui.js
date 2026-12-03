@@ -41,7 +41,7 @@ function renderReset(){
 function render(){
   if (selected === null) selected = currentStage();
   var s = stats();
-  renderHUD(s); renderNav(s); renderWorld(s); renderMap(); renderAdventure(); renderCodex(s); renderBadges(s); renderReset();
+  renderHUD(s); renderNav(s); renderWorld(s); renderMap(); renderAdventure(); renderCodex(s); renderBadges(s); renderReset(); renderCompany();
   refreshLesson(); renderDlg(); renderWorkResult(); renderMusicUI();
 }
 
@@ -57,7 +57,8 @@ var ICON = {
   flame:  pxIcon("M3 0h1v1H3z M3 1h2v1H3z M1 2h1v1H1z M3 2h3v1H3z M1 3h5v1H1z M0 4h7v3H0z M1 7h5v1H1z"),
   gem:    pxIcon("M2 0h4v1H2z M1 1h6v1H1z M0 2h8v1H0z M1 3h6v1H1z M2 4h4v1H2z M3 5h2v1H3z"),
   card:   pxIcon("M1 0h6v1H1z M1 7h6v1H1z M1 1h1v6H1z M6 1h1v6H6z M3 3h2v1H3z M3 5h2v1H3z"),
-  check:  pxIcon("M6 1h2v1H6z M5 2h2v1H5z M4 3h2v1H4z M0 3h2v1H0z M1 4h2v1H1z M2 5h3v1H2z M3 6h1v1H3z")
+  check:  pxIcon("M6 1h2v1H6z M5 2h2v1H5z M4 3h2v1H4z M0 3h2v1H0z M1 4h2v1H1z M2 5h3v1H2z M3 6h1v1H3z"),
+  brief:  pxIcon("M2 0h4v1H2z M2 1h1v1H2z M5 1h1v1H5z M0 2h8v2H0z M0 4h3v1H0z M5 4h3v1H5z M0 5h8v2H0z M3 4h2v1H3z")
 };
 var SPR_OWL = [
   "..O......O..",
@@ -134,6 +135,7 @@ function todayInfo(){
 var VIEWS = [
   {id:"world", label:"地圖", icon:"world"},
   {id:"adventure", label:"冒險", icon:"sword"},
+  {id:"company", label:"實務", icon:"brief"},
   {id:"codex", label:"圖鑑", icon:"book"},
   {id:"badges", label:"成就", icon:"trophy"},
   {id:"menu", label:"選單", icon:"menu"}
@@ -161,13 +163,15 @@ function renderNav(s){
   }).join("");
 }
 
+/* 下一個建議的任務：主線任務都完成、Boss 還沒打時，先去打 Boss；其他時候照順序找第一個還沒完成、而且能做的任務 */
 function nextQuestId(i){
-  var q = STAGES[i].quests.filter(function(q){ return !st.done[q.id]; })[0];
+  if (stageState(i) === "open" && stageReady(i)) return null;
+  var q = STAGES[i].quests.filter(function(q){ return !st.done[q.id] && questOpen(q.id); })[0];
   return q ? q.id : null;
 }
 
 function renderHUD(s){
-  var ci = currentStage(), sg = STAGES[ci], Rg = REGIONS[ci], n = sg.quests.length, dn = stageDone(ci);
+  var ci = currentStage(), sg = STAGES[ci], Rg = REGIONS[ci], n = stageTotal(ci), dn = stageDone(ci);
   var cleared = stageState(ci) === "cleared";
   var allCleared = STAGES.every(function(x,i){ return stageState(i) === "cleared"; });
   var pct = cleared ? 100 : Math.round(dn / (n+1) * 100);
@@ -186,7 +190,7 @@ function renderHUD(s){
 }
 
 function renderWorld(s){
-  var ci = currentStage(), sg = STAGES[ci], Rg = REGIONS[ci], n = sg.quests.length, dn = stageDone(ci);
+  var ci = currentStage(), sg = STAGES[ci], Rg = REGIONS[ci], n = stageTotal(ci), dn = stageDone(ci);
   var allCleared = STAGES.every(function(x,i){ return stageState(i) === "cleared"; });
   var nid = nextQuestId(ci), nq = nid ? QUEST_INDEX[nid].q : null;
   var line, acts = "";
@@ -232,9 +236,9 @@ function renderWorld(s){
 var ZIG = [0, 1, 1.5, 1, 0, -1, -1.5, -1];
 function renderAdventure(){
   var i = selected, sg = STAGES[i], Rg = REGIONS[i], s = stageState(i);
-  var n = sg.quests.length, dn = stageDone(i);
+  var n = stageTotal(i), dn = stageDone(i);
   var pct = s==="cleared" ? 100 : Math.round(dn/(n+1)*100);
-  var nid = s === "open" ? nextQuestId(i) : null;
+  var nid = s !== "locked" ? nextQuestId(i) : null;
   document.getElementById("adv-head").innerHTML =
     '<button class="btn ghost arrow" data-act="region" data-d="-1" aria-label="上一個區域"'+(i===0?" disabled":"")+'>&lt;</button>'+
     '<div class="t"><span class="px-label gold">LV '+i+' · '+esc(sg.weeks)+'</span><h2 id="adv-h">'+esc(Rg.name)+'</h2>'+
@@ -243,6 +247,9 @@ function renderAdventure(){
     '<button class="btn ghost arrow" data-act="region" data-d="1" aria-label="下一個區域"'+(i===STAGES.length-1?" disabled":"")+'>&gt;</button>';
   var notes = '<p class="adv-note">'+esc(sg.summary)+'</p>';
   if (s === "locked") notes += '<p class="adv-note">這個區域還在迷霧中。可以先看看會學到什麼，但要先打敗 Lv'+(i-1)+'「'+esc(REGIONS[i-1].boss)+'」才能開始。</p>';
+  var coQ = sg.quests.filter(function(q){ return q.track === "company"; });
+  if (coQ.length && s === "locked") notes += '<p class="adv-note co-note">標著「支線」的 '+coQ.length+' 個任務是公司實務支線，不用等 Boss，現在就能做。</p>';
+  if (sg.quests.some(function(q){ return q.gate === false && q.track !== "company"; })) notes += '<p class="adv-note">標著「NEW」的是第二階段新增的任務，和工作驗收有關，但不會影響這一區的 Boss 條件。</p>';
   Object.keys(SKIP_TESTS).forEach(function(tid){
     var ti = STAGES.map(function(x){ return x.id; }).indexOf(tid);
     if (st.skip[tid] || stageState(ti) !== "locked" || i > ti) return;
@@ -253,14 +260,15 @@ function renderAdventure(){
   document.getElementById("adv-notes").innerHTML = notes;
 
   var html = sg.quests.map(function(q, j){
-    var stt = st.done[q.id] ? "done" : (s === "locked" ? "locked" : (q.id === nid ? "next" : "open"));
+    var stt = st.done[q.id] ? "done" : (!questOpen(q.id) ? "locked" : (q.id === nid ? "next" : "open"));
+    var tag = q.track === "company" ? '<span class="node-tag co">支線</span>' : (q.gate === false ? '<span class="node-tag">NEW</span>' : "");
     var face = stt === "done" ? ICON.check.replace('class="px"','class="px" style="width:30px;height:30px"') : String(j+1);
     var book = (LESSONS[q.id] && st.quiz[q.id]) ? '<span class="book" title="課程測驗已通過">'+ICON.book.replace('fill="currentColor"','fill="#FFC94A"')+'</span>' : "";
     var lbl = stt==="done" ? "已完成" : stt==="locked" ? "未解鎖" : stt==="next" ? "下一步" : "可以挑戰";
     return '<div class="node-wrap" style="--k:'+ZIG[j % ZIG.length]+'">'+
       (stt === "next" ? '<span class="start-bubble">START</span>' : "")+
       '<button class="node" data-act="quest" data-q="'+q.id+'" data-st="'+stt+'" aria-label="'+esc((q.day ? q.day+" " : "任務 "+(j+1)+" ")+q.t+"（"+lbl+"）")+'">'+face+book+'</button>'+
-      '<span class="node-label"><small>'+esc(q.day || ("QUEST "+(j+1)))+'</small>'+esc(q.t)+'</span></div>';
+      '<span class="node-label"><small>'+esc(q.day || ("QUEST "+(j+1)))+'</small>'+tag+esc(q.t)+'</span></div>';
   }).join("");
   var bossSt = s==="cleared" ? "cleared" : (s==="open" && dn===n ? "ready" : "waiting");
   html += '<div class="node-wrap" style="--k:0">'+
@@ -320,8 +328,9 @@ function renderDlg(){
   var box = document.getElementById("dlg-box");
   var closeBtn = '<button class="btn ghost x-btn" data-act="close-dlg" aria-label="關閉">X</button>';
   if (dlgState.t === "skip"){ renderSkipDlg(box, closeBtn); return; }
+  if (dlgState.t === "review"){ renderReviewDlg(box, closeBtn); return; }
   if (dlgState.t === "q"){
-    var id = dlgState.id, info = QUEST_INDEX[id], q = info.q, L = LESSONS[id], si = info.stage, sst = stageState(si);
+    var id = dlgState.id, info = QUEST_INDEX[id], q = info.q, L = LESSONS[id], si = info.stage, sst = questOpen(id) ? "open" : "locked", stageOpen = stageState(si) === "open" || q.track === "company";
     var passed = !!st.quiz[id], done = !!st.done[id];
     var steps = "", k = 1;
     if (L){
@@ -333,7 +342,7 @@ function renderDlg(){
     }
     var canDo = !L || passed;
     var act;
-    if (done) act = '<span class="pass-tag">任務已完成</span>'+(sst === "open" && !WORK[id] ? '<button class="linkbtn" data-act="toggle" data-q="'+id+'">取消完成</button>' : "");
+    if (done) act = '<span class="pass-tag">任務已完成</span>'+(stageOpen && !WORK[id] ? '<button class="linkbtn" data-act="toggle" data-q="'+id+'">取消完成</button>' : "");
     else if (sst === "locked") act = '<span class="hint">這個區域還在迷霧中，先打敗上一個區域的 Boss。</span>';
     else if (!canDo) act = '<span class="hint">'+(WORK[id] ? "先完成第 1 步的小測驗；練功場也合格後，任務會自動完成。" : "先完成第 1 步的小測驗，就能完成任務。")+'</span>';
     else if (WORK[id] && !st.work[id]) act = '<span class="hint">在練功場通過檢查後，任務會自動完成。</span>';
@@ -351,15 +360,15 @@ function renderDlg(){
       else prAct = '<div class="boss-form"><label class="hint" for="pr-'+id+'" style="flex-basis:100%">PR 連結（公司 Git 平台上的網址）</label><input id="pr-'+id+'" type="url" inputmode="url" placeholder="https://" autocomplete="off"><button class="btn small" data-act="pr-submit" data-q="'+id+'">提交 PR</button></div>';
       steps += '<li class="step '+(pr ? "ok" : (st.work[id] ? "cur" : ""))+'"><span class="num">'+(pr ? "OK" : k)+'</span><div class="sb">'+
         '<span class="st">實戰：在公司 repo 發 PR</span><span>'+fmt(q.real || "")+'</span>'+
-        '<span class="cond">網站在模擬練習合格、PR 連結也提交之後，任務會自動完成。發 PR 前，記得要能逐行說明 diff 在做什麼。</span>'+
+        '<span class="cond">網站在模擬練習合格、PR 連結也提交之後，這個<b>遊戲任務</b>會自動完成。但「提交 PR 連結」不等於公司正式驗收：Review、Mentor 審核、合併和 12/29 驗收，請到「實務」頁的正式 PR 進度另外記錄。</span>'+
         '<div class="row">'+prAct+'</div>'+(done ? '<div class="row"><span class="pass-tag">任務已完成</span></div>' : "")+'</div></li>';
     }
     box.innerHTML =
       '<div class="dlg-top"><div><span class="px-label gold">LV '+si+' · '+esc(REGIONS[si].name)+(q.day ? " · "+esc(q.day) : "")+'</span><h3 id="dlg-title">'+esc(q.t)+'</h3></div>'+closeBtn+'</div>'+
-      '<div><span class="chip">+'+q.xp+' XP</span></div>'+
-      '<ol class="steps">'+steps+'</ol>';
+      '<div><span class="chip">+'+q.xp+' XP</span></div>'+ metaChips(id) +
+      '<ol class="steps">'+steps+'</ol>' + levelSection(id);
   } else {
-    var i = dlgState.i, sg = STAGES[i], Rg = REGIONS[i], s = stageState(i), n = sg.quests.length, dn = stageDone(i);
+    var i = dlgState.i, sg = STAGES[i], Rg = REGIONS[i], s = stageState(i), n = stageTotal(i), dn = stageDone(i);
     var bossSt = s==="cleared" ? "cleared" : (s==="open" && dn===n ? "ready" : "waiting");
     var b = st.bosses[sg.id], body;
     if (bossSt === "cleared"){
@@ -388,7 +397,7 @@ function renderDlg(){
 /* ---------- Codex as inventory ---------- */
 function renderCodex(s){
   document.getElementById("codex-sub").textContent = "已收集 "+s.cardCount+" / "+ALL_CARDS.length;
-  var html = "";
+  var html = renderWrongBook();
   STAGES.forEach(function(sg, i){
     var cards = ALL_CARDS.filter(function(c){ return QUEST_INDEX[c.q].stage === i; });
     if (!cards.length) return;

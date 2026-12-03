@@ -71,6 +71,28 @@ var WORK = {
       }); }, hint:"`<label for=\"xxx\">` 的 for 要和 input 的 `id=\"xxx\"` 一樣。"}
   ]}
 };
+/* 檢查的種類：格式（寫法、欄位有沒有填）、行為（真的跑起來看結果）、理解（自己的話、答對推理題）、實務（真實環境的輸出，Mentor 抽查） */
+var CHECK_KINDS = {format:"格式", behavior:"行為", explain:"理解", real:"實務"};
+function checkKind(w, c){
+  if (c.kind) return c.kind;
+  if (w.kind) return w.kind;
+  return w.mode === "text" ? "format" : "behavior";
+}
+/* 文字題防抄：提示裡「例如：……」的範例句，整句出現在答案裡就不算 */
+function copiedHint(w, src){
+  var start = w.start || "", body = String(src);
+  var ex = [];
+  (w.checks || []).forEach(function(c){
+    if (typeof c.hint !== "string") return;
+    var m = /例如[：:]\s*([^。]{8,})/.exec(c.hint.replace(/`/g, ""));
+    if (m) ex.push(m[1].replace(/[「」"]/g, "").trim());
+  });
+  for (var i = 0; i < ex.length; i++){
+    var e = ex[i];
+    if (e.length >= 8 && body.indexOf(e) >= 0 && start.indexOf(e) < 0) return e.slice(0, 40);
+  }
+  return "";
+}
 function bossWorkKey(i){ return "boss-" + STAGES[i].id; }
 function runChecks(key, src){
   var w = WORK[key]; if (!w) return [];
@@ -91,8 +113,12 @@ function runChecks(key, src){
     var ok = false, hint = c.hint;
     try { ok = !!c.ok(subject, src, live, at); } catch(e){ ok = false; }
     if (typeof hint === "function"){ try { hint = hint(subject, src, live); } catch(e){ hint = ""; } }   // 提示可以是函式，依目前的程式碼給更具體的提示
-    return {t:c.t, hint:hint, ok:ok};
+    return {t:c.t, hint:hint, ok:ok, kind:checkKind(w, c)};
   });
+  if (w.mode === "text" && w.noCopy !== false){
+    var copied = copiedHint(w, src);
+    res.push({t:"答案是自己寫的，不是照抄提示裡的範例", hint: copied ? "這一句跟提示的範例一模一樣：「" + copied + "」。請用自己的話重寫。" : "", ok:!copied, kind:"explain"});
+  }
   hosts.forEach(function(h){ h.remove(); });
   return res;
 }
@@ -108,13 +134,14 @@ function computeChecks(key, src){
     var compiled = !a.error;
     return w.checks.reduce(function(chain, c){
       return chain.then(function(out){
-        if (!compiled && !c.always){ out.push({t:c.t, hint: c.hint, ok:false}); return out; }
-        return Promise.resolve().then(function(){ return c.ok(a, T, src); }).then(function(ok){ out.push({t:c.t, hint:c.hint, ok:!!ok}); return out; },
-          function(){ out.push({t:c.t, hint:c.hint, ok:false}); return out; });
+        var kd = checkKind(w, c);
+        if (!compiled && !c.always){ out.push({t:c.t, hint: c.hint, ok:false, kind:kd}); return out; }
+        return Promise.resolve().then(function(){ return c.ok(a, T, src); }).then(function(ok){ out.push({t:c.t, hint:c.hint, ok:!!ok, kind:kd}); return out; },
+          function(){ out.push({t:c.t, hint:c.hint, ok:false, kind:kd}); return out; });
       });
     }, Promise.resolve([])).then(function(out){
       a.done();
-      if (!compiled) out.unshift({t:"程式碼可以正常編譯", hint:"預覽區有紅色的錯誤訊息，先照著它修好。" + esc(friendlyVueError(a.error)).slice(0, 120), ok:false});
+      if (!compiled) out.unshift({t:"程式碼可以正常編譯", hint:"預覽區有紅色的錯誤訊息，先照著它修好。" + esc(friendlyVueError(a.error)).slice(0, 120), ok:false, kind:"behavior"});
       return out;
     });
   });
@@ -317,13 +344,14 @@ function renderTerm(){
   out.scrollTop = out.scrollHeight;
 }
 
-function draftKey(key){ return "frontend-quest-draft-" + key + (WORK[key] && WORK[key].draftVer ? "-v" + WORK[key].draftVer : ""); }
+function draftKey(key){ return "frontend-quest-draft-" + key + (WORK[key] && WORK[key].draftVer ? "-v" + WORK[key].draftVer : "") + (workIndep && key === workOpen ? "-indep" : ""); }
 function loadDraft(key){
+  if (workIndep) return WORK[key].start || "";   // 獨立挑戰：每次都從起始程式碼開始
   try { var d = localStorage.getItem(draftKey(key)); if (d != null) return d; } catch(e){}
   if (st.work[key] && st.work[key].code) return st.work[key].code;
   return WORK[key].start || "";
 }
-var workOpen = null, workResults = null, workTimer = null, aiCtl = null, workPvW = 960;
+var workOpen = null, workResults = null, workTimer = null, aiCtl = null, workPvW = 960, workIndep = false, aiLevel = {};
 function paintWork(src){
   var w = WORK[workOpen]; if (!w) return;
   var o = {tw: w.tw, tokens: w.tokens, width: w.rwd ? workPvW : undefined};
@@ -341,8 +369,9 @@ function workMeta(key){
   var info = QUEST_INDEX[key], q = info.q;
   return {title:q.t, desc:q.d, cond:q.c, stage:info.stage, label:"LV "+info.stage+(q.day ? " · "+q.day : "")};
 }
-function openWork(key){
+function openWork(key, opts){
   if (!WORK[key]) return;
+  workIndep = !!(opts && opts.indep) && key.indexOf("boss-") !== 0;
   workOpen = key; workResults = null;
   var w = WORK[key], m = workMeta(key), mode = w.mode || "html";
   var panel = document.getElementById("work-panel"), editor;
@@ -354,7 +383,7 @@ function openWork(key){
       '<div class="term-in"><span aria-hidden="true">$</span><input id="term-in" type="text" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="輸入指令" placeholder="例如 git init"></div>';
   } else if (mode === "text"){
     editor = '<h3>'+(w.preview ? "寫下你的答案" : "寫下你的回顧")+'</h3>'+
-      (w.howto ? '<ol class="howto">' + w.howto.map(function(t){ return '<li>' + fmt(t) + '</li>'; }).join("") + '</ol>' : "")+
+      (w.howto && !workIndep ? '<ol class="howto">' + w.howto.map(function(t){ return '<li>' + fmt(t) + '</li>'; }).join("") + '</ol>' : "")+
       '<div class="'+(w.preview ? "try" : "")+'"><textarea id="work-code" class="work-input" spellcheck="false" aria-label="作業內容">'+esc(loadDraft(key))+'</textarea>'+
       (w.preview ? '<div class="pv-host" id="work-pv" aria-label="要調查的頁面"></div>' : "")+'</div>';
   } else {
@@ -363,16 +392,17 @@ function openWork(key){
     editor = '<h3>' + (mode === "story" ? "寫 stories 檔案" : isVue ? "寫 Vue 元件（.vue）" : "寫程式碼") + '</h3>' +
       (isVue ? '<p class="hint">這裡跑的是真的 Vue 3（Composition API + &lt;script setup&gt;）。第一次打開要下載 Vue，需要幾秒鐘。</p>' : '<p class="hint">直接在這裡寫，或把 CodePen 的程式碼貼進來。右邊會即時預覽，內容會自動存在這個瀏覽器。</p>') +
       (w.tw ? '<p class="hint">預覽支援常用的 Tailwind class（練習用的簡化版，沒支援的 class 會被忽略）。</p>' : "") +
-      (w.howto ? '<ol class="howto">' + w.howto.map(function(t){ return '<li>' + fmt(t) + '</li>'; }).join("") + '</ol>' : "") +
+      (w.howto && !workIndep ? '<ol class="howto">' + w.howto.map(function(t){ return '<li>' + fmt(t) + '</li>'; }).join("") + '</ol>' : "") +
       (w.showFiles ? w.showFiles.map(function(f){ return '<details class="cheat"><summary>參考檔案：' + esc(f) + '（唯讀）</summary><pre class="code">' + hl(DS_FILES[f] || (w.files || {})[f] || "") + '</pre></details>'; }).join("") : "")+
       '<div class="try"><textarea id="work-code" class="work-input" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="作業內容">'+esc(loadDraft(key))+'</textarea>'+
       '<div class="pv-col">'+(w.rwd ? '<div class="pv-modes" role="group" aria-label="預覽寬度"><button class="btn ghost small" data-act="pv-width" data-w="960" aria-pressed="true">電腦 960px</button><button class="btn ghost small" data-act="pv-width" data-w="375" aria-pressed="false">手機 375px</button></div>' : "")+
       '<div class="pv-host" id="work-pv" aria-label="預覽"></div></div></div>';
   }
   panel.innerHTML =
-    '<div class="lesson-bar"><span class="eyebrow">練功場 · '+esc(m.label)+'</span><button class="btn ghost" data-act="close-work" id="work-close">關閉</button></div>'+
-    '<div class="lsec"><h2 id="work-title">'+esc(m.title)+'</h2><p class="intro">'+fmt(m.desc)+'</p><p class="hint">完成條件：'+fmt(m.cond)+'</p></div>'+
-    cheatHTML(key)+
+    '<div class="lesson-bar"><span class="eyebrow">練功場 · '+esc(m.label)+(workIndep ? " · 獨立挑戰" : "")+'</span><button class="btn ghost" data-act="close-work" id="work-close">關閉</button></div>'+
+    '<div class="lsec"><h2 id="work-title">'+esc(m.title)+'</h2><p class="intro">'+fmt(m.desc)+'</p><p class="hint">完成條件：'+fmt(m.cond)+'</p>'+
+      (workIndep ? '<p class="indep-note"><b>獨立挑戰：</b>從起始程式碼重新開始，不顯示提示、步驟說明和小抄，也不能問 Claude 導師。通過就升到「能獨立實作」。你之前的作答不會被覆蓋。</p>' : "")+'</div>'+
+    (workIndep ? "" : cheatHTML(key))+
     '<section class="lsec">'+editor+
       '<div class="try-actions"><button class="btn green" data-act="check-work">檢查作業</button>'+
         '<button class="btn sky" data-act="ai-work" id="ai-btn" hidden>看不出哪裡錯？問 Claude 導師</button>'+
@@ -389,7 +419,7 @@ function openWork(key){
   panel.scrollTop = 0;
   renderWorkResult();
   var c = document.getElementById("work-close"); if (c) c.focus();
-  if (window.claude && typeof window.claude.use === "function"){
+  if (!workIndep && window.claude && typeof window.claude.use === "function"){
     window.claude.use("sample").then(function(sm){ var b = document.getElementById("ai-btn"); if (sm && b && workOpen === key) b.hidden = false; }).catch(function(){});
   }
 }
@@ -407,7 +437,7 @@ function cheatHTML(key){
 }
 function closeWork(){
   if (aiCtl){ try { aiCtl.abort(); } catch(e){} aiCtl = null; }
-  var key = workOpen; workOpen = null;
+  var key = workOpen; workOpen = null; workIndep = false;
   document.getElementById("work").hidden = true;
   document.body.style.overflow = "";
   var back = key && document.querySelector('#dlg-box [data-act="work"][data-k="'+key+'"]');
@@ -416,7 +446,9 @@ function closeWork(){
 /* 合格時記錄下來（第一次合格會跳提示） */
 function recordWorkPass(key, code){
   var before = stats(), first = !st.work[key], autoQ = false, autoB = -1, si;
-  st.work[key] = {date: today(), code: code.slice(0, 20000)};
+  var indepUp = workIndep && QUEST_INDEX[key] && levelOf(key) < 3;
+  if (workIndep && QUEST_INDEX[key]) setLevel(key, 3, {by:"indep"});
+  if (first || !workIndep) st.work[key] = {date: today(), code: code.slice(0, 20000)};
   if (key.indexOf("boss-") === 0){
     si = STAGES.map(function(s){ return s.id; }).indexOf(key.slice(5));
     if (tryAutoBoss(si)) autoB = si;
@@ -427,6 +459,7 @@ function recordWorkPass(key, code){
   }
   if (autoB >= 0 && autoB + 1 < STAGES.length) selected = autoB + 1;
   var fresh = commit(before);
+  if (indepUp && !autoQ && autoB < 0){ sfx("quest"); toast("獨立挑戰通過！學習狀態升到「能獨立實作」"); return; }
   announceAuto(key, autoQ, autoB, fresh, first ? (key.indexOf("boss-") === 0 ? "作業合格！完成這一區的所有任務後，就會自動打敗 Boss" : (needsQuiz(key) ? "作業合格！再通過課程測驗，任務就會自動完成" : (QUEST_INDEX[key].q.realPR && !st.pr[key] ? "模擬練習合格！到公司 repo 發 PR 後，把連結貼回任務視窗" : "作業合格！"))) : "");
 }
 /* 自動完成之後的提示：任務完成跳 XP，打敗 Boss 播放通關畫面 */
@@ -442,7 +475,7 @@ function announceAuto(id, autoQ, autoB, fresh, fallback){
   } else if (autoQ){
     var info = QUEST_INDEX[id], sg = STAGES[info.stage];
     sfx("quest");
-    toast('<span class="x">+' + info.q.xp + ' XP</span> 條件都達成了，任務自動完成：' + esc(info.q.t) + (stageDone(info.stage) === sg.quests.length ? " · Boss 出現了！" : "") + badge);
+    toast('<span class="x">+' + info.q.xp + ' XP</span> 條件都達成了，任務自動完成：' + esc(info.q.t) + (info.q.gate !== false && stageReady(info.stage) && stageState(info.stage) === "open" ? " · Boss 出現了！" : "") + badge);
   } else if (fallback){
     sfx("correct"); toast(fallback + badge);
   }
@@ -456,7 +489,7 @@ function liveCheckWork(){
     if (seq !== liveSeq || workOpen !== key) return;
     workResults = res;
     var allOk = workResults.every(function(r){ return r.ok; });
-    if (allOk && !st.work[key]) recordWorkPass(key, src);
+    if (allOk && (!st.work[key] || (workIndep && QUEST_INDEX[key] && levelOf(key) < 3))) recordWorkPass(key, src);
     else renderWorkResult();
   });
 }
@@ -473,7 +506,7 @@ function renderWorkResult(){
   workResults.some(function(r, i){ if (!r.ok){ nextIdx = i; return true; } return false; });
   var list = '<ul class="checks">'+workResults.map(function(r, i){
     var cls = r.ok ? "ok" : (i === nextIdx ? "next" : "todo");
-    return '<li class="'+cls+'"><span class="mk" aria-hidden="true">'+(r.ok ? "✓" : (i === nextIdx ? "→" : ""))+'</span><div><span>'+fmt(r.t)+'</span>'+(i === nextIdx ? '<span class="hint">提示：'+fmt(r.hint)+'</span>' : "")+'</div></li>';
+    return '<li class="'+cls+'"><span class="mk" aria-hidden="true">'+(r.ok ? "✓" : (i === nextIdx ? "→" : ""))+'</span><div><span>'+(r.kind ? '<span class="ck-kind k-'+r.kind+'">'+CHECK_KINDS[r.kind]+'</span>' : "")+fmt(r.t)+'</span>'+(i === nextIdx && !workIndep ? '<span class="hint">提示：'+fmt(r.hint)+'</span>' : "")+'</div></li>';
   }).join("")+'</ul>';
   var verdict;
   if (allOk){
@@ -485,18 +518,21 @@ function renderWorkResult(){
       if (st.done[key]) next = '<span class="pass-tag">任務已完成</span>';
       else if (q.realPR && !st.pr[key]) next = '<span class="hint">模擬練習合格了！下一步：到公司 repo 實際做一次並發 PR，再把連結貼回任務視窗。</span><button class="btn sky small" data-act="quest" data-q="'+key+'">打開任務視窗</button>';
       else if (needsQuiz(key)) next = '<span class="hint">還差一步：先通過這一課的小測驗，就能領取任務 XP。</span><button class="btn sky small" data-act="lesson" data-q="'+key+'">去上課</button>';
-      else if (stageState(QUEST_INDEX[key].stage) !== "open") next = '<span class="hint">這個區域還沒解鎖。</span>';
+      else if (!questOpen(key)) next = '<span class="hint">這個區域還沒解鎖。</span>';
       else next = '<button class="btn green" data-act="toggle" data-q="'+key+'">完成任務 +'+q.xp+' XP</button>';
     }
     verdict = '<div class="verdict ok"><span class="px-label green">Pass</span><b>合格！所有條件都達成了。</b><div class="try-actions">'+next+'</div></div>';
   } else {
     var n = workResults.filter(function(r){ return !r.ok; }).length;
-    verdict = n === 1
+    verdict = workIndep ? '<div class="try-nudge"><span class="px-label">還差 '+n+' 項</span><span>獨立挑戰不顯示提示。真的卡住，先關掉回到一般練功場複習，再回來挑戰。</span></div>'
+      : n === 1
       ? '<div class="try-nudge close"><span class="px-label gold">就差一步！</span><span>'+fmt(workResults[nextIdx].hint)+'</span></div>'
       : '<div class="try-nudge"><span class="px-label">還差 '+n+' 項</span><span>先完成箭頭指的那一項，提示就在它下面。</span></div>';
   }
   var done = workResults.filter(function(r){ return r.ok; }).length;
-  el.innerHTML = '<h3>完成條件 '+done+' / '+workResults.length+'</h3>' + list + verdict;
+  var kinds = {}; workResults.forEach(function(r){ if (r.kind) kinds[r.kind] = 1; });
+  var kindNote = (kinds.format && !kinds.behavior && !kinds.explain) ? '<p class="warn-note">這一題的自動檢查只能確認<b>格式</b>（欄位有填、提到關鍵字），不代表真的理解。通過後，到任務視窗用「用自己的話解釋」或請 Mentor 確認。</p>' : "";
+  el.innerHTML = '<h3>完成條件 '+done+' / '+workResults.length+'</h3>' + list + verdict + kindNote;
 }
 document.addEventListener("input", function(e){
   var t = e.target;
@@ -533,12 +569,22 @@ function askClaude(){
   var m = workMeta(key), results = workResults || runChecks(key, code);
   var box = document.getElementById("work-ai"), out = document.getElementById("ai-text"), btn = document.getElementById("ai-btn");
   box.hidden = false; out.textContent = "導師正在看你的作業…"; btn.disabled = true;
-  var prompt = "你是一位溫和、具體的前端程式導師，學生是完全零基礎、正在學 HTML/CSS 的初學者。\n" +
+  var failing = results.some(function(r){ return !r.ok; });
+  var lvl = failing ? Math.min(3, (aiLevel[key] || 0) + 1) : 0;
+  if (failing) aiLevel[key] = lvl;
+  /* 分層提示：第 1 次只問引導問題，第 2 次說明原因和方向，第 3 次才示範一個關鍵片段；任何一層都不給完整答案 */
+  var tier = [
+    "",
+    "這是學生第 1 次求助：只能問 1 到 2 個引導問題，並指出該看哪一個完成條件、程式碼的哪一區（引用那一小段，用「」框起來）。不要說出要改成什麼、不要給任何程式碼。",
+    "這是學生第 2 次求助：用白話說明造成第一個「未通過」項目的原因，以及要往哪個方向改，可以說出要用的屬性或語法名稱，但不要寫出可以直接貼上的程式碼。",
+    "這是學生第 3 次求助：說明原因，並示範一個關鍵寫法的片段（最多一行，換成跟題目不同的名稱或數值，讓學生自己套用），絕對不要給出完整答案或整段程式碼。"
+  ][lvl];
+  var prompt = "你是一位溫和、具體的前端程式導師。學生是有三年經驗的 UI/UX 設計師，熟悉 Figma、Auto Layout、Design System、Design Token，正在學讀懂和修改前端程式碼。可以用設計工具的概念來比喻。\n" +
     "任務：" + m.title + "\n要求：" + m.desc.replace(/`/g, "") + "\n完成條件：" + m.cond.replace(/`/g, "") + "\n" +
     "自動檢查結果：\n" + results.map(function(r){ return (r.ok ? "[通過] " : "[未通過] ") + r.t.replace(/`/g, ""); }).join("\n") + "\n\n" +
     "學生的作業內容：\n<<<\n" + code + "\n>>>\n\n" +
     (results.some(function(r){ return !r.ok; })
-      ? "學生卡住了，看不出哪裡錯。請用繁體中文（台灣用語）回覆，總共 3 到 6 句，不要用標題：先找出造成第一個「未通過」項目的原因，引用學生程式碼裡出問題的那一小段（用「」框起來），用白話說明為什麼不對、要往哪個方向改，不要直接給出完整答案；如果還有其他未通過的項目，最後一句簡短提醒下一個要注意什麼。語氣溫和，像在旁邊陪著寫。"
+      ? "學生卡住了，看不出哪裡錯。請用繁體中文（台灣用語）回覆，總共 2 到 5 句，不要用標題。" + tier + "語氣溫和，像在旁邊陪著寫。"
       : "請用繁體中文（台灣用語）回覆，總共 3 到 5 句，不要用標題或條列：先具體稱讚一個做得好的地方；如果有常見錯誤或可以更好的寫法，用提示的方式說明；最後給一個可以再挑戰的小延伸。");
   aiCtl = new AbortController();
   window.claude.use("sample").then(function(sample){
@@ -552,5 +598,5 @@ function askClaude(){
     out.textContent = code2 === "not_granted" ? "沒有開啟 Claude 回饋的權限，所以這次沒辦法給回饋。自動檢查一樣可以用。"
       : code2 === "rate_limited" ? "請求太頻繁了，等一下再試。"
       : (err && err.text) ? err.text : "暫時拿不到回饋，等一下再試。自動檢查一樣可以用。";
-  }).then(function(){ aiCtl = null; if (btn) btn.disabled = false; });
+  }).then(function(){ aiCtl = null; if (btn){ btn.disabled = false; if (failing) btn.textContent = lvl >= 3 ? "再問一次 Claude 導師（已是最詳細的提示）" : "還是不懂？請導師說得更具體一點（第 " + (lvl + 1) + " 層提示）"; } });
 }

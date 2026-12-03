@@ -131,7 +131,7 @@ function lessonHTML(id){
 function refreshLesson(){
   if (!lessonOpen) return;
   var id = lessonOpen, L = LESSONS[id], info = QUEST_INDEX[id], q = info.q;
-  var passed = !!st.quiz[id], done = !!st.done[id], stState = stageState(info.stage);
+  var passed = !!st.quiz[id], done = !!st.done[id], stState = questOpen(id) ? "open" : "locked";
   var okCount = Object.keys(quizSession.ok).length;
   var status = document.getElementById("quiz-status");
   if (status) status.textContent = passed ? "已通過，獲得 +"+QUIZ_XP+" XP 和這一課的知識卡。想再練習也可以繼續作答。"
