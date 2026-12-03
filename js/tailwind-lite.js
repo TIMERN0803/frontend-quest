@@ -81,17 +81,29 @@ function twDecl(u){
   if ((m = /^text-(xs|sm|base|lg|xl|2xl|3xl|4xl)$/.exec(u))) return "font-size:" + TW_FONT[m[1]][0] + ";line-height:" + TW_FONT[m[1]][1];
   if ((m = /^text-\[(\d+(px|rem))\]$/.exec(u))) return "font-size:" + m[1];
   if ((m = /^rounded(?:-(none|sm|md|lg|xl|2xl|full))?$/.exec(u))) return "border-radius:" + TW_RADIUS[m[1] || ""];
+  if ((m = /^rounded-\[(.+)\]$/.exec(u))) return "border-radius:" + m[1];
   if ((m = /^shadow(?:-(sm|md|lg|none))?$/.exec(u))) return "box-shadow:" + TW_SHADOW[m[1] || ""];
   if ((m = /^leading-(none|tight|normal|relaxed|loose)$/.exec(u))) return "line-height:" + {none:1, tight:1.25, normal:1.5, relaxed:1.625, loose:2}[m[1]];
   if ((m = /^(bg|text|border)-(.+)$/.exec(u)) && (d = twColor(m[2]))) return {bg:"background-color", text:"color", border:"border-color"}[m[1]] + ":" + d;
   return null;
 }
+/* 狀態前綴：data-[state=on]:、aria-[invalid=true]:、aria-pressed: 這類，翻成屬性選擇器。
+   reka-ui、shadcn-vue 這類元件庫會自己在元素上掛 data-state、aria-* 屬性，樣式只要跟著屬性走 */
+var TW_ARIA = ["busy","checked","disabled","expanded","hidden","pressed","readonly","required","selected","invalid"];
+function twStateSel(p){
+  var m;
+  if ((m = /^(data|aria)-\[([a-z-]+)=([^\]]+)\]$/.exec(p))) return "[" + m[1] + "-" + m[2] + '="' + m[3].replace(/^['"]|['"]$/g, "") + '"]';
+  if ((m = /^aria-([a-z]+)$/.exec(p)) && TW_ARIA.indexOf(m[1]) >= 0) return '[aria-' + m[1] + '="true"]';
+  if ((m = /^data-([a-z][a-z-]*)$/.exec(p))) return "[data-" + m[1] + "]";
+  return null;
+}
 /* 把一個完整的 class（可能有 md:、hover: 前綴）變成一條 CSS 規則；回傳 {css, bp} */
 function twRule(cls, simW){
-  var parts = cls.split(":"), u = parts.pop(), bp = 0, state = "", i;
+  var parts = cls.split(":"), u = parts.pop(), bp = 0, state = "", i, sel;
   for (i = 0; i < parts.length; i++){
     if (TW_BP[parts[i]]) bp = TW_BP[parts[i]];
-    else if (parts[i] === "hover" || parts[i] === "focus" || parts[i] === "disabled") state = ":" + parts[i];
+    else if (parts[i] === "hover" || parts[i] === "focus" || parts[i] === "disabled") state += ":" + parts[i];
+    else if ((sel = twStateSel(parts[i]))) state += sel;
     else return null;
   }
   var decl = twDecl(u); if (!decl) return null;

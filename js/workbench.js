@@ -87,7 +87,12 @@ function runChecks(key, src){
   if (w.mode === "terminal") subject = termReplay(key, src.split("\n"));
   else subject = new DOMParser().parseFromString(w.mode === "text" ? "" : src, "text/html");
   if (w.live) live = at(w.liveWidth || 600);
-  var res = w.checks.map(function(c){ var ok = false; try { ok = !!c.ok(subject, src, live, at); } catch(e){ ok = false; } return {t:c.t, hint:c.hint, ok:ok}; });
+  var res = w.checks.map(function(c){
+    var ok = false, hint = c.hint;
+    try { ok = !!c.ok(subject, src, live, at); } catch(e){ ok = false; }
+    if (typeof hint === "function"){ try { hint = hint(subject, src, live); } catch(e){ hint = ""; } }   // 提示可以是函式，依目前的程式碼給更具體的提示
+    return {t:c.t, hint:hint, ok:ok};
+  });
   hosts.forEach(function(h){ h.remove(); });
   return res;
 }
