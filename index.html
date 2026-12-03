@@ -37,6 +37,12 @@
       <div class="path" id="path"></div>
     </section>
 
+    <section class="view" id="view-company" hidden aria-labelledby="company-h">
+      <div class="view-head"><div><span class="px-label">Company</span><h2 id="company-h">公司實務與驗收</h2></div><span class="meta" id="company-sub"></span></div>
+      <p class="meta">遊戲裡的任務、XP、Boss 是「練習」；這一頁記錄的是「工作」：公司驗收時程、隨時能做的實務支線、正式 PR 進度和 Mentor 確認。兩邊分開看，遊戲通關不等於正式驗收。</p>
+      <div id="company"></div>
+    </section>
+
     <section class="view" id="view-codex" hidden aria-labelledby="codex-h">
       <div class="view-head"><div><span class="px-label">Inventory</span><h2 id="codex-h">知識圖鑑</h2></div><span class="meta" id="codex-sub"></span></div>
       <p class="meta">通過課程小測驗，就能收集那一課的知識卡。忘記的時候回來這裡查，點卡片可以回到課程複習。</p>
@@ -67,7 +73,10 @@
             <li><b>連續天數</b>每天做 1 件事就算打卡。真的很累，做迷你任務也算。</li>
             <li><b>Boss 戰</b>區域裡的任務全部完成後，Boss 才會現身。請不看教學自己完成挑戰，在練功場通過檢查就能打敗它。</li>
             <li><b>卡住時</b>卡住超過 20 分鐘就先停，把問題寫下來，隔天再看或去問人。</li>
-            <li><b>實戰任務</b>DS 實戰區先在練功場用 Mini DS 模擬，最後的「正式 PR」要到公司 repo 發 PR（12/24 前送 review、目標 12/29 合併），把 PR 連結貼回任務視窗才算完成。</li>
+            <li><b>實戰任務</b>DS 實戰區先在練功場用 Mini DS 模擬，最後的「正式 PR」要到公司 repo 發 PR（網站建議 12/24 前送 review；公司驗收日是 12/29），把 PR 連結貼回任務視窗，遊戲任務就算完成。</li>
+            <li><b>遊戲通關 ≠ 正式驗收</b>PR 連結、任務完成、Boss 打敗都只是練習進度。Review、Mentor 審核、合併和公司驗收，請在「實務」頁手動記錄，Mentor 確認的才算正式實務驗收。</li>
+            <li><b>公司實務支線</b>Git、PR 說明、Storybook 閱讀、Mentor 結對、本機環境建置這些任務不用先打 Boss，隨時都能做。</li>
+            <li><b>錯題本</b>小測驗答錯的題目會自動收藏，隔天和一週後各複習一次。</li>
             <li><b>用 AI 的規則</b>先請 AI 解釋，再請它修改；發 PR 前，要能逐行說明自己的 diff。</li>
           </ul>
         </div>
@@ -106,11 +115,13 @@
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script src="js/curriculum.js"></script>
+<script src="js/plan.js"></script>
 <script src="js/lessons.js"></script>
 <script src="js/lessons-lv2.js"></script>
 <script src="js/lessons-lv3.js"></script>
 <script src="js/lessons-lv4.js"></script>
 <script src="js/lessons-lv5.js"></script>
+<script src="js/lessons-v2.js"></script>
 <script src="js/try-goals.js"></script>
 <script src="js/world.js"></script>
 <script src="js/state.js"></script>
@@ -128,6 +139,8 @@
 <script src="js/exercises-lv3.js"></script>
 <script src="js/exercises-lv4.js"></script>
 <script src="js/exercises-lv5.js"></script>
+<script src="js/exercises-v2.js"></script>
+<script src="js/company.js"></script>
 <script src="js/audio.js"></script>
 <script src="js/main.js"></script>
 </body>

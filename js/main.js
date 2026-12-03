@@ -21,21 +21,21 @@ document.addEventListener("click", function(e){
   var before = stats();
   if (act === "toggle"){
     var id = el.getAttribute("data-q"), info = QUEST_INDEX[id];
-    if (!info || stageState(info.stage) !== "open") return;
-    if (st.done[id]) { delete st.done[id]; commit(before); toast("已取消完成：" + esc(info.q.t)); return; }
+    if (!info || !questOpen(id)) return;
+    if (st.done[id]) { if (stageState(info.stage) !== "open" && !isCompany(id)) return; delete st.done[id]; commit(before); toast("已取消完成：" + esc(info.q.t)); return; }
     if (needsQuiz(id)) { if (lessonOpen !== id) openLesson(id); toast("先讀課程、通過小測驗，再回來完成任務"); return; }
     if (WORK[id] && !st.work[id]) { if (workOpen !== id) openWork(id); toast("先在練功場通過檢查，再完成任務"); return; }
     st.done[id] = today();
     var fresh = commit(before);
     var msg = '<span class="x">+'+info.q.xp+' XP</span> '+esc(info.q.t);
     if (!before.todayActive) msg += " · 今天打卡成功";
-    if (stageDone(info.stage) === STAGES[info.stage].quests.length) msg += " · Boss 出現了！";
+    if (info.q.gate !== false && stageReady(info.stage) && stageState(info.stage) === "open") msg += " · Boss 出現了！";
     if (fresh.length) msg += " · 獲得徽章「"+esc(fresh[0].n)+"」";
     sfx("quest");
     toast(msg);
   } else if (act === "boss"){
     var i = +el.getAttribute("data-s"), sg = STAGES[i];
-    if (stageState(i) !== "open" || stageDone(i) !== sg.quests.length) return;
+    if (stageState(i) !== "open" || !stageReady(i)) return;
     if (WORK[bossWorkKey(i)] && !st.work[bossWorkKey(i)]) { openWork(bossWorkKey(i)); return; }
     var inp = document.getElementById("boss-link-"+i);
     var link = inp ? inp.value.trim().slice(0, 300) : "";
@@ -96,7 +96,7 @@ document.addEventListener("click", function(e){
     if (!st.guide[gid]){ st.guide[gid] = today(); commit(before); toast('<span class="x">+'+GUIDE_XP+' XP</span> 完成一步步學：'+esc(GUIDES[gid].title)); }
     closeGuide();
     if (lessonOpen) closeLesson();
-    if (WORK[gid] && stageState(QUEST_INDEX[gid].stage) !== "locked") openWork(gid);
+    if (WORK[gid] && questOpen(gid)) openWork(gid);
   } else if (act === "work"){
     openWork(el.getAttribute("data-k"));
   } else if (act === "close-work"){
@@ -203,7 +203,8 @@ document.addEventListener("click", function(e){
       } else refreshLesson();
     } else {
       el.classList.add("bad"); el.disabled = true;
-      fb.className = "qfb bad"; fb.textContent = "不太對，再想想看。";
+      fb.className = "qfb bad"; fb.textContent = "不太對，再想想看。這一題已收進錯題本，明天會再複習一次。";
+      noteWrong(lid, qi); commit(before);
       sfx("wrong");
     }
   } else if (act === "reset"){

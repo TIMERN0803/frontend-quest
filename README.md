@@ -8,14 +8,19 @@
 | Lv1 標籤森林 | HTML 結構、表格、表單、開發者工具 |
 | Lv2 版面花園 | 盒模型、Flexbox、Grid、響應式、CSS 變數、Figma Auto Layout ↔ CSS、Cascade 與 Specificity、Design Token 分層（primitive → semantic） |
 | Lv3 工具山脈 | Tailwind：utility class、響應式前綴、v4 的 `@theme` 怎麼接 token、禁止 `bg-[#hex]` 這類硬寫值 |
-| Lv4 元件工坊 | Vue 單檔元件（讀懂就好）：props、emit、slot、讀 TypeScript 型別、CVA（含 size、defaultVariants、compoundVariants）、reka-ui／shadcn-vue 的 data-state 與 aria 狀態 |
-| Lv5 協作王城 | 工作流程：Storybook 閱讀與操作、Git 分支、讀 diff、品質檢查（vue-tsc／console／a11y）、寫 PR 說明、Claude Code 與 skills |
-| Lv6 設計系統之塔 | DS 實戰：對準 12/29 的正式 PR（元件需新增／調整清單＋一個最小改動，12/24 前送 review）。前面的任務都在網站裡用 Mini DS 模擬，只有最後的「正式 PR」要貼回公司 repo 的 PR 連結 |
+| Lv4 元件工坊 | JS 橋接（const／let、物件、陣列、解構、展開、ref、computed、v-model），再讀 Vue 單檔元件（讀懂就好）：props、emit、slot、讀 TypeScript 型別、CVA（含 size、defaultVariants、compoundVariants）、reka-ui／shadcn-vue 的 data-state 與 aria 狀態 |
+| Lv5 協作王城 | 工作流程：Storybook 閱讀與操作、Git 分支、讀 diff、品質檢查（vue-tsc／console／a11y）、寫 PR 說明、Claude Code 與 skills；公司實務支線：本機環境建置、package.json、啟動 Storybook、品質檢查、真實 Git（clone、pull、fetch、diff、衝突、Review 後重新提交） |
+| Lv6 設計系統之塔 | DS 實戰：對準 12/29 的正式 PR（元件需新增／調整清單＋一個最小改動，12/24 前送 review）。前面的任務都在網站裡用 Mini DS 模擬，只有最後的「正式 PR」要貼回公司 repo 的 PR 連結；B2B 情境題：查詢表單、Data Table、Dialog、Theme 切換、用 DS 組管理頁面 |
 
 - **先學再做**：每個任務先讀課程、在練習區試寫、通過小測驗，再動手做。
 - **練功場**：直接在網站裡寫程式碼（HTML、Tailwind、Vue 元件、Storybook stories、模擬 Git 終端機），網站會逐項檢查有沒有達成完成條件。
 - **實戰任務**：DS 實戰區的「正式 PR」任務，要模擬練習合格、再貼上公司 repo 的真實 PR 連結，才算完成。
 - **遊戲機制**：XP、連續天數、每日任務寶箱、Boss 戰、知識圖鑑、成就徽章、8-bit 音效和背景音樂。
+- **公司實務支線**：Git、PR 說明、Storybook 閱讀、Mentor 結對、本機環境建置這些任務標成「支線」，不用先打敗主線 Boss 就能做。
+- **實務頁**：公司驗收時程（12/03、12/14、12/29、1/06、1/27、3/04）、課程總表（優先級、分鐘數、對應驗收、前置知識、必修／選修）、正式 PR 進度、第二三個月規劃。
+- **遊戲通關 ≠ 正式驗收**：學習狀態分 6 級，「正式實務驗收」只能由 Mentor 確認後記錄；正式 PR 分 8 個階段手動記錄，PR 網址或已合併都不會自動算驗收。
+- **錯題本**：小測驗答錯自動收藏，隔天和一週後各複習一次。
+- 第二階段的完整說明、課程總表和驗證結果見 [learning-roadmap.md](learning-roadmap.md)。
 
 ## 怎麼在自己的電腦上打開
 
@@ -34,12 +39,14 @@ frontend-quest/
 ├── css/
 │   └── style.css     全站樣式（像素 RPG 風格）
 └── js/               依照下面的順序載入
-    ├── curriculum.js 課程地圖：7 個關卡、任務、Boss 挑戰
+    ├── curriculum.js 課程地圖：7 個關卡、任務、Boss 挑戰（`track:"company"` = 支線；`gate:false` = 不影響 Boss）
+    ├── plan.js       公司驗收時程、每個任務的學習資訊、學習狀態、正式 PR 階段、第二三個月規劃
     ├── lessons.js    課程內容（Lv0–Lv1）：觀念說明、範例、小測驗、知識卡
     ├── lessons-lv2.js  Lv2 版面花園的課程
     ├── lessons-lv3.js  Auto Layout ↔ CSS、Lv3 Tailwind 的課程
     ├── lessons-lv4.js  Lv4 Vue 元件的課程
     ├── lessons-lv5.js  Lv5 Git 與 PR、Lv6 DS 實戰的課程
+    ├── lessons-v2.js   第二階段新增的課程：CSS 除錯、JS 橋接、本機環境、真實 Git
     ├── try-goals.js  課程練習區的小目標與即時提示
     ├── world.js      遊戲世界：區域、Boss、像素角色、程式產生的地圖
     ├── state.js      規則與進度：XP 數值、徽章、存檔格式、統計
@@ -57,6 +64,8 @@ frontend-quest/
     ├── exercises-lv3.js  Auto Layout 和 Tailwind 的練功場題目
     ├── exercises-lv4.js  Vue 的練功場題目（真的掛載元件，傳 props、塞 slot、點按鈕來檢查）
     ├── exercises-lv5.js  diff、PR 說明和 DS 實戰的模擬練習
+    ├── exercises-v2.js   第二階段新增的練功場題目（CSS 除錯、JS 橋接、真實環境、B2B 情境）
+    ├── company.js    實務頁、任務視窗的學習資訊與學習狀態、正式 PR 進度、錯題本
     ├── audio.js      音效與背景音樂（Web Audio 即時合成）
     └── main.js       按鈕事件、雲端存檔、啟動遊戲（最後載入）
 ```
@@ -67,7 +76,7 @@ frontend-quest/
 
 | 想做的事 | 改哪裡 |
 |---|---|
-| 新增或修改任務 | `js/curriculum.js` 的 `STAGES` |
+| 新增或修改任務 | `js/curriculum.js` 的 `STAGES`；優先級、分鐘數、對應驗收、前置知識寫在 `js/plan.js` 的 `QUEST_META_RAW` |
 | 幫任務加課程和小測驗 | `js/lessons.js` 的 `LESSONS`，key 用任務的 `id`；新的關卡可以像 `lessons-lv2.js` 一樣另開檔案 |
 | 幫任務加練功場檢查 | `js/workbench.js` 的 `WORK`，key 用任務的 `id`；Lv2 之後的題目在 `exercises-lv*.js`。`mode` 可以是 `html`（預設）、`text`、`terminal`、`vue`、`story`；加上 `tw:true` 就能用 Tailwind class，`tokens:true` 會帶入 Mini DS 的 token |
 | 做成「要交真實 PR」的實戰任務 | 在 `curriculum.js` 的任務加上 `realPR:true` 和 `real:"在公司 repo 要做的事"` |
@@ -76,7 +85,15 @@ frontend-quest/
 | 改顏色或字體 | `css/style.css` 最上面的 `:root` 變數 |
 | 幫 Mini DS 加練習用元件 | `js/vue-runner.js` 的 `DS_FILES`，路徑用 `/ds/元件名.vue` |
 
-**新增練功場題目時**：用「正確答案」和「起始程式碼」各跑一次檢查。正確答案要全部通過，起始程式碼至少要有一項不通過，否則學習者什麼都不改就能過關。
+**新增練功場題目時**：用「正確答案」和「起始程式碼」各跑一次檢查。正確答案要全部通過，起始程式碼至少要有一項不通過，否則學習者什麼都不改就能過關。檢查可以加 `kind`：`format`（格式）、`behavior`（行為）、`explain`（理解）、`real`（實務），沒寫時文字題算格式、其他算行為。
+
+**自動驗證**：把正確和錯誤答案寫進 `tests/solutions.cjs`，再執行（需要 Playwright）：
+
+```bash
+node tests/verify.cjs
+```
+
+它會檢查：所有起始程式碼都不能直接通關、正確答案會通過、錯誤答案不會被誤判、`tests/old-save.json`（v1 舊存檔）載入後進度不會遺失、主要介面操作，以及沒有 JavaScript 錯誤。
 
 ## 哪些功能只在 Claude 上能用
 

@@ -24,26 +24,51 @@ var BADGES = [
 ];
 
 /* ---------- State ---------- */
+/* 存檔格式
+   v1：done、bosses、mini、quiz、chest、work、guide、pr、skip
+   v2（第二階段）：多了下面幾個欄位，舊欄位完全不動，所以 v1 的進度直接沿用：
+     level   手動記錄的學習狀態 {任務id: {lv, date, by, note}}（自動判斷的部分不存）
+     explain 「用自己的話解釋」{任務id: {text, date}}
+     prFlow  正式 PR 的進度 {s, url, hist:[{s, date}], mentor, note}
+     accept  公司正式驗收 {驗收id: {date, mentor, note}}，只能手動記錄、要寫 Mentor
+     checks  驗收日的實務檢核清單 {項目id: 日期}
+     wrong   錯題本 {"課程id:題號": {first, n, step, due}}
+     plan3   第三個月方案（"A"／"B"，Mentor 確認前只是暫定）
+   存檔 key 不變（frontend-quest-log-v1），不認得的欄位也會原樣保留，舊版網站讀到新存檔不會壞。 */
 var LS_KEY = "frontend-quest-log-v1";
-function blank(){ return {v:1, done:{}, bosses:{}, mini:{}, quiz:{}, chest:{}, work:{}, guide:{}, pr:{}, skip:{}, updatedAt:0}; }
+var SAVE_VER = 2;
+var OBJ_FIELDS = ["done","bosses","mini","quiz","chest","work","guide","pr","skip","level","explain","accept","checks","wrong"];
+function blank(){ var b = {v:SAVE_VER, updatedAt:0, prFlow:null, plan3:""}; OBJ_FIELDS.forEach(function(k){ b[k] = {}; }); return b; }
+function isObj(x){ return !!x && typeof x === "object" && !Array.isArray(x); }
 function normalize(x){
   var b = blank();
-  if (!x || typeof x !== "object") return b;
-  b.done = (x.done && typeof x.done === "object") ? x.done : {};
-  b.bosses = (x.bosses && typeof x.bosses === "object") ? x.bosses : {};
-  b.mini = (x.mini && typeof x.mini === "object") ? x.mini : {};
-  b.quiz = (x.quiz && typeof x.quiz === "object") ? x.quiz : {};
-  b.chest = (x.chest && typeof x.chest === "object") ? x.chest : {};
-  b.work = (x.work && typeof x.work === "object") ? x.work : {};
-  b.guide = (x.guide && typeof x.guide === "object") ? x.guide : {};
-  b.pr = (x.pr && typeof x.pr === "object") ? x.pr : {};
-  b.skip = (x.skip && typeof x.skip === "object") ? x.skip : {};
+  if (!isObj(x)) return b;
+  Object.keys(x).forEach(function(k){ if (!b.hasOwnProperty(k)) b[k] = x[k]; });   // 保留不認得的欄位
+  OBJ_FIELDS.forEach(function(k){ b[k] = isObj(x[k]) ? x[k] : {}; });
   b.updatedAt = typeof x.updatedAt === "number" ? x.updatedAt : 0;
+  b.plan3 = (x.plan3 === "A" || x.plan3 === "B") ? x.plan3 : "";
+  b.prFlow = isObj(x.prFlow) ? x.prFlow : null;
+  migrate(b, typeof x.v === "number" ? x.v : 1);
+  b.v = SAVE_VER;
+  return b;
+}
+/* v1 → v2：只「補」資料，不刪也不改舊欄位。
+   以前在 p8 貼過 PR 連結的人，正式 PR 進度從「已送出 PR」開始；不會自動變成 Mentor 審核通過、已合併或正式驗收。 */
+function migrate(b, from){
+  if (!b.prFlow && b.pr && b.pr.p8 && b.pr.p8.url){
+    b.prFlow = {s:3, url:b.pr.p8.url, hist:[{s:3, date:b.pr.p8.date || ""}], mentor:"", note:"從舊版存檔帶入：PR 連結已提交"};
+  }
+  if (b.prFlow){
+    var s = +b.prFlow.s; b.prFlow.s = (s >= 0 && s <= 7) ? s : 0;
+    if (!Array.isArray(b.prFlow.hist)) b.prFlow.hist = [];
+    b.prFlow.url = typeof b.prFlow.url === "string" ? b.prFlow.url : "";
+    b.prFlow.mentor = typeof b.prFlow.mentor === "string" ? b.prFlow.mentor : "";
+  }
   return b;
 }
 function loadLocal(){ try { var r = localStorage.getItem(LS_KEY); return r ? normalize(JSON.parse(r)) : blank(); } catch(e){ return blank(); } }
 function saveLocal(){ try { localStorage.setItem(LS_KEY, JSON.stringify(st)); } catch(e){} }
-function hasProgress(x){ return Object.keys(x.done).length + Object.keys(x.bosses).length + Object.keys(x.mini).length + Object.keys(x.quiz).length + Object.keys(x.chest).length + Object.keys(x.work).length + Object.keys(x.guide).length + Object.keys(x.pr).length + Object.keys(x.skip || {}).length > 0; }
+function hasProgress(x){ return OBJ_FIELDS.some(function(k){ return x[k] && Object.keys(x[k]).length > 0; }) || !!x.prFlow || !!x.plan3; }
 
 var st = loadLocal();
 var selected = null;
@@ -93,14 +118,21 @@ function currentStage(){
   for (i=0;i<STAGES.length;i++){ if (stageState(i) === "open") return i; }
   return STAGES.length-1;
 }
-function stageDone(i){ return STAGES[i].quests.filter(function(q){ return !!st.done[q.id]; }).length; }
+/* Boss 只看原本的主線任務（gate 不是 false 的）；第二階段新增的任務標成 gate:false，不會讓已經在打的 Boss 突然多出條件 */
+function coreQuests(i){ return STAGES[i].quests.filter(function(q){ return q.gate !== false; }); }
+function stageTotal(i){ return coreQuests(i).length; }
+function stageDone(i){ return coreQuests(i).filter(function(q){ return !!st.done[q.id]; }).length; }
+function stageReady(i){ return stageDone(i) === stageTotal(i); }
+/* 任務能不能做：區域打開（或已通關）就能做；公司實務支線（track:"company"）不管主線 Boss，隨時都能做 */
+function isCompany(id){ var e = QUEST_INDEX[id]; return !!e && e.q.track === "company"; }
+function questOpen(id){ var e = QUEST_INDEX[id]; return !!e && (stageState(e.stage) !== "locked" || e.q.track === "company"); }
 /* 自動完成：網站能自己檢查的任務（有練功場的任務），條件都達成就自動完成，不用再按按鈕
    條件：區域已解鎖、有課程的話測驗已通過、練功場已合格 */
 function laterDate(a, b){ return !a ? b : (!b ? a : (a > b ? a : b)); }
 function tryAutoQuest(id){
   var info = QUEST_INDEX[id];
   if (!info || st.done[id] || !WORK[id] || !st.work[id]) return false;
-  if (stageState(info.stage) !== "open") return false;
+  if (!questOpen(id)) return false;
   if (LESSONS[id] && !st.quiz[id]) return false;
   if (info.q.realPR && !st.pr[id]) return false;
   st.done[id] = laterDate(laterDate(st.work[id].date, st.quiz[id]), st.pr[id] && st.pr[id].date) || today();
@@ -108,7 +140,7 @@ function tryAutoQuest(id){
 }
 function tryAutoBoss(i){
   var sg = STAGES[i], k = "boss-" + sg.id;
-  if (st.bosses[sg.id] || stageState(i) !== "open" || stageDone(i) !== sg.quests.length) return false;
+  if (st.bosses[sg.id] || stageState(i) !== "open" || !stageReady(i)) return false;
   if (!WORK[k] || !st.work[k]) return false;
   st.bosses[sg.id] = {date: today(), link: ""};
   return true;

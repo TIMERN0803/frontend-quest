@@ -1,0 +1,73 @@
+/* 驗證腳本：node tests/verify.cjs
+   1. 載入網站，確認沒有 JavaScript 錯誤
+   2. 每一題練功場的「起始程式碼」都不能直接通關
+   3. tests/solutions.cjs 裡的「正確答案」要全部通過，「錯誤答案」不能被判為通過
+   4. 舊版存檔載入後，進度不會遺失 */
+const { chromium } = require("playwright");
+const http = require("http"), fs = require("fs"), path = require("path");
+const ROOT = path.resolve(__dirname, "..");
+const TYPES = {".html":"text/html; charset=utf-8", ".js":"text/javascript; charset=utf-8", ".css":"text/css", ".png":"image/png"};
+const server = http.createServer((req, res) => {
+  const p = path.join(ROOT, decodeURIComponent(req.url.split("?")[0]).replace(/^\/$/, "/index.html"));
+  if (!p.startsWith(ROOT) || !fs.existsSync(p)) { res.writeHead(404); return res.end(); }
+  res.writeHead(200, {"content-type": TYPES[path.extname(p)] || "application/octet-stream"}); fs.createReadStream(p).pipe(res);
+});
+const SOL = fs.existsSync(path.join(__dirname, "solutions.cjs")) ? require("./solutions.cjs") : {pass:{}, fail:{}};
+const OLD_SAVE = fs.existsSync(path.join(__dirname, "old-save.json")) ? fs.readFileSync(path.join(__dirname, "old-save.json"), "utf8") : null;
+(async () => {
+  await new Promise(r => server.listen(0, r));
+  const url = "http://127.0.0.1:" + server.address().port + "/index.html";
+  const browser = await chromium.launch();
+  const page = await browser.newPage();
+  const errors = [];
+  page.on("pageerror", e => errors.push("pageerror: " + e.message));
+  page.on("console", m => { if (m.type() === "error" && !/Failed to load resource|fonts\.g/.test(m.text())) errors.push("console: " + m.text()); });
+  if (OLD_SAVE) await page.addInitScript(s => { if (!sessionStorage.getItem("seeded")) { localStorage.setItem("frontend-quest-log-v1", s); sessionStorage.setItem("seeded", "1"); } }, OLD_SAVE);
+  await page.goto(url, {waitUntil: "load"});
+  await page.waitForTimeout(500);
+  let fails = 0;
+  const report = (ok, msg) => { if (!ok) fails++; console.log((ok ? "  ok   " : "  FAIL ") + msg); };
+
+  console.log("\n[1] 起始程式碼不能直接通關");
+  const starts = await page.evaluate(async () => {
+    const out = [];
+    for (const k of Object.keys(WORK)) {
+      const w = WORK[k];
+      const src = w.mode === "terminal" ? "" : (w.start || "");
+      try { const r = await Promise.race([computeChecks(k, src), new Promise((_, j) => setTimeout(() => j(new Error("timeout")), 20000))]); out.push([k, r.every(x => x.ok), r.length]); }
+      catch (e) { out.push([k, null, String(e)]); }
+    }
+    return out;
+  });
+  starts.forEach(([k, allOk, n]) => report(allOk === false, k + (allOk === null ? " 檢查出錯：" + n : allOk ? " 起始程式碼直接通關！" : "（" + n + " 項檢查）")));
+
+  console.log("\n[2] 正確答案要通過、錯誤答案不能通過");
+  const fillIn = (k, answers) => page.evaluate(([k, answers]) => answers.reduce((s, [n, a]) => s.replace(new RegExp("^(\\s*" + n + "\\.\\s[^\\n]*[：:])[ \\t]*$", "m"), (m, p1) => p1 + a), WORK[k].start), [k, answers]);
+  for (const [k, ans] of Object.entries(SOL.passText || {})) SOL.pass[k] = await fillIn(k, ans);
+  for (const [k, list] of Object.entries(SOL.failText || {})) { SOL.fail[k] = SOL.fail[k] || []; for (const [why, ans] of list) SOL.fail[k].push([why, await fillIn(k, ans)]); }
+  for (const [k, src] of Object.entries(SOL.pass)) {
+    const r = await page.evaluate(async ([k, src]) => { const r = await computeChecks(k, src); return r.filter(x => !x.ok).map(x => x.t); }, [k, src]);
+    report(r.length === 0, k + " 正確答案" + (r.length ? " 沒過：" + r.join("；") : " 通過"));
+  }
+  for (const [k, list] of Object.entries(SOL.fail)) {
+    for (const [why, src] of list) {
+      const r = await page.evaluate(async ([k, src]) => (await computeChecks(k, src)).every(x => x.ok), [k, src]);
+      report(!r, k + " 錯誤答案（" + why + "）" + (r ? " 被誤判為通過！" : " 沒有通過"));
+    }
+  }
+  if (OLD_SAVE && SOL.afterLoad) {
+    console.log("\n[3] 舊存檔相容");
+    const res = await page.evaluate(SOL.afterLoad);
+    res.forEach(([ok, msg]) => report(ok, msg));
+  }
+  if (SOL.ui) {
+    console.log("\n[4] 介面操作");
+    const res = await page.evaluate(SOL.ui);
+    res.forEach(([ok, msg]) => report(ok, msg));
+  }
+  console.log("\n[5] JavaScript 錯誤");
+  report(errors.length === 0, errors.length ? errors.join("\n         ") : "沒有錯誤");
+  await browser.close(); server.close();
+  console.log("\n" + (fails ? fails + " 項失敗" : "全部通過"));
+  process.exit(fails ? 1 : 0);
+})();
