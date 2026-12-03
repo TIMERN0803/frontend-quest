@@ -29,59 +29,71 @@ var STAGES = [
     boss:{ t:"我最愛的食譜（或電影）介紹頁", xp:150, d:"選一個你喜歡的主題，做一頁結構完整的介紹。",
       req:["使用語意標籤分出區塊","至少有清單、表格、圖片、連結","用開發者工具檢查一次自己的頁面結構"], bonus:"加分：加一份聯絡表單" } },
 
-  { id:"lv2", glyph:"{css}", name:"CSS 版面", weeks:"約 1 週", summary:"盒模型、Flexbox、Grid、響應式和 CSS 變數，並學會把 Figma 的 Auto Layout 翻譯成 CSS。",
+  { id:"lv2", glyph:"{css}", name:"CSS 版面", weeks:"約 1 週", summary:"盒模型、Flexbox、Grid、響應式和 CSS 變數，學會把 Figma 的 Auto Layout 翻譯成 CSS，再搞懂樣式衝突時誰會贏，以及 token 為什麼要分層。",
     quests:[
       {id:"c1", t:"盒模型", d:"在練功場幫卡片加上 24px 內距、3px 邊框、16px 外距，並讓總寬度剛好 300px。", c:"內距、邊框、外距都正確，卡片總寬度 300px", xp:30, link:"https://developer.mozilla.org/zh-CN/docs/Learn_web_development/Core/Styling_basics/Box_model", lt:"盒模型（MDN 簡體中文）"},
       {id:"c2", t:"Flexbox 導覽列", d:"在練功場用 Flexbox 排出一條導覽列：Logo 在左、連結在右。", c:"Logo 在左、連結排成一排靠右、上下置中、彼此有間距", xp:80, link:"https://flexboxfroggy.com/#zh-tw", lt:"Flexbox Froggy（mentor 指定必看，約 2–3 小時）"},
       {id:"c3", t:"Grid 相簿", d:"在練功場用 CSS Grid 排出一面 3 欄的相簿，第一張照片橫跨 2 欄。", c:"3 欄、間距 12px、第一格橫跨 2 欄", xp:80, link:"https://cssgridgarden.com/#zh-tw", lt:"Grid Garden（mentor 指定必看，約 2–3 小時）"},
       {id:"c7", t:"Auto Layout 翻譯成 CSS", d:"照著一份 Figma Auto Layout 的設定，在練功場寫出對應的 Flexbox CSS。", c:"方向、間距、內距、對齊都跟設定一樣", xp:60, link:"https://www.joshwcomeau.com/css/interactive-guide-to-flexbox/", lt:"延伸：An Interactive Guide to Flexbox（英文，約 1 小時）"},
       {id:"c4", t:"響應式設計", d:"在練功場用 media query，讓三張卡片在電腦上橫排、在手機上直排。", c:"電腦橫排、手機直排，而且手機上不會左右超出畫面", xp:50, link:"https://developer.mozilla.org/zh-CN/docs/Web/CSS/Guides/Media_queries/Using", lt:"Media query（MDN 簡體中文）"},
-      {id:"c5", t:"CSS 變數", d:"在練功場把重複的顏色整理成 CSS 變數 `--main-color`。", c:"在 `:root` 定義變數，三個地方都改用 `var()`，色碼只寫一次", xp:30, link:"https://developer.mozilla.org/zh-CN/docs/Web/CSS/Guides/Cascading_variables/Using_custom_properties", lt:"CSS 變數（MDN 簡體中文）"}
+      {id:"c5", t:"CSS 變數", d:"在練功場把重複的顏色整理成 CSS 變數 `--main-color`。", c:"在 `:root` 定義變數，三個地方都改用 `var()`，色碼只寫一次", xp:30, link:"https://developer.mozilla.org/zh-CN/docs/Web/CSS/Guides/Cascading_variables/Using_custom_properties", lt:"CSS 變數（MDN 簡體中文）"},
+      {id:"c8", t:"Cascade 與 Specificity", d:"在練功場，有好幾條規則同時想幫按鈕和標籤上色。先猜誰會贏，再用「提高權重」和「調整順序」讓指定的規則生效。", c:"按鈕和標籤都變成指定的顏色，沒有用 `!important`，也沒有改 HTML", xp:50, link:"https://developer.mozilla.org/zh-CN/docs/Learn_web_development/Core/Styling_basics/Handling_conflicts", lt:"處理樣式衝突（MDN 簡體中文）"},
+      {id:"c9", t:"Design Token 分層（primitive → semantic）", d:"在練功場補一層 semantic token，讓按鈕和連結不再直接用色票。", c:"semantic token 指到 primitive，元件只用 semantic；換一個值，按鈕和連結一起變", xp:60, link:"https://www.designtokens.org/", lt:"延伸：Design Tokens 社群規格（英文，選做）"}
     ],
     boss:{ t:"個人作品集網站", xp:200, d:"之後每完成一個實作項目，都要放進這個作品集。",
       req:["有首頁、關於我、作品區","手機和電腦的排版都正常","用 Flex 或 Grid 排版、用 CSS 變數管理顏色"], bonus:"加分：完成一題 Frontend Mentor 的入門題目" } },
 
-  { id:"lv3", glyph:"tw", name:"Tailwind 工具箱", weeks:"mentor 建議約 3 小時", summary:"不寫一整份 CSS，改用現成的 utility class 排版和上色，並了解設計系統的 token 怎麼接進 Tailwind。",
+  { id:"lv3", glyph:"tw", name:"Tailwind 工具箱", weeks:"mentor 建議約 3 小時", summary:"不寫一整份 CSS，改用現成的 utility class 排版和上色；了解 Tailwind v4 怎麼用 `@theme` 把設計系統的 token 接進來，以及為什麼不准寫 `bg-[#hex]` 這種硬寫值。",
     quests:[
       {id:"t1", t:"Utility class 是什麼", d:"在練功場只用 Tailwind class（不寫 `<style>`），做出一張卡片。", c:"卡片有內距、圓角、陰影、背景色和文字顏色", xp:40, link:"https://tailwindcss.com/docs", lt:"Tailwind 官方文件（mentor 指定：先看 Utility-First）"},
       {id:"t2", t:"用 class 排版", d:"用 `flex`、`gap`、`p`、`items`、`justify` 這些 class 排出一條導覽列。", c:"不寫 CSS，做出 Logo 在左、連結在右、上下置中、彼此有間距", xp:50, link:"https://play.tailwindcss.com", lt:"延伸：Tailwind Play 線上實驗（選做）"},
       {id:"t3", t:"響應式前綴", d:"用 `md:` 前綴，讓卡片在手機上排一欄、在電腦上排三欄。", c:"手機 1 欄、電腦 3 欄", xp:50, link:"https://tailwindcss.com/docs/responsive-design", lt:"Responsive Design（mentor 指定）"},
-      {id:"t4", t:"Token 接進 Tailwind", d:"定義顏色 token，再用 `bg-primary`、`text-on-primary` 這種 class 套到按鈕上。", c:"按鈕的顏色來自 token，改 token 按鈕就跟著變", xp:60, link:"https://tailwindcss.com/docs/theme", lt:"Theme 設定（官方文件）"},
-      {id:"t5", t:"讀懂元件上的 class", d:"讀一個按鈕元件上的 class，回答它的樣式從哪裡來。", c:"4 題 class 解讀都答對", xp:40}
+      {id:"t4", t:"Token 接進 Tailwind（v4 的 @theme）", d:"在 Tailwind v4 的 `@theme` 裡，把 semantic token 接成 `--color-brand`，再用 `bg-brand`、`text-on-brand` 套到按鈕上。", c:"`@theme` 引用 semantic token，按鈕的顏色來自 token，改 token 按鈕就跟著變", xp:60, link:"https://tailwindcss.com/docs/theme", lt:"Theme variables（官方文件，v4）"},
+      {id:"t5", t:"讀懂元件上的 class", d:"讀一個按鈕元件上的 class，回答它的樣式從哪裡來。", c:"4 題 class 解讀都答對", xp:40},
+      {id:"t6", t:"不准硬寫值", d:"Button 裡有 `bg-[#0c7c71]`、`px-[15px]` 這類硬寫值，把它們全部換成 token class 或標準刻度的 class。", c:"沒有任何 `[ ]` 硬寫值，顏色都用 token class，按鈕外觀還在", xp:50, link:"https://tailwindcss.com/docs/adding-custom-styles", lt:"Adding custom styles（官方文件，看「arbitrary values」那段）"}
     ],
     boss:{ t:"不手刻 CSS 的商品卡片", xp:250, d:"只用 Tailwind class 和 token，做出一張商品卡片。",
-      req:["不寫自訂 CSS 規則、也不用 style 屬性（token 區塊除外）","用 flex 或 grid 排版","至少用到一個 token 顏色 class"], bonus:"加分：用 `md:` 讓卡片在電腦上變成橫排" } },
+      req:["不寫自訂 CSS 規則、也不用 style 屬性（token 區塊除外）","不寫 `bg-[#hex]` 這類硬寫值","用 flex 或 grid 排版","至少用到一個 token 顏色 class"], bonus:"加分：用 `md:` 讓卡片在電腦上變成橫排" } },
 
-  { id:"lv4", glyph:"<vue>", name:"Vue 元件", weeks:"mentor 建議約 1.5 天", summary:"用 Vue 的單檔元件（SFC）寫元件，學會元件的輸入（props）、輸出（emit）和插槽（slot），以及用 CVA 管理 variants。",
+  { id:"lv4", glyph:"<vue>", name:"Vue 元件（讀懂就好）", weeks:"mentor 建議約 1.5 天", summary:"目標是「讀懂元件、會改一小處」，不用從零寫出元件。看懂單檔元件（SFC）的輸入（props）、輸出（emit）、插槽（slot），讀得懂 TypeScript 型別；CVA 和元件庫的狀態屬性（data-state、aria）要學深一點，因為 DS 的改動大多在這裡。",
     quests:[
-      {id:"v1", t:"SFC 的三個區塊", d:"寫一個 `.vue` 元件：在 `<script setup>` 宣告一個值，在 `<template>` 裡顯示出來。", c:"畫面顯示 script 裡宣告的值", xp:50, link:"https://vuejs.org/tutorial/", lt:"Vue 官方互動教學（mentor 指定，選 Composition API + SFC）"},
-      {id:"v2", t:"模板語法", d:"用 `v-for` 把陣列畫成清單，再用 `v-if` 在沒有資料時顯示提示。", c:"清單項目數量跟陣列一樣，空陣列時顯示提示", xp:60, link:"https://vuejs.org/guide/essentials/template-syntax.html", lt:"Template Syntax（官方文件）"},
-      {id:"v3", t:"props：元件的輸入", d:"做一個 Tag 元件，用 props 決定文字和樣式。", c:"傳入不同的 props，畫面跟著變", xp:60, link:"https://vuejs.org/guide/components/props.html", lt:"Props（mentor 指定）"},
-      {id:"v4", t:"emit：元件的輸出", d:"做一個按鈕元件，被點擊時用 emit 通知外面。", c:"點擊後發出 press 事件，並帶上按鈕文字", xp:60, link:"https://vuejs.org/guide/components/events.html", lt:"Events（mentor 指定）"},
-      {id:"v5", t:"slot：元件的插槽", d:"做一個卡片元件，用 slot 讓外面決定卡片的內容。", c:"有傳內容時顯示傳入的內容，沒傳時顯示預設文字", xp:60, link:"https://vuejs.org/guide/components/slots.html", lt:"Slots（mentor 指定）"},
-      {id:"v6", t:"Variants 與 CVA", d:"用 `cva` 幫按鈕做出 primary、secondary 兩種 variant。", c:"傳入不同的 variant，按鈕套用不同的 class", xp:70, link:"https://cva.style/docs", lt:"CVA 官方文件（英文）"}
+      {id:"v1", t:"SFC 的三個區塊", d:"讀懂 `.vue` 檔的三個區塊，再改一小處：在 `<script setup>` 宣告一個值，在 `<template>` 裡顯示出來。", c:"畫面顯示 script 裡宣告的值", xp:50, link:"https://vuejs.org/tutorial/", lt:"Vue 官方互動教學（mentor 指定，選 Composition API + SFC）"},
+      {id:"v2", t:"模板語法", d:"讀懂 `v-for` 和 `v-if`：補上幾個字，把陣列畫成清單，沒有資料時顯示提示。", c:"清單項目數量跟陣列一樣，空陣列時顯示提示", xp:60, link:"https://vuejs.org/guide/essentials/template-syntax.html", lt:"Template Syntax（官方文件）"},
+      {id:"v3", t:"props：元件的輸入", d:"讀懂 props 是元件的輸入：幫 Tag 元件補上 props 宣告，用它決定文字和樣式。", c:"傳入不同的 props，畫面跟著變", xp:60, link:"https://vuejs.org/guide/components/props.html", lt:"Props（mentor 指定）"},
+      {id:"v7", t:"TypeScript 讀型別", d:"讀 TextInput 的 `defineProps<{ … }>()` 型別，回答哪些 prop 必填、可以填哪些值，以及 vue-tsc 會抓到什麼錯。", c:"5 題型別解讀都答對", xp:50, link:"https://vuejs.org/guide/typescript/composition-api.html#typing-component-props", lt:"Typing Component Props（官方文件）"},
+      {id:"v4", t:"emit：元件的輸出", d:"讀懂 emit 是元件的輸出：幫按鈕補兩行，被點擊時通知外面。", c:"點擊後發出 press 事件，並帶上按鈕文字", xp:60, link:"https://vuejs.org/guide/components/events.html", lt:"Events（mentor 指定）"},
+      {id:"v5", t:"slot：元件的插槽", d:"讀懂 slot 是元件的空位：在卡片裡放一個 slot，讓外面決定卡片的內容。", c:"有傳內容時顯示傳入的內容，沒傳時顯示預設文字", xp:60, link:"https://vuejs.org/guide/components/slots.html", lt:"Slots（mentor 指定）"},
+      {id:"v6", t:"Variants 與 CVA", d:"用 `cva` 幫按鈕做出 primary、secondary 兩種 variant。", c:"傳入不同的 variant，按鈕套用不同的 class", xp:70, link:"https://cva.style/docs", lt:"CVA 官方文件（英文）"},
+      {id:"v8", t:"CVA 加深：size、預設值、組合條件", d:"幫 Button 的 cva 加上 `size`、`defaultVariants` 和 `compoundVariants`。", c:"沒傳 props 時用預設值；sm 比 md 小；只有「secondary 而且 sm」才套上組合樣式", xp:80, link:"https://cva.style/docs/getting-started/variants", lt:"CVA：Variants（英文，看 compound 和 default 兩段）"},
+      {id:"v9", t:"讀懂 data-state 與 aria 狀態", d:"reka-ui／shadcn-vue 的元件會自己掛上 `data-state`、`aria-*` 屬性。用 `data-[state=on]:`、`aria-disabled:` 這類 class，幫 FilterBar 的篩選按鈕做出選中和停用的樣子。", c:"選中的按鈕是主色、停用的半透明；切換 data-state 時樣式跟著變", xp:70, link:"https://tailwindcss.com/docs/hover-focus-and-other-states#data-attributes", lt:"Tailwind：data 和 aria 狀態（官方文件）"}
     ],
     boss:{ t:"DS 按鈕元件", xp:300, d:"做一個完整的按鈕元件：variant、size、disabled、slot 和 click 事件都要有。",
       req:["用 cva 管理 variant 和 size","disabled 時按鈕不能按","文字用 slot 傳進來","點擊時 emit click 事件"], bonus:"加分：在 Figma 裡找到對應的 Button 元件，對照它的 properties 和 variants" } },
 
-  { id:"lv5", glyph:"git", name:"Git 與 PR", weeks:"mentor 建議約 3–4 小時", summary:"branch、commit、push、PR 四個動作，以及發 PR 前一定要能逐行說明自己改了什麼。",
+  { id:"lv5", glyph:"git", name:"工作流程：Storybook、Git、品質檢查、Claude Code", weeks:"約 1 週", summary:"一次改動的完整流程：在 Storybook 看元件、用 Git 開分支和 commit、跑品質檢查（vue-tsc、console、a11y）、寫 PR 說明，並學會怎麼請 Claude Code 幫忙又不失控。發 PR 前一定要能逐行說明自己改了什麼。",
     quests:[
+      {id:"s1", t:"Storybook 閱讀與操作", d:"讀 TextInput 的 stories 檔，對照模擬的 Storybook 回答問題，再改一個 story 的 args，讓它顯示錯誤狀態。", c:"3 題答對，Invalid story 出現錯誤狀態，其他 story 沒被改壞", xp:50, link:"https://storybook.js.org/docs/writing-stories/args", lt:"Storybook：Args（官方文件）"},
       {id:"h6", t:"Git 存檔練習", d:"在模擬終端機裡，練習建立 repo、commit、開分支和合併。", c:"完成 init、在 main 上 commit 2 次、開分支並在分支上 commit、合併回 main", xp:50, link:"https://learngitbranching.js.org/?locale=zh_TW", lt:"Learn Git Branching（mentor 指定：完成基礎篇，約 2–3 小時）"},
       {id:"h7", t:"分支與上傳", d:"在模擬終端機開一個新分支、改檔案並 commit，再把這個分支 push 上去，準備發 PR。", c:"在新分支上 commit（說明寫清楚），並把分支 push 上去", xp:60, link:"https://www.atlassian.com/git/tutorials", lt:"Atlassian Git Tutorials（mentor 指定，約 1 小時）"},
       {id:"g3", t:"逐行說明 diff", d:"讀一段 diff，用自己的話逐行說明每一處改動在做什麼。", c:"每一處改動都有說明", xp:50},
-      {id:"g4", t:"寫 PR 說明", d:"幫一個 PR 寫說明：做了什麼、為什麼、怎麼驗證。", c:"三段都有寫，而且提到這次改了什麼", xp:50}
+      {id:"q1", t:"品質檢查：讀懂 vue-tsc 和 console", d:"讀一段 vue-tsc 和瀏覽器 console 的輸出，找出是哪個檔案、第幾行、什麼問題，以及哪一個要先修。", c:"6 題都答對", xp:50, link:"https://github.com/vuejs/language-tools/tree/master/packages/tsc", lt:"vue-tsc 說明（英文）"},
+      {id:"q2", t:"品質檢查：a11y", d:"修好 FilterBar 的三個無障礙問題：搜尋框沒有名字、圖示按鈕沒有名字、篩選按鈕沒有告訴螢幕閱讀器哪個被選中。", c:"三個問題都修好，外觀沒有改變", xp:60, link:"https://developer.mozilla.org/zh-TW/docs/Web/Accessibility/ARIA", lt:"ARIA（MDN）"},
+      {id:"g4", t:"寫 PR 說明", d:"幫一個 PR 寫說明：做了什麼、為什麼、怎麼驗證。", c:"三段都有寫，而且提到這次改了什麼", xp:50},
+      {id:"a1", t:"Claude Code 與 skills 工作流", d:"用固定格式寫一份交給 Claude Code 的最小改動指令，並回答 CLAUDE.md 和 skill 各負責什麼。", c:"五段指令都寫清楚（含範圍、驗證、要它交回 diff），3 題問答答對", xp:60, link:"https://docs.claude.com/en/docs/claude-code/overview", lt:"Claude Code 官方文件"}
     ],
     boss:{ t:"第一個 PR", xp:250, d:"在模擬終端機走完一次發 PR 前的完整流程。",
       req:["從 main 開一個 feature/ 開頭的分支","在分支上改檔案，commit 說明寫清楚","把分支 push 上去（不是 push main）"], bonus:"加分：在公司的 Git 平台上，看一個同事的 PR 是怎麼寫的" } },
 
-  { id:"lv6", glyph:"DS", name:"DS 實戰", weeks:"在公司 repo 進行", summary:"在公司的設計系統 repo 裡實際動手：每個任務先在練功場用 Mini DS 模擬一次，再到公司 repo 做一次並發 PR。",
+  { id:"lv6", glyph:"DS", name:"DS 實戰", weeks:"12/24 前送 review · 12/29 正式 PR", summary:"目標是 12/29 的正式 PR：一份「元件需新增／調整清單」加上一個最小改動，12/24 前送 review。前面的任務先在練功場用 Mini DS（Button、TextInput、FilterBar）模擬，最後一個任務才到公司 repo 交真的 PR。",
     quests:[
       {id:"p1", t:"結對操作", d:"跟 mentor 結對 30 分鐘，看一次完整流程：改元件 → Storybook 驗證 → commit → 發 PR。在練功場記下每一步的重點。", c:"四個步驟都記下自己看到的重點", xp:50},
-      {id:"p2", t:"新增一個 story", d:"在練功場幫 Button 補一個 disabled 狀態的 story。", c:"模擬練習合格，並提交真實的 PR 連結", xp:80, realPR:true, real:"在公司的 DS repo 找一個缺少某個狀態（例如 disabled、loading）的元件，補上它的 story，用 Storybook 確認畫面，然後發 PR。"},
-      {id:"p3", t:"調整或補一個 token", d:"在練功場補一個 danger token，並用在按鈕上。", c:"模擬練習合格，並提交真實的 PR 連結", xp:80, realPR:true, real:"在公司的 DS repo 調整一個 token 的值，或補一個缺少的 token，確認用到它的元件都正常，然後發 PR。"},
-      {id:"p4", t:"為元件加一個 variant", d:"在練功場幫按鈕的 cva 加一個 danger variant。", c:"模擬練習合格，並提交真實的 PR 連結", xp:100, realPR:true, real:"在公司的 DS repo 為一個既有元件加一個 variant，同時補上它的 story，然後發 PR。"},
-      {id:"p5", t:"元件盤點", d:"在練功場用固定格式寫一份元件盤點：已經有哪些元件、缺少哪些小元件。", c:"模擬練習合格，並提交真實的 PR 連結", xp:80, realPR:true, real:"對照 Figma 和 Storybook，盤點公司 DS 已經有的元件，記錄發現缺少的小元件，然後發 PR（或依 mentor 指定的方式提交）。"},
-      {id:"p6", t:"用 DS 組 prototype", d:"在練功場只用 Mini DS 元件和 Tailwind class 組一個功能頁，不寫手刻 CSS。", c:"模擬練習合格，並提交真實的 PR 連結", xp:120, realPR:true, real:"在公司 repo 用 DS 元件組出一個功能頁 prototype，不寫手刻 CSS。沒有現成元件可用的地方，記下原因並回饋到「元件不足清單」，然後發 PR。"}
+      {id:"p2", t:"最小改動候選 1：補一個 story", d:"在練功場幫 TextInput 補一個 Disabled 狀態的 story。這是最小改動的候選之一，只要模擬，不用交 PR。", c:"模擬練習合格", xp:60},
+      {id:"p3", t:"最小改動候選 2：補一個 token", d:"在練功場補一個 danger 的 semantic token，並用在按鈕上。這是最小改動的候選之一，只要模擬，不用交 PR。", c:"模擬練習合格", xp:60},
+      {id:"p4", t:"最小改動候選 3：加一個 variant", d:"在練功場幫 Button 的 cva 加一個 danger variant。這是最小改動的候選之一，只要模擬，不用交 PR。", c:"模擬練習合格", xp:80},
+      {id:"p5", t:"元件需新增／調整清單", d:"用固定格式，為 Button、TextInput、FilterBar 寫一份「元件需新增／調整清單」。這份清單會放進 12/29 的正式 PR。", c:"三個元件都有一列，每一列的五欄都填好，至少一項標成高優先", xp:80},
+      {id:"p6", t:"用 DS 組 prototype（練習）", d:"在練功場只用 Mini DS 元件和 Tailwind class 組一個功能頁，不寫手刻 CSS。這一關只要模擬，不用交 PR。", c:"模擬練習合格", xp:80},
+      {id:"p7", t:"選一個最小改動", d:"從清單和前面三個候選裡，選一個放進正式 PR 的最小改動，寫下改哪個元件、哪個檔案、預計改幾行、怎麼驗證。", c:"六項都寫好，改動在 30 行以內，驗證方式至少兩種", xp:60},
+      {id:"p8", t:"正式 PR（12/24 前送 review）", d:"在練功場把正式 PR 的說明寫好、把檢查清單打勾，再到公司 repo 發 PR、貼回連結。", c:"PR 說明完整、四項檢查都打勾、12/24 前送 review，並提交真實的 PR 連結", xp:200, realPR:true, real:"在公司的 DS repo 開一個 feature 分支，放進「元件需新增／調整清單」和你選的最小改動。跑過 vue-tsc、確認 console 乾淨、做 a11y 檢查、附上 Storybook 截圖，12/24 前送 review，目標 12/29 合併。"}
     ],
     boss:{ t:"Figma ↔ 程式碼對照", xp:500, d:"把 Figma 的六種概念，一一對到程式碼裡的對應物。這張對照表就是你之後每天工作的地圖。",
       req:["Variables、Component Properties、Variants","Auto Layout、Instance swap、元件頁面","六種都寫出程式碼裡的對應物"], bonus:"加分：請 mentor 用公司的 Button 元件，跟你一起對照一次" } }

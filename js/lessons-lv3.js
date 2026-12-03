@@ -138,34 +138,42 @@ LESSONS.t3 = {
 };
 
 LESSONS.t4 = {
-  intro:"`bg-primary` 這種 class 不是 Tailwind 內建的，是設計系統把自己的 token 接進 Tailwind 之後才有的。",
+  intro:"`bg-primary` 這種 class 不是 Tailwind 內建的，是設計系統把自己的 token 接進 Tailwind 之後才有的。Tailwind v4 用 CSS 裡的 `@theme` 來接。",
   blocks:[
-    {p:"`bg-teal-600` 是 Tailwind 內建的色票。但公司的設計系統有自己的顏色，例如「主色」「表面色」「危險色」。這些顏色會先做成 **token**（CSS 變數），再接進 Tailwind，就能用 `bg-primary`、`text-on-primary` 這種有意義的名字。"},
+    {p:"`bg-teal-600` 是 Tailwind 內建的色票。公司的設計系統有自己的 token（Lv2 的 c9 學過：primitive → semantic）。把 semantic token 接進 Tailwind 之後，就能用 `bg-primary`、`text-on-primary` 這種有意義的名字。"},
     {h:"一條 token 的旅程"},
     {head:["在哪裡","長什麼樣子"], rows:[
-      ["1. Figma Variables","`color/primary` = #0C7C71"],
-      ["2. CSS 變數","`--color-primary: #0c7c71;`"],
-      ["3. 接進 Tailwind","設定 `primary` 這個顏色 = `var(--color-primary)`"],
+      ["1. Figma Variables","`action/primary` → alias 到 `teal/600`"],
+      ["2. token 檔（CSS 變數）","`--color-action-primary: var(--primitive-teal-600);`"],
+      ["3. 接進 Tailwind（`@theme`）","`--color-primary: var(--color-action-primary);`"],
       ["4. 元件上的 class","`bg-primary`、`text-primary`、`border-primary`"]
     ]},
-    {p:"所以改一個 token 的值，所有用到 `bg-primary` 的地方都會一起變，不用一個一個改。這就是設計系統好維護的原因。"},
-    {h:"接進 Tailwind 的兩種寫法"},
-    {p:"Tailwind v4 寫在 CSS 檔的 `@theme` 裡，名字用 `--color-` 開頭，就會自動產生 `bg-*`、`text-*`、`border-*` 這些 class："},
-    {code:"<style>\n  @theme {\n    --color-primary: #0c7c71;\n    --color-on-primary: #ffffff;\n  }\n</style>\n<button class=\"px-4 py-2 rounded-md bg-primary text-on-primary\">送出</button>", pv:true, tw:true},
-    {p:"Tailwind v3 則寫在 `tailwind.config.js`："},
-    {code:"// tailwind.config.js\nexport default {\n  theme: {\n    extend: {\n      colors: {\n        primary: 'var(--color-primary)',\n        'on-primary': 'var(--color-on-primary)'\n      }\n    }\n  }\n}"},
-    {tip:"公司的 DS 用哪一種？在 repo 裡搜尋 `@theme` 或 `tailwind.config`，就能找到 token 接進 Tailwind 的地方。token 常常會分成好幾層（例如原始色票 → 語意 → 元件），名字就是線索。"}
+    {h:"Tailwind v4：設定寫在 CSS 裡"},
+    {p:"v4 不再需要 `tailwind.config.js`。主要的 CSS 檔長這樣：先 `@import \"tailwindcss\"`，再用 `@theme` 定義 token。名字開頭決定會產生哪一類 class："},
+    {head:["@theme 裡的名字","會產生的 class"], rows:[
+      ["`--color-primary`","`bg-primary`、`text-primary`、`border-primary`…"],
+      ["`--spacing`（基本單位）","`p-4`、`gap-2` 這些間距的倍數"],
+      ["`--radius-lg`","`rounded-lg`"],
+      ["`--text-sm`","`text-sm`"]
+    ]},
+    {code:"/* app.css（Tailwind v4） */\n@import \"tailwindcss\";\n\n/* token 檔已經定義了 --color-action-primary 等變數 */\n@theme inline {\n  --color-primary: var(--color-action-primary);\n  --color-on-primary: var(--color-on-action-primary);\n}"},
+    {p:"`@theme inline` 的意思是：class 直接使用 `var(--color-action-primary)` 這個引用，所以 token 檔一換值（例如切到深色模式），畫面跟著變。值是另一個變數時，通常就用 `inline`。"},
+    {code:"<style>\n  :root {\n    --primitive-teal-600: #0c7c71;\n    --color-action-primary: var(--primitive-teal-600);\n  }\n  @theme inline {\n    --color-primary: var(--color-action-primary);\n  }\n</style>\n<button class=\"px-4 py-2 rounded-md bg-primary text-white\">送出</button>", pv:true, tw:true},
+    {p:"如果你在別的專案看到 `tailwind.config.js` 裡的 `theme.extend.colors`，那是 v3 的寫法，做的是同一件事。"},
+    {tip:"公司的 DS 用哪一種？在 repo 裡搜尋 `@theme` 或 `tailwind.config`，就能找到 token 接進 Tailwind 的地方。"}
   ],
-  tr:{tw:true, code:"<style>\n  @theme {\n    --color-primary: #0c7c71;\n    --color-on-primary: #ffffff;\n  }\n</style>\n<div class=\"flex gap-2\">\n  <button class=\"px-4 py-2 rounded-md bg-primary text-on-primary\">送出</button>\n  <button class=\"px-4 py-2 rounded-md border border-primary text-primary\">取消</button>\n</div>", note:"把 `--color-primary` 改成 `#7c3aed`（紫色），兩個按鈕會一起變色。這就是 token 的力量。"},
+  tr:{tw:true, code:"<style>\n  :root {\n    --primitive-teal-600: #0c7c71;\n    --primitive-purple-600: #7c3aed;\n    --color-action-primary: var(--primitive-teal-600);\n  }\n  @theme inline {\n    --color-primary: var(--color-action-primary);\n    --color-on-primary: #ffffff;\n  }\n</style>\n<div class=\"flex gap-2\">\n  <button class=\"px-4 py-2 rounded-md bg-primary text-on-primary\">送出</button>\n  <button class=\"px-4 py-2 rounded-md border border-primary text-primary\">取消</button>\n</div>", note:"把 `--color-action-primary` 改成指到 `var(--primitive-purple-600)`，兩個按鈕會一起變紫色。Tailwind 的設定完全不用動。"},
   quiz:[
     {q:"`bg-primary` 的顏色是從哪裡來的？", o:["Tailwind 內建的色票","設計系統的 token 接進 Tailwind","瀏覽器預設","隨機"], a:1, why:"primary 不是內建色名，是 DS 自己定義的 token。"},
-    {q:"想把整個產品的主色換掉，最好的做法是？", o:["一個一個改元件的 class","改 `--color-primary` 這個 token 的值","每個按鈕都寫 style","重新寫一份 CSS"], a:1, why:"所有用到 primary 的地方都引用同一個 token。"},
-    {q:"Tailwind v4 用哪裡定義 token？", o:["`@theme`","`<script>`","`index.html` 的 `<title>`","`package.json`"], a:0, why:"在 @theme 裡寫 --color-xxx，就會產生 bg-xxx 等 class。"}
+    {q:"Tailwind v4 在哪裡定義 token？", o:["CSS 檔裡的 `@theme`","`tailwind.config.js`（v4 一定要有）","`index.html` 的 `<title>`","`package.json`"], a:0, why:"v4 把設定搬進 CSS，用 @theme；tailwind.config.js 是 v3 的寫法。"},
+    {q:"想產生 `bg-brand` 這個 class，`@theme` 裡的名字要叫？", o:["`--brand`","`--color-brand`","`--bg-brand`","`brand-color`"], a:1, why:"`--color-` 開頭的名字會產生 bg-、text-、border- 這些顏色 class。"},
+    {q:"`@theme inline { --color-primary: var(--color-action-primary); }` 這樣寫的好處是？", o:["token 檔換值時，class 會跟著變","可以不用寫 CSS","按鈕會變大","沒有好處"], a:0, why:"class 直接引用 semantic token，換主題或深色模式時跟著變。"}
   ],
   cards:[
-    {k:"token", m:"設計系統的變數，例如 --color-primary"},
-    {k:"Variables → CSS 變數 → Tailwind", m:"Figma 的 Variable 變成 CSS 變數，再接進 Tailwind 成為 class"},
-    {k:"@theme", m:"Tailwind v4 定義 token 的地方"},
+    {k:"token", m:"設計系統的變數，例如 --color-action-primary"},
+    {k:"Variables → token 檔 → @theme → class", m:"Figma 的 Variable 變成 CSS 變數，再用 @theme 接進 Tailwind 成為 class"},
+    {k:"@theme", m:"Tailwind v4 定義 token 的地方，寫在 CSS 裡，不需要 tailwind.config.js"},
+    {k:"@theme inline", m:"值是另一個 CSS 變數時用，class 會直接引用那個變數"},
     {k:"bg-primary", m:"用 DS token 的背景色 class"}
   ]
 };
@@ -198,5 +206,34 @@ LESSONS.t5 = {
     {k:"讀 class 的方法", m:"分組：排版、間距、外觀、顏色、文字、狀態"},
     {k:"色名-數字", m:"例如 teal-600，是 Tailwind 內建色票"},
     {k:"語意名稱", m:"例如 primary、surface，通常是 DS 的 token"}
+  ]
+};
+
+/* ---------- 新的學習計畫：t6 不准硬寫值 ---------- */
+LESSONS.t6 = {
+  intro:"Tailwind 允許你寫 `bg-[#0c7c71]`、`p-[13px]` 這種「方括號硬寫值」。很方便，但在設計系統裡是禁止的。",
+  blocks:[
+    {p:"方括號裡可以塞任何值，Tailwind 都會照做。問題是：這個值沒有接到 token，也不在標準刻度上。"},
+    {head:["硬寫值","應該寫","為什麼"], rows:[
+      ["`bg-[#0c7c71]`","`bg-primary`","品牌換色時，硬寫的色碼不會跟著變"],
+      ["`text-[#ffffff]`","`text-on-primary`","深色模式時，這個白色可能要變"],
+      ["`px-[15px]`","`px-4`（16px）","15px 不在 4 的倍數刻度上，跟其他元件對不齊"],
+      ["`rounded-[7px]`","`rounded-md`","圓角要跟 DS 的 radius token 一致"],
+      ["`text-[13px]`","`text-sm`","字級要用 DS 的字級表"]
+    ]},
+    {p:"判斷方法很簡單：**class 裡出現 `[` 就停下來**。先想想 DS 有沒有對應的 token 或刻度；真的沒有，代表 DS 缺東西，要記到清單裡回報，而不是自己硬寫。"},
+    {code:"<div class=\"flex gap-2\">\n  <button class=\"rounded-[7px] bg-[#0c7c71] px-[15px] py-[9px] text-[13px] text-[#fff]\">硬寫值</button>\n  <button class=\"rounded-md bg-primary px-4 py-2 text-sm text-on-primary\">token 和刻度</button>\n</div>", pv:true, tw:true, tokens:true},
+    {p:"兩顆看起來幾乎一樣，差別要等到「改的那天」才會出現：改 token 時，左邊那顆不會跟著變。"},
+    {tip:"在公司 repo 搜尋 `-\\[#` 或 `\\[\\d+px\\]`，可以找到所有硬寫值。這也是元件需新增／調整清單的好素材。"}
+  ],
+  tr:{tw:true, tokens:true, code:"<button class=\"inline-flex items-center gap-[6px] rounded-[7px] bg-[#0c7c71] px-[15px] py-[9px] text-[13px] text-[#ffffff]\">送出</button>", note:"一個一個換掉：`bg-[#0c7c71]` → `bg-primary`、`px-[15px]` → `px-4`……換完之後，外觀幾乎一樣，但每個值都接到了 DS。"},
+  quiz:[
+    {q:"在 DS 的元件裡看到 `bg-[#0c7c71]`，應該？", o:["換成對應的 token class，例如 `bg-primary`","沒關係，顏色一樣就好","改成 style 屬性","加上 !important"], a:0, why:"硬寫的色碼不會跟著 token 變，換色或深色模式時會漏掉。"},
+    {q:"`px-[15px]` 最適合換成？", o:["`px-4`","`px-[16px]`","`p-15`","不用換"], a:0, why:"用標準刻度（4 的倍數），px-4 = 16px。`px-[16px]` 雖然數字一樣，還是硬寫值。"},
+    {q:"DS 真的沒有你需要的顏色，怎麼辦？", o:["自己寫 `bg-[#hex]`","記到元件需新增／調整清單，跟 DS 團隊討論要不要新增 token","隨便挑一個接近的","放棄這個設計"], a:1, why:"缺的東西要回饋給 DS，而不是各自硬寫。"}
+  ],
+  cards:[
+    {k:"方括號硬寫值", m:"bg-[#hex]、p-[13px] 這類，沒有接到 token，DS 裡禁止"},
+    {k:"看到 [ 就停下來", m:"先找 DS 的 token 或刻度；真的沒有，就記下來回報"}
   ]
 };

@@ -2,7 +2,7 @@
    Composition API + <script setup> 寫法。Vue 和 .vue 的編譯器只有在打開 Vue 題目時才下載。
    另外內建：
    - 迷你 cva（跟 class-variance-authority 的用法一樣）
-   - 練習用的 Mini DS：幾個元件和 token，模擬公司的設計系統 */
+   - 練習用的 Mini DS：幾個元件（Button、Card、Input、Badge、TextInput、FilterBar）和 token，模擬公司的設計系統 */
 "use strict";
 
 var VUE_SRC = "https://cdn.jsdelivr.net/npm/vue@3.5.45/dist/vue.global.prod.js";
@@ -54,7 +54,11 @@ var DS_FILES = {
   "/ds/DsInput.vue":
     "<template>\n  <label class=\"flex flex-col gap-1 text-sm text-text\">\n    {{ label }}\n    <input class=\"rounded-md border border-border px-3 py-2\" :placeholder=\"placeholder\" />\n  </label>\n</template>\n\n<script setup>\ndefineProps({ label: String, placeholder: String })\n</script>\n",
   "/ds/DsBadge.vue":
-    "<template>\n  <span class=\"inline-block rounded-full px-2 text-xs font-medium bg-surface-muted text-text-muted\"><slot /></span>\n</template>\n\n<script setup>\n</script>\n"
+    "<template>\n  <span class=\"inline-block rounded-full px-2 text-xs font-medium bg-surface-muted text-text-muted\"><slot /></span>\n</template>\n\n<script setup>\n</script>\n",
+  "/ds/DsTextInput.vue":
+    "<template>\n  <label class=\"flex flex-col gap-1 text-sm text-text\">\n    <span class=\"font-medium\">{{ label }}</span>\n    <input\n      :id=\"id\"\n      class=\"rounded-md border border-border bg-surface aria-[invalid=true]:border-danger disabled:opacity-50\"\n      :class=\"size === 'sm' ? 'px-2 py-1 text-xs' : 'px-3 py-2'\"\n      :value=\"modelValue\"\n      :placeholder=\"placeholder\"\n      :disabled=\"disabled\"\n      :aria-invalid=\"invalid ? 'true' : undefined\"\n      :aria-describedby=\"helperText ? id + '-help' : undefined\"\n      @input=\"emit('update:modelValue', $event.target.value)\"\n    />\n    <span v-if=\"helperText\" :id=\"id + '-help'\" class=\"text-xs\" :class=\"invalid ? 'text-danger' : 'text-text-muted'\">{{ helperText }}</span>\n  </label>\n</template>\n\n<script setup>\nimport { useId } from 'vue'\ndefineProps({\n  modelValue: { type: String, default: '' },\n  label: { type: String, required: true },\n  placeholder: String,\n  size: { type: String, default: 'md' },   // 只能是 'sm' 或 'md'\n  invalid: Boolean,                         // 錯誤狀態：紅框，說明文字變紅\n  disabled: Boolean,\n  helperText: String                        // 輸入框下面的說明文字\n})\nconst emit = defineEmits(['update:modelValue'])\nconst id = useId()\n</script>\n",
+  "/ds/DsFilterBar.vue":
+    "<template>\n  <div role=\"search\" class=\"flex items-end gap-2 rounded-lg border border-border bg-surface p-3\">\n    <DsTextInput v-model=\"query\" label=\"搜尋任務\" size=\"sm\" placeholder=\"輸入關鍵字\" />\n    <button type=\"button\" aria-label=\"清除搜尋\" class=\"px-2 py-1 text-text-muted\" @click=\"query = ''\">✕</button>\n    <div role=\"group\" aria-label=\"狀態篩選\" class=\"flex gap-1\">\n      <button\n        v-for=\"f in filters\" :key=\"f\" type=\"button\"\n        :data-state=\"f === active ? 'on' : 'off'\"\n        :aria-pressed=\"f === active\"\n        class=\"rounded-full border border-border px-3 py-1 text-sm data-[state=on]:bg-primary data-[state=on]:text-on-primary\"\n        @click=\"active = f\"\n      >{{ f }}</button>\n    </div>\n  </div>\n</template>\n\n<script setup>\nimport { ref } from 'vue'\nimport DsTextInput from './DsTextInput.vue'\nconst props = defineProps({ filters: { type: Array, default: () => ['全部', '進行中', '已完成'] } })\nconst query = ref('')\nconst active = ref(props.filters[0])\n</script>\n"
 };
 
 /* ---------- 編譯 ---------- */

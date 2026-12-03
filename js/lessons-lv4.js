@@ -4,6 +4,7 @@
 LESSONS.v1 = {
   intro:"Vue 的元件寫在 `.vue` 檔裡，一個檔案就是一個元件，分成三個區塊：畫面、邏輯、樣式。",
   blocks:[
+    {tip:"這一區的目標是「讀懂就好」：打開公司 DS 的元件時，知道每一塊在做什麼、要改的地方在哪裡。不需要能從零寫出元件，練功場也都只要改一小處。"},
     {p:"公司 DS 的每個元件，例如 Button、Card，都是一個 `.vue` 檔。這種「一個檔案包一個元件」的寫法叫 **SFC**（Single-File Component，單檔元件）。"},
     {code:"<template>\n  <h2 class=\"title\">哈囉，{{ name }}！</h2>\n  <p>今天要學 {{ topic }}</p>\n</template>\n\n<script setup>\nconst name = '小明'\nconst topic = 'Vue 元件'\n</script>\n\n<style scoped>\n.title { color: #0c7c71; }\n</style>", pv:true, vue:true},
     {head:["區塊","放什麼","像 Figma 的"], rows:[
@@ -158,7 +159,7 @@ LESSONS.v6 = {
       ["Variant property「Size」","`variants.size`"],
       ["Variant 的預設值","props 的 `default`（或 cva 的 `defaultVariants`）"]
     ]},
-    {tip:"在公司 DS 加一個新 variant（例如 danger），通常就是在 cva 的表裡加一行，再補一個 story。這正是 DS 實戰的第 4 個任務。"}
+    {tip:"在公司 DS 加一個新 variant（例如 danger），通常就是在 cva 的表裡加一行，再補一個 story。這正是 DS 實戰裡「加一個 variant」那個候選任務。"}
   ],
   tr:{vue:true, tw:true, tokens:true, code:"<template>\n  <div class=\"flex gap-2\">\n    <button :class=\"button({ variant: 'primary' })\">主要</button>\n    <button :class=\"button({ variant: 'secondary' })\">次要</button>\n  </div>\n</template>\n\n<script setup>\nimport { cva } from 'class-variance-authority'\nconst button = cva('px-4 py-2 rounded-md font-medium', {\n  variants: {\n    variant: {\n      primary: 'bg-primary text-on-primary',\n      secondary: 'bg-surface-muted text-text border border-border'\n    }\n  }\n})\n</script>", note:"試著在 variants 裡加一行 `danger: 'bg-danger text-on-danger'`，再加一顆 `button({ variant: 'danger' })` 的按鈕。"},
   quiz:[
@@ -170,5 +171,104 @@ LESSONS.v6 = {
     {k:"CVA", m:"把 variant 對應的 class 整理成表的小工具"},
     {k:"cva(基本, { variants })", m:"基本 class + 每種 variant 的 class"},
     {k:"Variants ↔ cva", m:"Figma 的 Variant property 就是 cva 的一個 variant"}
+  ]
+};
+
+/* ---------- 新的學習計畫：v7 讀型別、v8 CVA 加深、v9 data-state 與 aria ---------- */
+LESSONS.v7 = {
+  intro:"公司的元件多半用 TypeScript 寫 props。不用會寫，只要讀得懂：哪些必填、可以填哪些值、預設是什麼。",
+  blocks:[
+    {p:"你在 v3 看過的 `defineProps({ label: String })` 是 JavaScript 寫法。TypeScript 版本會把 props 寫成一份「型別」，像一張規格表："},
+    {code:"<script setup lang=\"ts\">\ntype Size = 'sm' | 'md'\n\ninterface Props {\n  label: string        // 必填，要是文字\n  size?: Size          // 選填，只能是 'sm' 或 'md'\n  invalid?: boolean    // 選填，true 或 false\n}\n\nconst props = withDefaults(defineProps<Props>(), {\n  size: 'md',          // 沒傳 size 時用 'md'\n  invalid: false\n})\n</script>"},
+    {head:["看到","白話"], rows:[
+      ["`lang=\"ts\"`","這個區塊用 TypeScript"],
+      ["`label: string`","label 必填，要是文字"],
+      ["`size?: …`","名字後面有 `?`：選填，可以不傳"],
+      ["`'sm' | 'md'`","只能是這幾個值之一（`|` 念成「或」）"],
+      ["`interface Props { … }`","把 props 的規格整理成一張表，取名叫 Props"],
+      ["`withDefaults(…, { size: 'md' })`","沒傳的時候用的預設值"],
+      ["`defineEmits<{ 'update:modelValue': [value: string] }>()`","會發出 update:modelValue 事件，帶一個文字（就是 v-model 在用的）"]
+    ]},
+    {head:["Figma Component Property","TypeScript 型別"], rows:[
+      ["Text property「Label」","`label: string`"],
+      ["Variant property「Size = Small / Medium」","`size?: 'sm' | 'md'`"],
+      ["Boolean property「Invalid」","`invalid?: boolean`"]
+    ]},
+    {p:"型別的好處是：有人寫錯時，**vue-tsc**（Vue 的型別檢查工具）會在發 PR 前就抓出來，例如傳了 `size=\"lg\"`，或忘了傳必填的 label。"},
+    {tip:"讀一個不熟的元件，先找 `defineProps`：它就是這個元件的 Component Properties 清單。"}
+  ],
+  quiz:[
+    {q:"`helperText?: string` 的意思是？", o:["必填的文字","選填的文字","只能填 helperText 這個字","一個事件"], a:1, why:"名字後面的 `?` 代表選填。"},
+    {q:"`size?: 'sm' | 'md'`，傳 `size=\"lg\"` 會怎樣？", o:["正常顯示大尺寸","vue-tsc 會報錯","自動變成 md","畫面變空白"], a:1, why:"lg 不在允許的值裡，型別檢查會抓到。"},
+    {q:"Figma 的 Boolean property「Disabled」，在型別裡最可能寫成？", o:["`disabled?: boolean`","`disabled: 'sm' | 'md'`","`<slot name=\"disabled\">`","`--color-disabled`"], a:0, why:"Boolean property 對應 boolean 型別。"}
+  ],
+  cards:[
+    {k:"defineProps<Props>()", m:"用 TypeScript 型別宣告 props：元件的規格表"},
+    {k:"名字後面的 ?", m:"選填，可以不傳"},
+    {k:"'sm' | 'md'", m:"只能是其中一個值，| 念成「或」"},
+    {k:"withDefaults", m:"設定選填 props 的預設值"}
+  ]
+};
+
+LESSONS.v8 = {
+  intro:"v6 的 cva 只有一種 variant。真正的 DS 元件會有好幾種 variant 互相組合，還要決定「沒傳的時候用哪個」。",
+  blocks:[
+    {p:"cva 的設定有三個部分，各對應 Figma 的一個概念："},
+    {head:["cva 設定","Figma","做什麼"], rows:[
+      ["`variants`","Variant properties（Type、Size…）","每個值對應一組 class"],
+      ["`defaultVariants`","元件的預設 variant","沒傳 props 時用哪一組"],
+      ["`compoundVariants`","某些組合有特別的樣式","「Type = Secondary 而且 Size = Small」時，多加一些 class"]
+    ]},
+    {code:"<template>\n  <div class=\"flex flex-wrap gap-2 items-center\">\n    <button :class=\"button()\">都不傳</button>\n    <button :class=\"button({ size: 'sm' })\">sm</button>\n    <button :class=\"button({ variant: 'secondary' })\">secondary</button>\n    <button :class=\"button({ variant: 'secondary', size: 'sm' })\">secondary + sm</button>\n  </div>\n</template>\n\n<script setup>\nimport { cva } from 'class-variance-authority'\nconst button = cva('inline-flex items-center rounded-md font-medium', {\n  variants: {\n    variant: {\n      primary: 'bg-primary text-on-primary',\n      secondary: 'bg-surface-muted text-text border border-border'\n    },\n    size: {\n      sm: 'px-3 py-1 text-sm',\n      md: 'px-4 py-2'\n    }\n  },\n  defaultVariants: { variant: 'primary', size: 'md' },\n  compoundVariants: [\n    { variant: 'secondary', size: 'sm', class: 'text-text-muted' }\n  ]\n})\n</script>", pv:true, vue:true, tw:true, tokens:true},
+    {p:"讀 compoundVariants 的方法：一個 `{ }` 是一條規則，除了 `class` 以外的每一項都是條件，**全部成立**才會加上 `class`。它是陣列，所以可以有好幾條。"},
+    {p:"把預設值放在 `defaultVariants`，props 就不用再寫一次 default，預設值只有一個地方管。"},
+    {tip:"DS 的改動常常就是在這張表裡加一行：加一個 size、加一個組合規則。改之前先把整張 cva 讀一遍，確認不會跟現有的組合打架。"}
+  ],
+  quiz:[
+    {q:"`button()` 什麼都不傳，會用哪一組？", o:["什麼 variant 都不套","`defaultVariants` 寫的那一組","第一個寫的 variant","報錯"], a:1, why:"沒傳的 variant 會用 defaultVariants。"},
+    {q:"`{ variant: 'secondary', size: 'sm', class: 'text-text-muted' }` 什麼時候生效？", o:["只要是 secondary","只要是 sm","secondary「而且」sm","永遠"], a:2, why:"compoundVariants 的條件要全部成立。"},
+    {q:"Figma 的 Variant property「Size」，對應 cva 的？", o:["`variants.size`","`defaultVariants`","`compoundVariants`","基本 class"], a:0, why:"每個 Variant property 對應 variants 裡的一個 key。"}
+  ],
+  cards:[
+    {k:"defaultVariants", m:"沒傳 props 時用哪一組 variant"},
+    {k:"compoundVariants", m:"好幾個條件同時成立時，才多加的 class"}
+  ]
+};
+
+LESSONS.v9 = {
+  intro:"公司 DS 的元件可能是用 reka-ui 或 shadcn-vue 做的。它們會自己在元素上掛狀態屬性，你的工作只是「每種狀態長什麼樣子」。",
+  blocks:[
+    {p:"**reka-ui** 是一套「無樣式」的元件庫（headless）：它負責行為和無障礙，例如開關、鍵盤操作、焦點；外觀完全交給你。**shadcn-vue** 則是在 reka-ui 上面，用 Tailwind 幫你寫好一套外觀，直接複製進專案。"},
+    {p:"它們會在 HTML 上掛這些屬性，告訴你元件現在是什麼狀態："},
+    {head:["屬性","意思","常見的元件"], rows:[
+      ["`data-state=\"on\"` / `\"off\"`","有沒有被選中","Toggle、篩選按鈕"],
+      ["`data-state=\"open\"` / `\"closed\"`","有沒有打開","Dialog、Dropdown、Accordion"],
+      ["`data-state=\"checked\"` / `\"unchecked\"`","有沒有勾選","Checkbox、Switch"],
+      ["`aria-pressed=\"true\"`","給螢幕閱讀器：按鈕被按下","Toggle"],
+      ["`aria-expanded=\"true\"`","給螢幕閱讀器：已展開","Dropdown、Accordion"],
+      ["`aria-disabled=\"true\"` / `aria-invalid=\"true\"`","停用／輸入有錯","按鈕、輸入框"]
+    ]},
+    {h:"用 class 決定每種狀態的樣子"},
+    {p:"Tailwind 可以在 class 前面加上狀態前綴，只有屬性符合時才生效："},
+    {code:"<div class=\"flex gap-2\">\n  <button data-state=\"on\" class=\"rounded-full border border-border px-3 py-1 text-sm data-[state=on]:bg-primary data-[state=on]:text-on-primary\">全部</button>\n  <button data-state=\"off\" class=\"rounded-full border border-border px-3 py-1 text-sm data-[state=on]:bg-primary data-[state=on]:text-on-primary\">進行中</button>\n  <button data-state=\"off\" aria-disabled=\"true\" class=\"rounded-full border border-border px-3 py-1 text-sm data-[state=on]:bg-primary data-[state=on]:text-on-primary aria-disabled:opacity-50\">已封存</button>\n</div>", pv:true, tw:true, tokens:true},
+    {head:["class","什麼時候生效"], rows:[
+      ["`data-[state=on]:bg-primary`","元素有 `data-state=\"on\"` 時"],
+      ["`data-[state=open]:rotate-180`","元素有 `data-state=\"open\"` 時"],
+      ["`aria-disabled:opacity-50`","元素有 `aria-disabled=\"true\"` 時"],
+      ["`aria-[invalid=true]:border-danger`","元素有 `aria-invalid=\"true\"` 時"]
+    ]},
+    {p:"重點：**同一個元件的每個實例，class 都一模一樣**，差別只在屬性。使用者點了按鈕，元件庫把 `data-state` 換掉，樣式就自己跟著走，不用寫任何 JavaScript。"},
+    {tip:"在開發者工具裡選取一個 shadcn-vue 元件，看 Elements 面板上的 data-state 和 aria 屬性，再點一下元件，會看到屬性即時改變。這是讀懂這類元件最快的方法。"}
+  ],
+  quiz:[
+    {q:"`data-[state=on]:bg-primary` 什麼時候會是主色？", o:["一直都是","元素有 data-state=\"on\" 時","滑鼠移上去時","螢幕寬的時候"], a:1, why:"方括號裡是屬性條件，符合時才生效。"},
+    {q:"誰負責把 `data-state` 從 off 換成 on？", o:["你要自己寫 JavaScript","元件庫（例如 reka-ui）","CSS","Figma"], a:1, why:"行為交給元件庫，你只管每種狀態的樣子。"},
+    {q:"`aria-pressed=\"true\"` 主要是給誰看的？", o:["螢幕閱讀器等輔助科技","Tailwind","Git","設計師"], a:0, why:"aria 屬性讓輔助科技知道元件的狀態；剛好也可以拿來當樣式的條件。"}
+  ],
+  cards:[
+    {k:"reka-ui", m:"無樣式（headless）的 Vue 元件庫：負責行為和無障礙，外觀交給你"},
+    {k:"shadcn-vue", m:"在 reka-ui 上用 Tailwind 寫好外觀，複製進專案使用"},
+    {k:"data-state", m:"元件庫掛上的狀態屬性，例如 on/off、open/closed"},
+    {k:"data-[state=on]:", m:"Tailwind 的狀態前綴：屬性符合時 class 才生效"}
   ]
 };

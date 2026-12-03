@@ -53,3 +53,42 @@ WORK["boss-lv2"] = { live:true, liveWidth:960, rwd:true, start:"<!-- Boss 戰：
   {t:"用了 CSS 變數", ok:function(d){ return /var\(\s*--/.test(cssOf(d)); }, hint:"把主色做成 `--main-color`。"},
   {t:"有 media query，而且手機（375px）上不會左右超出畫面", ok:function(d, src, live, at){ return /@media[^{]*width/i.test(cssOf(d)) && fitsWidth(at(375), 375); }, hint:"切到「手機 375px」預覽看看哪裡太寬。"}
 ]};
+
+/* ---------- 新的學習計畫：c8 Cascade 與 Specificity、c9 Token 分層 ---------- */
+/* 把任意一段程式碼畫在畫面外，用來做「改一個值，看會不會跟著變」這種測試；用完要呼叫 done() */
+function renderHtml(src, W, opts){
+  opts = opts || {}; W = W || 600;
+  var h = document.createElement("div");
+  h.style.cssText = "position:absolute;left:-99999px;top:0;width:" + W + "px;visibility:hidden";
+  document.body.appendChild(h);
+  var r = h.attachShadow({mode:"open"});
+  r.innerHTML = '<style>:host{display:block}.pv{all:initial;display:block;box-sizing:border-box;width:' + W + 'px;font-family:system-ui,sans-serif;color:#1a1a1a;background:#fff;padding:14px 16px;line-height:1.5;font-size:16px}' + (opts.tokens ? DS_TOKENS : "") + '</style><div class="pv">' + prepSrc(src, W) + '</div>';
+  if (opts.tw) twInject(r, W);
+  return {root: r, done: function(){ h.remove(); }};
+}
+/* 去掉 CSS 註解，避免註解裡的字被當成規則 */
+function cssNoComments(d){ return cssOf(d).replace(/\/\*[\s\S]*?\*\//g, ""); }
+
+var C8_HTML = '<div class="toolbar">\n  <button class="btn">儲存</button>\n</div>\n<p>\n  <span class="tag tag-new">新品</span>\n</p>';
+WORK.c8 = { live:true, start:"<style>\n  /* 第 1 部分：權重（Specificity）\n     三條規則都想幫按鈕上色。 */\n  .toolbar button { background: #94a3b8; }  /* A */\n  .btn { background: #0c7c71; color: white; }  /* B */\n  button { background: #dc2626; }  /* C */\n  /* 先猜：現在按鈕是哪一條規則的顏色？把答案寫在冒號後面（A、B 或 C）\n     原本贏的是：\n     任務：讓 B 的藍綠色生效。可以改 B 的選擇器，但不能用 !important，也不能刪掉 A。 */\n\n  /* 第 2 部分：順序（Cascade）\n     兩條規則的權重一樣，現在標籤是灰色。\n     任務：讓「新品」標籤變成紅色。不改選擇器、不加 !important，只調整順序。 */\n  .tag-new { color: #dc2626; }\n  .tag { color: #64748b; font-weight: 700; }\n</style>\n" + C8_HTML + "\n", checks:[
+  {t:"猜對了：原本是 A 贏", ok:function(d, src){ var m = /原本贏的是\s*[：:]\s*([ABCＡＢＣ])/.exec(src); return !!m && /[AＡ]/.test(m[1]); }, hint:"`.toolbar button` 有一個 class 加一個標籤，權重是 (0,1,1)，比 `.btn` 的 (0,1,0) 高。把 A 寫在「原本贏的是：」後面。"},
+  {t:"按鈕變成 B 的藍綠色", ok:function(d, src, live){ var b = live.querySelector(".btn"); return !!b && cs(b).backgroundColor === "rgb(12, 124, 113)"; }, hint:"把 B 的選擇器改成權重更高的寫法，例如 `.toolbar .btn`（兩個 class，(0,2,0)）。"},
+  {t:"A 規則還在", ok:function(d){ return /\.toolbar\s+button\s*\{[^}]*#94a3b8/i.test(cssNoComments(d)); }, hint:"不要刪掉或改掉 A，練習的是「讓 B 贏過它」。"},
+  {t:"「新品」標籤變成紅色", ok:function(d, src, live){ var t = live.querySelector(".tag-new"); return !!t && cs(t).color === "rgb(220, 38, 38)"; }, hint:"權重一樣時，寫在後面的規則贏。把 `.tag-new { … }` 搬到 `.tag { … }` 下面。"},
+  {t:"兩條標籤規則還是單一 class 的選擇器", ok:function(d){ var c = cssNoComments(d); return /(^|[\s}])\.tag-new\s*\{/.test(c) && /(^|[\s}])\.tag\s*\{/.test(c); }, hint:"第 2 部分只調整順序，選擇器保持 `.tag-new` 和 `.tag`。"},
+  {t:"沒有用 `!important`，也沒有改 HTML", ok:function(d){ return !/!\s*important/i.test(cssNoComments(d)) && !!d.querySelector(".toolbar > button.btn") && !!d.querySelector("p > span.tag.tag-new") && !d.querySelector("[style]"); }, hint:"`!important` 會讓之後的人很難再蓋過它，DS 裡幾乎不用。HTML 保持原樣。"}
+]};
+
+var C9_HTML = '<button class="btn">送出</button>\n<a class="link">了解更多</a>';
+WORK.c9 = { live:true, start:"<style>\n  :root {\n    /* 第一層 primitive：色票，只描述「是什麼顏色」 */\n    --primitive-teal-600: #0c7c71;\n    --primitive-purple-600: #7c3aed;\n    --primitive-white: #ffffff;\n\n    /* 第二層 semantic：描述「用在哪裡」。請在這裡補兩個 token：\n       --color-action-primary：主要動作的顏色，指到 teal-600\n       --color-on-action-primary：放在主要動作上的文字色，指到 white */\n\n  }\n  /* 元件現在直接用色票。改成用 semantic token */\n  .btn { background: var(--primitive-teal-600); color: var(--primitive-white); padding: 8px 16px; border: 0; border-radius: 6px; }\n  .link { color: var(--primitive-teal-600); margin-left: 12px; text-decoration: underline; }\n</style>\n" + C9_HTML + "\n", checks:[
+  {t:"補了兩個 semantic token，而且都指到 primitive", ok:function(d){ var c = cssNoComments(d); return /--color-action-primary\s*:\s*var\(\s*--primitive-[a-z0-9-]+\s*\)/.test(c) && /--color-on-action-primary\s*:\s*var\(\s*--primitive-[a-z0-9-]+\s*\)/.test(c); }, hint:"在 :root 裡寫 `--color-action-primary: var(--primitive-teal-600);`，另一個指到 `--primitive-white`。不要直接寫色碼。"},
+  {t:"`.btn` 和 `.link` 只用 semantic token", ok:function(d){ var c = cssNoComments(d).replace(/:root\s*\{[^}]*\}/, ""); return /\.btn\s*\{[^}]*var\(\s*--color-action-primary\s*\)/.test(c) && /\.link\s*\{[^}]*var\(\s*--color-action-primary\s*\)/.test(c) && !/--primitive-/.test(c) && !/#[0-9a-f]{3,8}\b/i.test(c); }, hint:"把 `.btn`、`.link` 裡的 `var(--primitive-…)` 換成 `var(--color-action-primary)` 和 `var(--color-on-action-primary)`。"},
+  {t:"按鈕和連結還是藍綠色", ok:function(d, src, live){ var b = live.querySelector(".btn"), a = live.querySelector(".link"); return !!b && !!a && cs(b).backgroundColor === "rgb(12, 124, 113)" && cs(a).color === "rgb(12, 124, 113)" && cs(b).color === "rgb(255, 255, 255)"; }, hint:"semantic token 要指到 `--primitive-teal-600`，文字色指到 `--primitive-white`。"},
+  {t:"換主色測試：semantic 改指到紫色，按鈕和連結一起變", ok:function(d, src){
+    if (!/--color-action-primary\s*:/.test(src)) return false;
+    var r = renderHtml(src.replace(/(--color-action-primary\s*:\s*)[^;]+;/, "$1var(--primitive-purple-600);"));
+    var b = r.root.querySelector(".btn"), a = r.root.querySelector(".link");
+    var ok = !!b && !!a && cs(b).backgroundColor === "rgb(124, 58, 237)" && cs(a).color === "rgb(124, 58, 237)";
+    r.done(); return ok; }, hint:"網站會把 `--color-action-primary` 改指到紫色，看按鈕和連結有沒有一起變。兩個元件都要用這個 token。"},
+  {t:"沒有改 HTML", ok:function(d){ return !!d.querySelector("button.btn") && !!d.querySelector("a.link") && !d.querySelector("[style]"); }, hint:"這題只改 CSS。"}
+]};

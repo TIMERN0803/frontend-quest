@@ -6,15 +6,15 @@
 |---|---|
 | Lv0 新手村 | HTML 和 CSS 的第一步 |
 | Lv1 標籤森林 | HTML 結構、表格、表單、開發者工具 |
-| Lv2 版面花園 | 盒模型、Flexbox、Grid、響應式、CSS 變數、Figma Auto Layout ↔ CSS |
-| Lv3 工具山脈 | Tailwind：utility class、響應式前綴、token 怎麼接進 Tailwind |
-| Lv4 元件工坊 | Vue 單檔元件：props、emit、slot、用 CVA 管理 variants |
-| Lv5 協作王城 | Git 分支流程、讀 diff、寫 PR 說明、用 AI 的兩個規則 |
-| Lv6 設計系統之塔 | DS 實戰：先在網站裡用 Mini DS 模擬，再到公司 repo 發 PR、貼回連結 |
+| Lv2 版面花園 | 盒模型、Flexbox、Grid、響應式、CSS 變數、Figma Auto Layout ↔ CSS、Cascade 與 Specificity、Design Token 分層（primitive → semantic） |
+| Lv3 工具山脈 | Tailwind：utility class、響應式前綴、v4 的 `@theme` 怎麼接 token、禁止 `bg-[#hex]` 這類硬寫值 |
+| Lv4 元件工坊 | Vue 單檔元件（讀懂就好）：props、emit、slot、讀 TypeScript 型別、CVA（含 size、defaultVariants、compoundVariants）、reka-ui／shadcn-vue 的 data-state 與 aria 狀態 |
+| Lv5 協作王城 | 工作流程：Storybook 閱讀與操作、Git 分支、讀 diff、品質檢查（vue-tsc／console／a11y）、寫 PR 說明、Claude Code 與 skills |
+| Lv6 設計系統之塔 | DS 實戰：對準 12/29 的正式 PR（元件需新增／調整清單＋一個最小改動，12/24 前送 review）。前面的任務都在網站裡用 Mini DS 模擬，只有最後的「正式 PR」要貼回公司 repo 的 PR 連結 |
 
 - **先學再做**：每個任務先讀課程、在練習區試寫、通過小測驗，再動手做。
 - **練功場**：直接在網站裡寫程式碼（HTML、Tailwind、Vue 元件、Storybook stories、模擬 Git 終端機），網站會逐項檢查有沒有達成完成條件。
-- **實戰任務**：DS 實戰區的任務要模擬練習合格，再貼上公司 repo 的真實 PR 連結，才算完成。
+- **實戰任務**：DS 實戰區的「正式 PR」任務，要模擬練習合格、再貼上公司 repo 的真實 PR 連結，才算完成。
 - **遊戲機制**：XP、連續天數、每日任務寶箱、Boss 戰、知識圖鑑、成就徽章、8-bit 音效和背景音樂。
 
 ## 怎麼在自己的電腦上打開
@@ -44,8 +44,8 @@ frontend-quest/
     ├── world.js      遊戲世界：區域、Boss、像素角色、程式產生的地圖
     ├── state.js      規則與進度：XP 數值、徽章、存檔格式、統計
     ├── ui.js         畫面：HUD、地圖、冒險路線、任務對話框、圖鑑
-    ├── tailwind-lite.js  迷你 Tailwind：把 class 轉成 CSS，讓預覽能用 Tailwind（官方版無法套進預覽用的 shadow DOM）
-    ├── vue-runner.js 在瀏覽器裡執行 .vue 元件（需要時才從 CDN 下載 Vue），內建迷你 cva 和練習用的 Mini DS
+    ├── tailwind-lite.js  迷你 Tailwind：把 class 轉成 CSS，讓預覽能用 Tailwind（官方版無法套進預覽用的 shadow DOM）；支援 `md:`、`hover:`、`data-[state=on]:`、`aria-disabled:` 這類前綴
+    ├── vue-runner.js 在瀏覽器裡執行 .vue 元件（需要時才從 CDN 下載 Vue），內建迷你 cva 和練習用的 Mini DS（Button、Card、Input、Badge、TextInput、FilterBar）
     ├── lesson.js     課程面板：練習區預覽、小測驗
     ├── guide.js      一步步學的引擎，以及第一套「選擇器 = 點名」
     ├── guides-lv0.js  Lv0 各單元的一步步學
@@ -74,6 +74,9 @@ frontend-quest/
 | 幫任務加「一步步學」 | `js/guide.js` 的 `GUIDES`，key 用任務的 `id`；步驟有六種：`read`（說明）、`lab`（輸入選擇器、方框即時亮起）、`predict`（先猜再看）、`play`（按按看不同寫法）、`code`（寫寫看，達成目標自動過關）、`term`（模擬終端機） |
 | 新增成就徽章 | `js/state.js` 的 `BADGES` |
 | 改顏色或字體 | `css/style.css` 最上面的 `:root` 變數 |
+| 幫 Mini DS 加練習用元件 | `js/vue-runner.js` 的 `DS_FILES`，路徑用 `/ds/元件名.vue` |
+
+**新增練功場題目時**：用「正確答案」和「起始程式碼」各跑一次檢查。正確答案要全部通過，起始程式碼至少要有一項不通過，否則學習者什麼都不改就能過關。
 
 ## 哪些功能只在 Claude 上能用
 

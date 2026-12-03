@@ -167,3 +167,70 @@ LESSONS.c5 = {
   ]
 };
 
+
+/* ---------- 新的學習計畫：Cascade 與 Specificity、Design Token 分層 ---------- */
+LESSONS.c8 = {
+  intro:"同一個元素被好幾條 CSS 規則同時選到時，瀏覽器要決定聽誰的。搞懂這件事，你就知道「為什麼我改了顏色卻沒變」。",
+  blocks:[
+    {p:"CSS 的全名是 Cascading Style Sheets，**Cascade**（層疊）就是「好幾條規則疊在一起時，誰贏」的規則。瀏覽器依序比兩件事："},
+    {head:["先比","白話","例子"], rows:[
+      ["1. 權重（Specificity）","選擇器越「精準」，越優先","`#title` > `.note` > `p`"],
+      ["2. 順序","權重一樣時，寫在後面的贏","兩條 `.tag`，後面那條贏"]
+    ]},
+    {h:"權重怎麼算：數三種東西"},
+    {p:"把選擇器裡的 id、class（含 `:hover`、`[data-state]` 這種屬性）、標籤各數一次，寫成 (id, class, 標籤)。從左邊開始比，大的贏。"},
+    {head:["選擇器","權重","說明"], rows:[
+      ["`button`","(0,0,1)","一個標籤"],
+      ["`.btn`","(0,1,0)","一個 class"],
+      ["`.toolbar button`","(0,1,1)","一個 class 加一個標籤，比 `.btn` 高"],
+      ["`.toolbar .btn`","(0,2,0)","兩個 class，又更高"],
+      ["`#save`","(1,0,0)","一個 id，比任何數量的 class 都高"]
+    ]},
+    {code:"<style>\n  .toolbar button { background: #94a3b8; }  /* (0,1,1) 贏 */\n  .btn { background: #0c7c71; color: white; }  /* (0,1,0) 輸 */\n</style>\n<div class=\"toolbar\"><button class=\"btn\">儲存</button></div>", pv:true},
+    {h:"為什麼 DS 和 Tailwind 要在意這個"},
+    {p:"Tailwind 的 class 幾乎都是 (0,1,0)，權重都一樣，所以誰贏要看 CSS 產生的順序。如果有人寫了一條權重更高的舊規則（例如 `.page button`），你的 `bg-primary` 就會蓋不過去。所以 DS 的元件會盡量只用一個 class 的選擇器，讓大家的權重一樣低。"},
+    {tip:"看到「改了沒效果」時，打開開發者工具的 Styles 面板：被劃掉的那條就是輸掉的規則，最上面沒劃掉的是贏的。盡量不要用 `!important` 硬蓋，它會讓下一個人更難改。"}
+  ],
+  tr:{code:"<style>\n  .card p { color: #64748b; }\n  .highlight { color: #dc2626; }\n</style>\n<div class=\"card\">\n  <p class=\"highlight\">這段是紅色還是灰色？</p>\n</div>", note:"`.card p` 是 (0,1,1)，`.highlight` 是 (0,1,0)，所以灰色贏。試著把 `.highlight` 改成 `.card .highlight`，看看紅色會不會贏。"},
+  quiz:[
+    {q:"`.toolbar button` 和 `.btn` 同時選到一個按鈕，誰贏？", o:["`.btn`，因為比較短","`.toolbar button`，因為權重比較高","寫在後面的那條","兩個顏色混在一起"], a:1, why:"(0,1,1) 比 (0,1,0) 高，權重高的先贏，不用看順序。"},
+    {q:"兩條規則都是 `.tag`，一條寫灰色、一條寫紅色，結果是？", o:["寫在後面的贏","寫在前面的贏","灰色","都不生效"], a:0, why:"權重一樣時，看順序，後面的贏。"},
+    {q:"改了樣式卻沒效果，第一步最好做什麼？", o:["加 `!important`","用開發者工具看哪條規則被劃掉","刪掉所有 CSS","換一個顏色"], a:1, why:"先找出是誰贏了，再決定怎麼改。"}
+  ],
+  cards:[
+    {k:"Cascade 層疊", m:"多條規則選到同一個元素時，決定誰贏的規則"},
+    {k:"Specificity 權重", m:"數 (id, class, 標籤)，從左邊開始比，大的贏"},
+    {k:"順序", m:"權重一樣時，寫在後面的贏"}
+  ]
+};
+
+LESSONS.c9 = {
+  intro:"token 不是一張色票表就結束。DS 會把 token 分層：先有「是什麼顏色」，再有「用在哪裡」。元件只認後者。",
+  blocks:[
+    {p:"在 c5 你學過 CSS 變數。設計系統的 token 就是一堆 CSS 變數，只是會分成兩層（有些 DS 還有第三層「元件層」）："},
+    {head:["層","名字長怎樣","描述什麼","誰可以用"], rows:[
+      ["primitive（色票層）","`--primitive-teal-600`","是什麼顏色","只給 semantic 層引用"],
+      ["semantic（語意層）","`--color-action-primary`","用在哪裡","元件、頁面"]
+    ]},
+    {code:"<style>\n  :root {\n    /* primitive：是什麼 */\n    --primitive-teal-600: #0c7c71;\n    --primitive-white: #ffffff;\n    /* semantic：用在哪裡，指到 primitive */\n    --color-action-primary: var(--primitive-teal-600);\n    --color-on-action-primary: var(--primitive-white);\n  }\n  .btn { background: var(--color-action-primary); color: var(--color-on-action-primary); padding: 8px 16px; border: 0; border-radius: 6px; }\n</style>\n<button class=\"btn\">送出</button>", pv:true},
+    {h:"為什麼要分層"},
+    {p:"品牌換色時，只要把 `--color-action-primary` 改指到另一個色票，所有主要按鈕、連結一起變；`--primitive-teal-600` 本身不動，其他還在用藍綠色的地方也不會被誤傷。做深色模式也是一樣：換一組 semantic 的指向就好。"},
+    {head:["Figma Variables","程式碼"], rows:[
+      ["Primitives collection 裡的 `teal/600`","`--primitive-teal-600`"],
+      ["Semantic collection 裡的 `action/primary`，值是 alias 到 `teal/600`","`--color-action-primary: var(--primitive-teal-600)`"],
+      ["Light / Dark mode","同一個 semantic token，在不同 mode 指到不同 primitive"]
+    ]},
+    {tip:"讀公司 DS 的 token 檔時，先找「誰在引用誰」：值是 `var(--…)` 的就是 semantic，值是色碼的就是 primitive。元件裡如果直接出現 primitive 或色碼，通常就是可以回報的改進點。"}
+  ],
+  tr:{code:"<style>\n  :root {\n    --primitive-teal-600: #0c7c71;\n    --primitive-purple-600: #7c3aed;\n    --color-action-primary: var(--primitive-teal-600);\n  }\n  .btn { background: var(--color-action-primary); color: white; padding: 8px 16px; border: 0; border-radius: 6px; }\n  .link { color: var(--color-action-primary); margin-left: 12px; }\n</style>\n<button class=\"btn\">送出</button>\n<a class=\"link\">了解更多</a>", note:"把 `--color-action-primary` 改成 `var(--primitive-purple-600)`，按鈕和連結會一起變紫色。"},
+  quiz:[
+    {q:"`--primitive-teal-600` 和 `--color-action-primary`，元件應該用哪一個？", o:["`--primitive-teal-600`","`--color-action-primary`","兩個都可以","直接寫 #0c7c71"], a:1, why:"元件用描述「用在哪裡」的 semantic token。"},
+    {q:"品牌主色要從藍綠色換成紫色，最好改哪裡？", o:["改 `--primitive-teal-600` 的值變成紫色","讓 `--color-action-primary` 指到紫色的 primitive","每個按鈕一個一個改","加 !important"], a:1, why:"改 semantic 的指向；色票本身還是名副其實的藍綠色。"},
+    {q:"Figma 裡 semantic variable 的值是「alias 到另一個 variable」，在 CSS 裡長什麼樣？", o:["`var(--primitive-…)`","`#0c7c71`","`!important`","`@media`"], a:0, why:"alias 就是引用，CSS 用 var() 引用另一個變數。"}
+  ],
+  cards:[
+    {k:"primitive token", m:"色票層：描述是什麼顏色，例如 --primitive-teal-600"},
+    {k:"semantic token", m:"語意層：描述用在哪裡，例如 --color-action-primary，指到 primitive"},
+    {k:"token 分層的好處", m:"換色或做深色模式時，只改 semantic 的指向"}
+  ]
+};
