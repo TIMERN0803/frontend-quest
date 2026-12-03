@@ -448,6 +448,7 @@ function recordWorkPass(key, code){
   var before = stats(), first = !st.work[key], autoQ = false, autoB = -1, si;
   var indepUp = workIndep && QUEST_INDEX[key] && levelOf(key) < 3;
   if (workIndep && QUEST_INDEX[key]) setLevel(key, 3, {by:"indep"});
+  if (workIndep) memOnIndepPass(key);   // 每週記憶試煉的綜合實作
   if (first || !workIndep) st.work[key] = {date: today(), code: code.slice(0, 20000)};
   if (key.indexOf("boss-") === 0){
     si = STAGES.map(function(s){ return s.id; }).indexOf(key.slice(5));

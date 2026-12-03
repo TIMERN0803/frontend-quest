@@ -225,7 +225,8 @@ module.exports.afterLoad = function(){
   const raw = JSON.parse(localStorage.getItem("frontend-quest-log-v1") || "{}");
   const s = stats();
   return [
-    [st.v === 2, "存檔升級成 v2"],
+    [st.v === 3, "存檔升級成 v3（記憶殿堂）"],
+    [s.xp === 4555, "升級前後 XP 一樣（4555，目前 " + s.xp + "）"],
     [Object.keys(st.done).length === 51, "51 個已完成任務都還在（目前 " + Object.keys(st.done).length + "）"],
     [["lv0","lv1","lv2","lv3","lv4","lv5"].every(id => st.bosses[id]), "Lv0–Lv5 的 Boss 紀錄都還在"],
     [s.questCount === 51 && s.xp > 0, "XP 和任務數照舊計算（XP " + s.xp + "）"],
@@ -233,7 +234,8 @@ module.exports.afterLoad = function(){
     [!!st.futureField && st.futureField.keep === true, "不認得的欄位被保留"],
     [st.prFlow && st.prFlow.s === 3 && st.prFlow.url === "https://git.example.com/ds/pull/12", "舊的 PR 連結帶進正式 PR 進度，停在「已送出 PR」"],
     [levelOf("p8") < 5 && Object.keys(st.accept).length === 0, "有 PR 連結不會自動變成正式驗收"],
-    [raw.v === 1 || raw.v === 2, "localStorage 的 key 沒變"]
+    [raw.v >= 1 && raw.v <= 3, "localStorage 的 key 沒變"],
+    [(() => { const load = {}; Object.values(st.mem.items).forEach(it => load[it.nextReviewAt] = (load[it.nextReviewAt] || 0) + 1); return Object.keys(st.mem.items).length === 51 && Math.max.apply(null, Object.values(load)) <= Math.ceil(memCap(st.mem) / 2); })(), "記憶殿堂：51 個已學過的知識點分散排程，每天最多上限的一半，不會一次全部到期"]
   ];
 };
 
@@ -317,6 +319,156 @@ module.exports.ui = async function(){
   openBoss(0);
   ok(/已打敗/.test(document.getElementById("dlg-box").textContent), "已打敗的 Boss 紀錄還在");
   closeDlg();
+  setView("world");
+  return out;
+};
+
+/* 記憶殿堂：介面與流程（在 [3] 舊存檔載入之後執行） */
+module.exports.memory = async function(){
+  const out = [], ok = (c, m) => out.push([!!c, m]);
+  const wait = (ms) => new Promise(r => setTimeout(r, ms));
+  const click = (sel) => { const el = document.querySelector(sel); if (!el) throw new Error("找不到 " + sel); el.click(); };
+  const realToday = today;
+  const T0 = today(), T1 = shift(T0, 1);
+  const box = () => document.getElementById("dlg-box");
+  /* 回答目前的題目：right=true 答對、false 答錯 */
+  const answer = async (right) => {
+    const Q = dlgState.q || memCurQ();
+    if (Q.kind === "mc"){
+      if (document.querySelector('[data-act="mem-reveal"]')) { click('[data-act="mem-reveal"]'); await wait(10); }
+      const oi = right ? Q.a : (Q.a === 0 ? 1 : 0);
+      click('#dlg-box [data-act="mem-pick"][data-oi="' + oi + '"]');
+    } else {
+      document.getElementById("mem-text").value = right ? Q.accept[0] : "zzz-wrong";
+      click('[data-act="mem-submit"]');
+    }
+    await wait(10);
+    return Q;
+  };
+
+  /* 1. 舊存檔遷移 */
+  ok(Object.keys(st.mem.items).length === 51 && Object.keys(st.done).length >= 51, "舊存檔的 51 個知識點加入排程，任務進度不變");
+  const bk = listBackups();
+  ok(bk.length >= 1 && JSON.parse(bk[bk.length - 1].raw).v === 1, "升級前自動備份了原本的 v1 存檔");
+
+  /* 2. 畫面 */
+  setView("memory"); render(); await wait(20);
+  const v = document.getElementById("view-memory");
+  ok(!!document.querySelector('.nav [data-v="memory"]'), "選單有「記憶」分頁");
+  ok(["今日記憶複習","未來七天的複習排程","知識熟練度總覽","錯題深淵","每週記憶試煉","知識圖鑑挑戰","冒險者筆記","學習歷史與熟練度趨勢"].every(t => v.textContent.indexOf(t) >= 0), "記憶殿堂的 8 個區塊都有");
+  ok(/估算/.test(v.textContent) && /不是真實的大腦記憶保留率/.test(v.textContent), "標示熟練度是估算指標，不是真實記憶保留率");
+  ok(v.querySelectorAll(".mem-week li").length === 7, "未來七天排程");
+
+  /* 3. 每日複習：答案先隱藏；答錯 → 隔天、進深淵；看答案 → 輔助完成；答對 → 延長 */
+  const qBefore = Object.keys(st.done).length, lvBefore = levelOf("c1");
+  click('[data-act="mem-start"]'); await wait(20);
+  ok(dlgState && dlgState.t === "mem" && !box().querySelector(".qfb") && !/出自：/.test(box().textContent), "作答前不顯示答案、解析和出處");
+  let Q = await answer(false), kid1 = Q.kid;
+  ok(/答錯了/.test(box().textContent) && !!box().querySelector('[data-act="mem-reason"]'), "答錯後才顯示解析，並可以選錯誤原因");
+  click('[data-act="mem-reason"][data-r="語法記錯"]'); await wait(10);
+  const lv1 = st.mem.items[kid1].masteryLevel;
+  click('[data-act="mem-rate"][data-s="good"]'); await wait(20);
+  const it1 = st.mem.items[kid1], h1 = it1.reviewHistory[it1.reviewHistory.length - 1];
+  ok(it1.nextReviewAt === T1 && it1.step === 0 && it1.relearn, "答錯（就算自評完全理解）：明天重新複習");
+  ok(h1.r === "wrong" && h1.s === "good" && h1.g === 0 && it1.masteryLevel <= lv1, "歷史記下答錯與自評，熟練度沒有上升");
+  const ab = st.mem.abyss[kid1 + "|" + Q.id];
+  ok(ab && ab.reason === "語法記錯" && ab.ans && ab.right && ab.due === T1, "錯題深淵記錄題目、你的答案、正確答案、錯誤原因、下次複習時間");
+
+  Q = dlgState.q || memCurQ(); const kid2 = Q.kid;
+  click('[data-act="mem-peek"]'); await wait(10);
+  ok(/輔助完成/.test(box().textContent), "直接看答案：標示為輔助完成");
+  click('[data-act="mem-rate"][data-s="good"]'); await wait(20);
+  const h2 = st.mem.items[kid2].reviewHistory.slice(-1)[0];
+  ok(h2.r === "assisted" && h2.k === 0 && st.mem.items[kid2].assistedCount === 1, "輔助完成不算有效複習");
+
+  Q = dlgState.q || memCurQ(); const kid3 = Q.kid;
+  if (Q.kind === "mc" && document.querySelector('[data-act="mem-reveal"]')) { click('[data-act="mem-reveal"]'); await wait(10); }
+  click('[data-act="mem-hint"]'); await wait(10);
+  ok(/提示：/.test(box().textContent), "可以要提示");
+  await answer(true);
+  ok(/用了提示/.test(box().textContent), "用了提示才答對：記成輔助完成");
+  click('[data-act="mem-rate"][data-s="good"]'); await wait(20);
+  ok(st.mem.items[kid3].reviewHistory.slice(-1)[0].r === "assisted", "提示後答對記為 assisted");
+
+  Q = dlgState.q || memCurQ(); const kid4 = Q.kid;
+  await answer(true);
+  click('[data-act="mem-rate"][data-s="good"]'); await wait(20);
+  const it4 = st.mem.items[kid4];
+  ok(it4.step === 1 && daysBetween(T0, it4.nextReviewAt) >= 3 && it4.reviewHistory.slice(-1)[0].k === 1, "獨立答對且完全理解：下次間隔 3 天，算有效複習");
+  closeDlg();
+  ok(Object.keys(st.done).length === qBefore && levelOf("c1") === lvBefore, "複習不改變任務完成和學習狀態");
+  ok(st.mem.days[T0].n === 4 && stats().reviewCount >= 4, "今天的複習次數有記錄");
+
+  /* 4. 跨日：明天答錯的知識點回來了，而且換成變化題 */
+  today = () => T1;
+  try {
+    render();
+    ok(memQueue(st.mem, T1).indexOf(kid1) >= 0, "跨日：昨天答錯的知識點今天到期");
+    ok(memQueue(st.mem, T1)[0] === kid1 || st.mem.items[memQueue(st.mem, T1)[0]].relearn, "要重新學習的排在最前面");
+    const abl = memOpenAbyss(st.mem, kid1).map(e => st.mem.abyss[e]);
+    let same = 0; for (let s = 1; s <= 10; s++){ const q = memQuestionFor(kid1, st.mem.items[kid1], abl, s * 101); if (q.q + "\n" + q.code === ab.q + "\n" + ab.code) same++; }
+    ok(same === 0, "錯題再出現時是變化題，不是一模一樣的題目");
+  } finally { today = realToday; render(); }
+
+  /* 5. 每日上限、忙碌模式 */
+  document.getElementById("mem-cap").value = "5"; document.getElementById("mem-cap").dispatchEvent(new Event("change", {bubbles:true})); await wait(20);
+  ok(memCap(st.mem) === 5 && memQueue(st.mem, T0).length <= Math.max(0, 5 - memReviewedToday(st.mem, T0)), "每日上限可以調整，今天的清單跟著變少");
+  click('[data-act="mem-mode"][data-m="busy"]'); await wait(20);
+  ok(st.mem.settings.mode === "busy" && !/新知識學習/.test(document.querySelector(".mem-flow").textContent), "忙碌模式只留複習");
+  click('[data-act="mem-mode"][data-m="60"]'); await wait(20);
+  ok(/新知識學習 · 30 分鐘/.test(document.querySelector(".mem-flow").textContent) && /獨立實作 · 15 分鐘/.test(document.querySelector(".mem-flow").textContent), "60 分鐘模式：10 / 30 / 15 / 5 分鐘");
+  document.getElementById("mem-cap").value = "15"; document.getElementById("mem-cap").dispatchEvent(new Event("change", {bubbles:true})); await wait(20);
+
+  /* 6. 費曼筆記：寫、搜尋、匯出 */
+  openQuest("c1"); await wait(10);
+  click('#dlg-box [data-act="mem-note-open"][data-k="c1"]'); await wait(20);
+  ok(!dlgState && view === "memory" && !!document.getElementById("note-what"), "從任務視窗打開費曼筆記");
+  document.getElementById("note-what").value = "盒模型有 content、padding、border、margin 四層";
+  document.getElementById("note-figma").value = "Figma frame 的寬度等於 border-box";
+  click('[data-act="mem-note-save"][data-k="c1"]'); await wait(20);
+  ok(st.mem.notes.c1 && st.mem.notes.c1.figma && st.mem.notes.c1.updatedAt === T0, "筆記可以儲存（四個欄位、更新日期）");
+  const qi = document.getElementById("mem-note-q"); qi.value = "border-box"; qi.dispatchEvent(new Event("input", {bubbles:true})); await wait(20);
+  ok(document.querySelectorAll("#mem-notes .notes > li").length === 1, "搜尋筆記內容");
+  qi.value = ""; document.getElementById("mem-note-q").dispatchEvent(new Event("input", {bubbles:true})); await wait(20);
+  ok(/## 盒模型/.test(memNotesMarkdown(st.mem, memTitle, T0)), "匯出 Markdown");
+  openQuest("c1"); await wait(10);
+  ok(/記憶殿堂/.test(box().textContent) && /看我的筆記/.test(box().textContent), "任務視窗顯示熟練度（跟任務進度分開）和筆記連結");
+  closeDlg();
+
+  /* 7. 小測驗答錯 → 錯題深淵 */
+  openLesson("d2"); await wait(30);
+  const q0 = LESSONS.d2.quiz[0], wi = q0.a === 0 ? 1 : 0;
+  click('#lesson-panel [data-act="answer"][data-qi="0"][data-oi="' + wi + '"]'); await wait(20);
+  ok(st.mem.abyss["d2|d2:quiz:0"] && st.mem.abyss["d2|d2:quiz:0"].ans === q0.o[wi] && st.wrong["d2:0"], "小測驗答錯：原本的錯題本照舊，也進入錯題深淵");
+  closeLesson();
+
+  /* 8. 每週記憶試煉 */
+  setView("memory"); render();
+  click('[data-act="mem-trial-start"]'); await wait(20);
+  const TR = st.mem.trials[memWeekKey(T0)];
+  ok(TR && TR.plan.length === 12 && TR.plan.every(p => st.mem.items[p.kid]), "每週試煉 12 題，只出已學過的知識點");
+  ok(["recall","debug","apply"].every(t => TR.plan.some(p => p.t === t)), "試煉包含觀念、除錯、工作情境");
+  for (let i = 0; i < 12; i++){ await answer(i % 3 !== 0); click('[data-act="mem-rate"][data-s="fuzzy"]'); await wait(10); }
+  ok(!!TR.end && TR.qs.length === 12 && TR.right === 8 && stats().trialCount === 1, "答完 12 題，記錄成績");
+  ok(/本週試煉完成/.test(box().textContent), "顯示試煉結果");
+  closeDlg();
+
+  /* 9. 知識圖鑑挑戰（額外練習） */
+  setView("codex"); render();
+  click('#codex [data-act="mem-codex-start"]'); await wait(20);
+  ok(dlgState && dlgState.kind === "codex" && dlgState.list.length === 6 && dlgState.list.every(e => e.t === "recall"), "圖鑑挑戰：6 題觀念回憶");
+  ok(new Set(dlgState.list.map(e => memStageOf(e.kid))).size >= 3, "圖鑑挑戰跨區域交錯出題");
+  closeDlg();
+
+  /* 10. 備份與還原 */
+  const snap = JSON.stringify({app:"frontend-quest", state:st});
+  const notesBefore = Object.keys(st.mem.notes).length;
+  ok(memRestore("not json", "壞檔") !== "" && memRestore('{"hello":1}', "別的檔") !== "", "壞掉的檔案不會被還原");
+  delete st.mem.notes.c1; commit(stats());
+  ok(memRestore(snap, "測試備份") === "" && Object.keys(st.mem.notes).length === notesBefore && Object.keys(st.done).length === qBefore, "從備份檔還原：記憶殿堂和任務進度都回來");
+  ok(/還原「測試備份」之前/.test(listBackups()[0].note), "還原前自動備份目前的進度");
+  setView("menu"); render();
+  ok(!!document.querySelector('#backup [data-act="backup-dl"]') && !!document.getElementById("backup-file"), "選單有下載備份和從備份還原");
   setView("world");
   return out;
 };

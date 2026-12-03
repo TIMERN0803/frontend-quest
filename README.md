@@ -20,7 +20,9 @@
 - **實務頁**：公司驗收時程（12/03、12/14、12/29、1/06、1/27、3/04）、課程總表（優先級、分鐘數、對應驗收、前置知識、必修／選修）、正式 PR 進度、第二三個月規劃。
 - **遊戲通關 ≠ 正式驗收**：學習狀態分 6 級，「正式實務驗收」只能由 Mentor 確認後記錄；正式 PR 分 8 個階段手動記錄，PR 網址或已合併都不會自動算驗收。
 - **錯題本**：小測驗答錯自動收藏，隔天和一週後各複習一次。
-- 第二階段的完整說明、課程總表和驗證結果見 [learning-roadmap.md](learning-roadmap.md)。
+- **記憶殿堂**（第三階段）：通過小測驗的知識點依第 1、3、7、14、30、60、90 天間隔複習；五種題型（觀念回憶、程式碼填空、結果預測、錯誤排查、工作情境）每次換數值和情境；錯題深淵、每週記憶試煉、知識圖鑑挑戰、費曼筆記（可匯出 Markdown）、30／60／90 分鐘與忙碌模式、每日上限、趨勢圖。熟練度 Lv.0–5 是根據複習表現估算的，跟任務進度、XP 分開計算。
+- **存檔備份**：選單可以下載／還原整份進度；存檔格式升級、重設進度前會自動備份。
+- 完整說明、資料結構、課程總表和驗證結果見 [learning-roadmap.md](learning-roadmap.md)。
 
 ## 怎麼在自己的電腦上打開
 
@@ -35,7 +37,7 @@
 
 ```
 frontend-quest/
-├── index.html        網頁骨架：HUD、選單、五個畫面、彈出視窗
+├── index.html        網頁骨架：HUD、選單、各個畫面（含記憶殿堂）、彈出視窗
 ├── css/
 │   └── style.css     全站樣式（像素 RPG 風格）
 └── js/               依照下面的順序載入
@@ -47,6 +49,8 @@ frontend-quest/
     ├── lessons-lv4.js  Lv4 Vue 元件的課程
     ├── lessons-lv5.js  Lv5 Git 與 PR、Lv6 DS 實戰的課程
     ├── lessons-v2.js   第二階段新增的課程：CSS 除錯、JS 橋接、本機環境、真實 Git
+    ├── memory-bank.js  記憶殿堂的複習題庫：五種題型的題目產生器、知識卡和小測驗自動出題
+    ├── memory-core.js  記憶殿堂的規則：間隔排程、每日上限、熟練度、錯題深淵、每週試煉選題（不碰畫面，state.js 之前載入）
     ├── try-goals.js  課程練習區的小目標與即時提示
     ├── world.js      遊戲世界：區域、Boss、像素角色、程式產生的地圖
     ├── state.js      規則與進度：XP 數值、徽章、存檔格式、統計
@@ -66,6 +70,7 @@ frontend-quest/
     ├── exercises-lv5.js  diff、PR 說明和 DS 實戰的模擬練習
     ├── exercises-v2.js   第二階段新增的練功場題目（CSS 除錯、JS 橋接、真實環境、B2B 情境）
     ├── company.js    實務頁、任務視窗的學習資訊與學習狀態、正式 PR 進度、錯題本
+    ├── memory.js     記憶殿堂畫面：今日複習、每日流程、熟練度總覽、錯題深淵、每週試煉、筆記、趨勢圖、存檔備份
     ├── audio.js      音效與背景音樂（Web Audio 即時合成）
     └── main.js       按鈕事件、雲端存檔、啟動遊戲（最後載入）
 ```
@@ -82,6 +87,8 @@ frontend-quest/
 | 做成「要交真實 PR」的實戰任務 | 在 `curriculum.js` 的任務加上 `realPR:true` 和 `real:"在公司 repo 要做的事"` |
 | 幫任務加「一步步學」 | `js/guide.js` 的 `GUIDES`，key 用任務的 `id`；步驟有六種：`read`（說明）、`lab`（輸入選擇器、方框即時亮起）、`predict`（先猜再看）、`play`（按按看不同寫法）、`code`（寫寫看，達成目標自動過關）、`term`（模擬終端機） |
 | 新增成就徽章 | `js/state.js` 的 `BADGES` |
+| 幫知識點加複習題 | `js/memory-bank.js` 的 `MEM_BANK`，key 用課程 `id`；每一題是 `[題型, function(r){ return MC({...}) 或 TX({...}) }]`，用 `r.pick`／`r.int` 讓數值每次不同。加完執行 `node tests/memory-unit.cjs` |
+| 調整複習間隔、每日上限、熟練度條件 | `js/memory-core.js` 最上面的常數和 `memEvidence()` |
 | 改顏色或字體 | `css/style.css` 最上面的 `:root` 變數 |
 | 幫 Mini DS 加練習用元件 | `js/vue-runner.js` 的 `DS_FILES`，路徑用 `/ds/元件名.vue` |
 
@@ -91,9 +98,11 @@ frontend-quest/
 
 ```bash
 node tests/verify.cjs
+node tests/memory-unit.cjs              # 記憶殿堂的單元測試（不需要瀏覽器）
+ONLY=memory node tests/verify.cjs       # 只跑舊存檔、介面、記憶殿堂
 ```
 
-它會檢查：所有起始程式碼都不能直接通關、正確答案會通過、錯誤答案不會被誤判、`tests/old-save.json`（v1 舊存檔）載入後進度不會遺失、主要介面操作，以及沒有 JavaScript 錯誤。
+它會檢查：所有起始程式碼都不能直接通關、正確答案會通過、錯誤答案不會被誤判、`tests/old-save.json`（v1 舊存檔）載入後進度不會遺失、主要介面操作、記憶殿堂的流程，以及沒有 JavaScript 錯誤。
 
 ## 哪些功能只在 Claude 上能用
 

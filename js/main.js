@@ -3,6 +3,7 @@
 
 /* ---------- Actions ---------- */
 function commit(before){
+  memSync(st, today());   // 新通過的小測驗加入複習排程、重算熟練度
   st.updatedAt = Date.now();
   saveLocal(); scheduleRemote();
   var after = stats();
@@ -204,7 +205,7 @@ document.addEventListener("click", function(e){
     } else {
       el.classList.add("bad"); el.disabled = true;
       fb.className = "qfb bad"; fb.textContent = "不太對，再想想看。這一題已收進錯題本，明天會再複習一次。";
-      noteWrong(lid, qi); commit(before);
+      noteWrong(lid, qi); memNoteQuizWrong(lid, qi, oi); commit(before);
       sfx("wrong");
     }
   } else if (act === "reset"){
@@ -212,6 +213,7 @@ document.addEventListener("click", function(e){
   } else if (act === "reset-no"){
     resetArmed = false; renderReset();
   } else if (act === "reset-yes"){
+    backupRaw(JSON.stringify(st), "重設進度之前的自動備份");
     resetArmed = false; st = blank(); st.updatedAt = Date.now(); selected = null;
     saveLocal(); scheduleRemote(); render(); toast("進度已清除，從新手村重新出發");
   }
@@ -262,7 +264,7 @@ function initCloud(){
         if (snap.metadata.hasPendingWrites) return;
         var remote = snap.exists ? normalize((snap.data()||{}).state) : null;
         if (remote && remote.updatedAt > st.updatedAt){
-          st = remote; saveLocal(); if (sweepAutoComplete()) scheduleRemote(); render();
+          st = remote; memSync(st, today()); saveLocal(); if (sweepAutoComplete()) scheduleRemote(); render();
         } else if (first && !snap.metadata.fromCache && hasProgress(st) && (!remote || remote.updatedAt < st.updatedAt)){
           setTimeout(flush, 0);
         }
@@ -275,6 +277,7 @@ function initCloud(){
 }
 
 sweepAutoComplete();
+if (memSync(st, today())) saveLocal();
 render();
 setView(validView(location.hash.slice(1)) ? location.hash.slice(1) : "world", true);
 renderSoundBtn();

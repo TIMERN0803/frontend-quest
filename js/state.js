@@ -3,6 +3,8 @@
 
 var MINI_XP = 5;
 var QUIZ_XP = 10;
+var MEM_XP = 2;      // 到期複習：每答 1 題 +2 XP，一天最多算 10 題（額外練習不給 XP）
+var TRIAL_XP = 40;   // 完成每週記憶試煉
 var ALL_CARDS = [];
 Object.keys(LESSONS).forEach(function(id){ (LESSONS[id].cards||[]).forEach(function(c){ ALL_CARDS.push({k:c.k, m:c.m, q:id}); }); });
 var BADGES = [
@@ -20,7 +22,14 @@ var BADGES = [
   {id:"quiz1", g:"A+", n:"好學生", d:"通過第一次課程小測驗", ok:function(s){return s.quizCount>=1;}},
   {id:"cards20", g:"20", n:"圖鑑收藏家", d:"收集 20 張知識卡", ok:function(s){return s.cardCount>=20;}},
   {id:"chest1", g:"BOX", n:"寶箱獵人", d:"打開第一個每日寶箱", ok:function(s){return s.chestCount>=1;}},
-  {id:"grad", g:"GG", n:"畢業", d:"完成 Figma ↔ 程式碼對照", ok:function(){return !!st.bosses.lv6;}}
+  {id:"grad", g:"GG", n:"畢業", d:"完成 Figma ↔ 程式碼對照", ok:function(){return !!st.bosses.lv6;}},
+  /* 記憶殿堂 */
+  {id:"mem1", g:"SRS", n:"記憶點燈", d:"完成第一次到期複習", ok:function(s){return s.reviewCount>=1;}},
+  {id:"mem7", g:"7x", n:"溫故知新", d:"在 7 個不同的日子做過到期複習", ok:function(s){return s.reviewDays>=7;}},
+  {id:"trial1", g:"WK", n:"試煉勇者", d:"完成一次每週記憶試煉", ok:function(s){return s.trialCount>=1;}},
+  {id:"abyss3", g:"UP", n:"深淵歸來", d:"讓 3 題錯題離開錯題深淵（隔天以上連續答對 2 次）", ok:function(){return memSolvedCount(st.mem)>=3;}},
+  {id:"note5", g:"FN", n:"費曼學徒", d:"寫下 5 則費曼筆記", ok:function(){return memNoteCount(st.mem)>=5;}},
+  {id:"lv4", g:"Lv4", n:"融會貫通", d:"有一個知識點的熟練度到 Lv.4（系統估算）", ok:function(){return memMaxLevel(st.mem)>=4;}}
 ];
 
 /* ---------- State ---------- */
@@ -34,11 +43,13 @@ var BADGES = [
      checks  驗收日的實務檢核清單 {項目id: 日期}
      wrong   錯題本 {"課程id:題號": {first, n, step, due}}
      plan3   第三個月方案（"A"／"B"，Mentor 確認前只是暫定）
+   v3（記憶殿堂）：多了 mem（結構見 memory-core.js 和 learning-roadmap.md），其他欄位完全不動。
+     升級前會把原本的存檔另外備份一份（frontend-quest-backup），可以在「選單 → 存檔備份」還原。
    存檔 key 不變（frontend-quest-log-v1），不認得的欄位也會原樣保留，舊版網站讀到新存檔不會壞。 */
 var LS_KEY = "frontend-quest-log-v1";
-var SAVE_VER = 2;
+var SAVE_VER = 3;
 var OBJ_FIELDS = ["done","bosses","mini","quiz","chest","work","guide","pr","skip","level","explain","accept","checks","wrong"];
-function blank(){ var b = {v:SAVE_VER, updatedAt:0, prFlow:null, plan3:""}; OBJ_FIELDS.forEach(function(k){ b[k] = {}; }); return b; }
+function blank(){ var b = {v:SAVE_VER, updatedAt:0, prFlow:null, plan3:"", mem:memBlank()}; OBJ_FIELDS.forEach(function(k){ b[k] = {}; }); return b; }
 function isObj(x){ return !!x && typeof x === "object" && !Array.isArray(x); }
 function normalize(x){
   var b = blank();
@@ -48,6 +59,7 @@ function normalize(x){
   b.updatedAt = typeof x.updatedAt === "number" ? x.updatedAt : 0;
   b.plan3 = (x.plan3 === "A" || x.plan3 === "B") ? x.plan3 : "";
   b.prFlow = isObj(x.prFlow) ? x.prFlow : null;
+  b.mem = memNormalize(x.mem);   // v2 以前沒有 mem：給一份空的，排程由 memSync() 依小測驗紀錄補上
   migrate(b, typeof x.v === "number" ? x.v : 1);
   b.v = SAVE_VER;
   return b;
@@ -66,9 +78,27 @@ function migrate(b, from){
   }
   return b;
 }
-function loadLocal(){ try { var r = localStorage.getItem(LS_KEY); return r ? normalize(JSON.parse(r)) : blank(); } catch(e){ return blank(); } }
+function loadLocal(){
+  try {
+    var r = localStorage.getItem(LS_KEY); if (!r) return blank();
+    var x = JSON.parse(r);
+    if (isObj(x) && (typeof x.v === "number" ? x.v : 1) < SAVE_VER) backupRaw(r, "升級到 v" + SAVE_VER + " 之前的自動備份");
+    return normalize(x);
+  } catch(e){ return blank(); }
+}
+/* 自動備份：存檔格式升級前、從備份還原前，把原本的存檔留一份（最多 3 份），選單裡可以還原 */
+var BACKUP_KEY = "frontend-quest-backup";
+function listBackups(){ try { var a = JSON.parse(localStorage.getItem(BACKUP_KEY) || "[]"); return Array.isArray(a) ? a.filter(function(b){ return b && typeof b.raw === "string"; }) : []; } catch(e){ return []; } }
+function backupRaw(raw, note){
+  try {
+    var a = listBackups();
+    if (a.length && a[0].raw === raw) return;
+    a.unshift({at:new Date().toISOString(), note:note || "", raw:raw});
+    localStorage.setItem(BACKUP_KEY, JSON.stringify(a.slice(0, 3)));
+  } catch(e){}
+}
 function saveLocal(){ try { localStorage.setItem(LS_KEY, JSON.stringify(st)); } catch(e){} }
-function hasProgress(x){ return OBJ_FIELDS.some(function(k){ return x[k] && Object.keys(x[k]).length > 0; }) || !!x.prFlow || !!x.plan3; }
+function hasProgress(x){ return OBJ_FIELDS.some(function(k){ return x[k] && Object.keys(x[k]).length > 0; }) || !!x.prFlow || !!x.plan3 || memHasData(x.mem); }
 
 var st = loadLocal();
 var selected = null;
@@ -95,12 +125,17 @@ function stats(){
   Object.keys(st.guide).forEach(function(id){ xp += GUIDE_XP; dates[st.guide[id]] = 1; });
   var miniCount = 0;
   Object.keys(st.mini).forEach(function(d){ xp += MINI_XP; miniCount++; dates[d] = 1; });
+  /* 記憶殿堂：有做到期複習的那天也算打卡；XP 跟熟練度無關 */
+  var mem = st.mem || {}, reviewDays = 0, reviewCount = 0, trialCount = 0;
+  Object.keys(mem.days || {}).forEach(function(d){ var n = (mem.days[d] && mem.days[d].n) || 0; if (n > 0){ xp += Math.min(n, 10) * MEM_XP; reviewDays++; reviewCount += n; dates[d] = 1; } });
+  Object.keys(mem.trials || {}).forEach(function(w){ var T = mem.trials[w]; if (T && T.end){ xp += TRIAL_XP; trialCount++; dates[T.end] = 1; } });
   var t = today();
   var streak = 0, cur = dates[t] ? t : shift(t, -1);
   while (dates[cur]) { streak++; cur = shift(cur, -1); }
   var best = 0, sorted = Object.keys(dates).sort(), run = 0, prev = null;
   sorted.forEach(function(d){ run = (prev && shift(prev,1) === d) ? run+1 : 1; if (run > best) best = run; prev = d; });
-  return {xp:xp, chestCount:chestCount, questCount:questCount, quizCount:quizCount, cardCount:cardCount, miniCount:miniCount, streak:streak, bestStreak:best, todayActive:!!dates[t], todayMini:!!st.mini[t]};
+  return {xp:xp, chestCount:chestCount, questCount:questCount, quizCount:quizCount, cardCount:cardCount, miniCount:miniCount, streak:streak, bestStreak:best, todayActive:!!dates[t], todayMini:!!st.mini[t],
+    reviewDays:reviewDays, reviewCount:reviewCount, trialCount:trialCount};
 }
 /* 跳關小測驗解鎖到的最遠區域（沒有跳關就是 -1） */
 function skipIdx(){
