@@ -160,8 +160,8 @@ function renderGuide(){
       '<div class="g-fb" id="g-fb"></div><p class="hint" id="g-play-left"></p>';
   } else if (s.kind === "code"){
     html += '<p class="g-goal"><span class="px-label gold">Goal</span><span>' + fmt(s.goal) + '</span></p>' +
-      '<div class="try"><textarea id="g-code" class="try-input-g" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="寫寫看">' + esc(guideSolved[guideStep] && s.answer ? s.answer : s.start || "") + '</textarea>' +
-      '<div class="pv-host" id="g-pv" aria-label="預覽"></div></div>' +
+      '<div class="try' + (s.write ? ' g-write' : '') + '"><textarea id="g-code" class="try-input-g" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="寫寫看">' + esc(guideSolved[guideStep] && s.answer ? s.answer : s.start || "") + '</textarea>' +
+      (s.write ? '' : '<div class="pv-host" id="g-pv" aria-label="預覽"></div>') + '</div>' +
       '<div class="g-fb" id="g-fb"></div>' +
       '<div class="try-actions"><button class="btn ghost small" data-act="guide-hint">給我提示</button><span class="hint" id="g-hint"></span></div>';
   } else if (s.kind === "term"){
@@ -224,8 +224,17 @@ function playOption(i, quiet){
 function updateCode(){
   var s = GUIDES[guideOpen].steps[guideStep], ta = document.getElementById("g-code"); if (!ta) return;
   var src = ta.value, pv = document.getElementById("g-pv"), gid = guideOpen, gstep = guideStep;
+  if (s.write){
+    var wok = false;
+    try { wok = !!s.check(src); } catch(e){ wok = false; }
+    var wfb = document.getElementById("g-fb");
+    if (wok){ wfb.innerHTML = okBox(s.ok); markSolved(); }
+    else wfb.innerHTML = src.trim() && src !== s.start ? '<p class="hint">還沒達成目標，照著上面的 Goal 再改改看。</p>' : "";
+    return;
+  }
   if (s.vue){
     var vo = {tw: s.tw, tokens: s.tokens, files: s.files, props: s.props, slots: s.slots};
+    if (s.story){ vo.files = {}; Object.keys(s.files || {}).forEach(function(k){ vo.files[k] = s.files[k]; }); vo.files[s.story] = src; vo.entry = s.story; vo.story = true; }
     vueMount(pv, src, vo).then(function(){
       return vueTest(src, vo).then(function(a){
         return Promise.resolve(a.error ? false : s.check(a, src)).catch(function(){ return false; }).then(function(ok){ a.done(); return ok; });

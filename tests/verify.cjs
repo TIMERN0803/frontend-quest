@@ -4,7 +4,9 @@
    3. tests/solutions.cjs 裡的「正確答案」要全部通過，「錯誤答案」不能被判為通過
    4. 舊版存檔載入後，進度不會遺失
    5. 記憶殿堂的介面與流程（單元測試另外執行：node tests/memory-unit.cjs）
-   只跑舊存檔、介面和記憶殿堂：ONLY=memory node tests/verify.cjs */
+   6. 一步步學：每個關卡都有，而且每一套都能從頭走到尾（tests/guides.cjs）
+   只跑舊存檔、介面和記憶殿堂：ONLY=memory node tests/verify.cjs
+   只跑一步步學：ONLY=guides node tests/verify.cjs */
 const { chromium } = require("playwright");
 const http = require("http"), fs = require("fs"), path = require("path");
 const ROOT = path.resolve(__dirname, "..");
@@ -64,6 +66,8 @@ const OLD_SAVE = fs.existsSync(path.join(__dirname, "old-save.json")) ? fs.readF
     const res = await page.evaluate(SOL.afterLoad);
     res.forEach(([ok, msg]) => report(ok, msg));
   }
+  const GUIDES_T = ONLY !== "memory" ? require("./guides.cjs") : null;
+  if (ONLY === "guides") { SOL.afterLoad = null; SOL.ui = null; SOL.memory = null; }
   if (SOL.ui) {
     console.log("\n[4] 介面操作");
     const res = await page.evaluate(SOL.ui);
@@ -74,7 +78,12 @@ const OLD_SAVE = fs.existsSync(path.join(__dirname, "old-save.json")) ? fs.readF
     const res = await page.evaluate(SOL.memory);
     res.forEach(([ok, msg]) => report(ok, msg));
   }
-  console.log("\n[6] JavaScript 錯誤");
+  if (GUIDES_T) {
+    console.log("\n[6] 一步步學");
+    const res = await page.evaluate(GUIDES_T);
+    res.forEach(([ok, msg]) => report(ok, msg));
+  }
+  console.log("\n[7] JavaScript 錯誤");
   report(errors.length === 0, errors.length ? errors.join("\n         ") : "沒有錯誤");
   await browser.close(); server.close();
   console.log("\n" + (fails ? fails + " 項失敗" : "全部通過"));
