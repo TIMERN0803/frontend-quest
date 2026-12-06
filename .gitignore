@@ -1,3 +1,8 @@
 .DS_Store
 node_modules/
 *.log
+# 個人進度與工作紀錄（含公司訓練紀錄），不要 commit 到公開 repo
+frontend-quest-backup-*.json
+frontend-quest-notes-*.md
+private/
+*.private.*

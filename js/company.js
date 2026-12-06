@@ -169,6 +169,7 @@ function renderCompany(){
     '<div class="co-grid">' +
     '<section class="card panel co-wide"><h3>公司驗收時程</h3><p class="hint">這裡的日期是公司正式驗收日；12/24 是網站建議的 PR 提前送審日，兩者分開看。網站任務完成、打勾，都只是「準備」，驗收結果要在每一項下面另外記錄。</p>' +
       '<div class="ms-list">' + MILESTONES.map(renderMilestone).join("") + '</div></section>' +
+    (typeof gptCoSection === "function" ? gptCoSection() : "") +
     '<section class="card panel"><h3>公司實務支線</h3><p class="hint">這些任務不用先打敗 Lv0～Lv4 的 Boss，隨時都能做（' + coDone + ' / ' + co.length + ' 完成）。真實環境的任務要在自己的電腦上做，把真實的輸出貼回來。</p>' + questTable(co, true) + '</section>' +
     '<section class="card panel"><h3>正式 PR 進度</h3><p class="hint">手動記錄，不會連到公司的 Git 平台。每一步都記上日期，Mentor 審核和合併要寫是誰確認的。</p>' + renderPrFlow() + '</section>' +
     '<section class="card panel"><h3>今天的複習</h3>' + (memDueCount() ? '<p>記憶殿堂今天有 <b>' + memDueCount() + '</b> 個知識點要複習。</p><button class="btn sky small" data-act="view" data-v="memory">打開記憶殿堂</button>' : "") + (due.length ? '<p>有 <b>' + due.length + '</b> 題錯題該複習了。</p><button class="btn" data-act="review-start">開始複習</button>' : '<p class="hint">今天沒有要複習的錯題。小測驗答錯的題目會自動收進錯題本，隔天和一週後各複習一次。</p>') + '<p><button class="linkbtn" data-act="view" data-v="codex">打開錯題本</button></p></section>' +
