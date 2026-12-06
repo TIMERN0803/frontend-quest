@@ -63,6 +63,10 @@ frontend-quest/
     ├── guides-lv1.js  Lv1 各單元的一步步學
     ├── guides-lv2.js  Lv2 各單元的一步步學
     ├── guides-lv3.js  Auto Layout、Tailwind、Vue、讀 diff 的一步步學
+    ├── guides-lv4.js  CSS 權重、token 分層、CSS 除錯、Tailwind 排版與讀 class
+    ├── guides-lv5.js  JS 橋接、模板語法、TypeScript、CVA 加深、data-state
+    ├── guides-lv6.js  Storybook、品質檢查、PR 說明、Claude Code、本機環境、真實 Git
+    ├── guides-lv7.js  DS 實戰（p1–p8）與 B2B 情境（b1–b5）
     ├── workbench.js  練功場：自動檢查規則、模擬 Git 終端機
     ├── exercises-lv2.js  Lv2 的練功場題目（用真的排版結果檢查 CSS）
     ├── exercises-lv3.js  Auto Layout 和 Tailwind 的練功場題目
@@ -85,7 +89,7 @@ frontend-quest/
 | 幫任務加課程和小測驗 | `js/lessons.js` 的 `LESSONS`，key 用任務的 `id`；新的關卡可以像 `lessons-lv2.js` 一樣另開檔案 |
 | 幫任務加練功場檢查 | `js/workbench.js` 的 `WORK`，key 用任務的 `id`；Lv2 之後的題目在 `exercises-lv*.js`。`mode` 可以是 `html`（預設）、`text`、`terminal`、`vue`、`story`；加上 `tw:true` 就能用 Tailwind class，`tokens:true` 會帶入 Mini DS 的 token |
 | 做成「要交真實 PR」的實戰任務 | 在 `curriculum.js` 的任務加上 `realPR:true` 和 `real:"在公司 repo 要做的事"` |
-| 幫任務加「一步步學」 | `js/guide.js` 的 `GUIDES`，key 用任務的 `id`；步驟有六種：`read`（說明）、`lab`（輸入選擇器、方框即時亮起）、`predict`（先猜再看）、`play`（按按看不同寫法）、`code`（寫寫看，達成目標自動過關）、`term`（模擬終端機） |
+| 幫任務加「一步步學」 | `js/guide.js` 的 `GUIDES`，key 用任務的 `id`；步驟有六種：`read`（說明）、`lab`（輸入選擇器、方框即時亮起）、`predict`（先猜再看）、`play`（按按看不同寫法）、`code`（寫寫看，達成目標自動過關；加 `write:true` 是只寫文字、沒有預覽，加 `story:"/ds/X.stories.js"` 是寫 stories 檔）、`term`（模擬終端機）。每個關卡都要有一套，`ONLY=guides node tests/verify.cjs` 會把每一套從頭走到尾 |
 | 新增成就徽章 | `js/state.js` 的 `BADGES` |
 | 幫知識點加複習題 | `js/memory-bank.js` 的 `MEM_BANK`，key 用課程 `id`；每一題是 `[題型, function(r){ return MC({...}) 或 TX({...}) }]`，用 `r.pick`／`r.int` 讓數值每次不同。加完執行 `node tests/memory-unit.cjs` |
 | 調整複習間隔、每日上限、熟練度條件 | `js/memory-core.js` 最上面的常數和 `memEvidence()` |

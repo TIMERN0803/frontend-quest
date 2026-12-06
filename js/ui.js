@@ -344,6 +344,11 @@ function renderDlg(){
         '<div class="row">'+(GUIDES[id] ? '<button class="btn small" data-act="guide" data-q="'+id+'">一步步學'+(st.guide[id] ? "（已完成）" : "（推薦）")+'</button>' : "")+'<button class="btn sky small" data-act="lesson" data-q="'+id+'">'+(passed ? "複習課程" : "開始學習")+'</button>'+
         (passed ? '<span class="pass-tag">測驗通過 +'+QUIZ_XP+' XP'+((L.cards||[]).length ? "，收集 "+L.cards.length+" 張知識卡" : "")+'</span>' : '<span class="hint">+'+QUIZ_XP+' XP</span>')+'</div></div></li>';
       k++;
+    } else if (GUIDES[id]){
+      steps += '<li class="step '+(st.guide[id] ? "ok" : "cur")+'"><span class="num">'+(st.guide[id] ? "OK" : k)+'</span><div class="sb">'+
+        '<span class="st">先看懂觀念（選做）</span><span class="cond">用白話和小練習，'+GUIDES[id].steps.length+' 個小步驟帶你走一次，再去練功場。</span>'+
+        '<div class="row"><button class="btn small" data-act="guide" data-q="'+id+'">一步步學'+(st.guide[id] ? "（已完成）" : "（推薦）")+'</button></div></div></li>';
+      k++;
     }
     var canDo = !L || passed;
     var act;
