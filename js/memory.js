@@ -337,12 +337,17 @@ function memDownload(name, text, type){
 function renderBackup(){
   var el = document.getElementById("backup"); if (!el) return;
   var bk = listBackups();
-  el.innerHTML = '<p class="hint">把所有進度（任務、Boss、學習狀態、正式 PR、記憶殿堂、筆記）下載成一個 JSON 檔。換電腦或清除瀏覽器資料前，先下載一份。</p>' +
+  el.innerHTML = '<p class="hint">把所有進度（任務、Boss、學習狀態、正式 PR、記憶殿堂、筆記）下載成一個 JSON 檔，或複製成一段文字。換電腦、換網站或清除瀏覽器資料前，先備份一份。</p>' +
     '<div class="row"><button class="btn ghost small" data-act="backup-dl">下載備份</button><label class="btn ghost small file-btn">從備份檔還原<input type="file" id="backup-file" accept="application/json,.json"></label></div>' +
+    '<div class="row"><button class="btn ghost small" data-act="backup-copy">複製備份文字</button><button class="btn ghost small" data-act="backup-paste">貼上備份文字還原</button></div>' +
+    (backupUI.mode === "copy" ? '<p class="hint">在 claude.ai 上不能下載檔案時用這個：把下面整段文字複製起來（已經幫你全選，按 Ctrl+C／Cmd+C），到另一個網站按「貼上備份文字還原」貼上。</p><textarea class="gpt-ta" id="backup-text" readonly aria-label="備份文字">' + esc(backupText()) + '</textarea>'
+      : backupUI.mode === "paste" ? '<p class="hint">把備份文字整段貼在下面，再按「還原」。原本的進度會先自動備份一份。</p><textarea class="gpt-ta" id="backup-in" aria-label="貼上備份文字"></textarea><div class="row"><button class="btn small" data-act="backup-paste-go">還原</button><button class="linkbtn" data-act="backup-close">取消</button></div>' : "") +
     '<p class="hint" id="backup-msg"></p>' +
     (bk.length ? '<details class="lv-more"><summary>自動備份（' + bk.length + '）</summary><ul class="rules">' + bk.map(function(b, i){
       return '<li>' + esc(b.at.replace("T", " ").slice(0, 16)) + ' · ' + esc(b.note) + ' <button class="linkbtn" data-act="backup-auto" data-i="' + i + '">還原這一份</button></li>'; }).join("") + '</ul></details>' : "");
 }
+var backupUI = {mode:""};
+function backupText(){ return JSON.stringify({app:"frontend-quest", exportedAt:new Date().toISOString(), saveVersion:SAVE_VER, state:st}); }
 function memRestore(raw, label){
   var x; try { x = JSON.parse(raw); } catch(e){ return "這不是有效的備份檔（JSON 格式錯誤）"; }
   if (isObj(x) && x.app === "frontend-quest" && isObj(x.state)) x = x.state;
@@ -382,6 +387,22 @@ document.addEventListener("click", function(e){
   if (act === "backup-dl"){
     var ok = memDownload("frontend-quest-backup-" + today() + ".json", JSON.stringify({app:"frontend-quest", exportedAt:new Date().toISOString(), saveVersion:SAVE_VER, state:st}, null, 1), "application/json");
     toast(ok ? "已下載備份" : "無法下載備份"); return;
+  }
+  if (act === "backup-copy"){
+    var txt = backupText(); backupUI.mode = "copy"; renderBackup();
+    var ta = document.getElementById("backup-text"); if (ta){ ta.focus(); ta.select(); }
+    var manual = function(){ toast("請按 Ctrl+C（Mac 按 Cmd+C）複製已選取的備份文字"); };
+    try { navigator.clipboard.writeText(txt).then(function(){ toast("已複製備份文字"); }, manual); } catch(err){ manual(); }
+    return;
+  }
+  if (act === "backup-paste"){ backupUI.mode = "paste"; renderBackup(); var bi = document.getElementById("backup-in"); if (bi) bi.focus(); return; }
+  if (act === "backup-close"){ backupUI.mode = ""; renderBackup(); return; }
+  if (act === "backup-paste-go"){
+    var inEl = document.getElementById("backup-in"), raw = inEl ? inEl.value.trim() : "";
+    if (!raw){ toast("先把備份文字貼上"); return; }
+    var e2 = memRestore(raw, "貼上的備份文字");
+    if (e2){ var m2 = document.getElementById("backup-msg"); if (m2) m2.textContent = e2; toast(e2); return; }
+    backupUI.mode = ""; renderBackup(); var m3 = document.getElementById("backup-msg"); if (m3) m3.textContent = "已還原。原本的進度已自動備份一份。"; toast("已還原備份"); return;
   }
   if (act === "backup-auto"){
     var b = listBackups()[+el.getAttribute("data-i")]; if (!b) return;
