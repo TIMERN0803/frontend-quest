@@ -226,7 +226,8 @@ function setSync(s){
   el.setAttribute("data-s", s);
   document.getElementById("sync-text").textContent = {
     local:"進度存在這個瀏覽器", connecting:"正在連線到你的帳號…", cloud:"進度已同步到你的帳號",
-    slow:"暫時連不上雲端，進度先存在這個瀏覽器", error:"雲端存檔失敗，進度先存在這個瀏覽器"
+    slow:"暫時連不上雲端，進度先存在這個瀏覽器", error:"雲端存檔失敗，進度先存在這個瀏覽器",
+    code:"進度已用同步代碼同步", badcode:"同步代碼沒有權限（請確認代碼或 Firebase 規則），進度先存在這個瀏覽器"
   }[s] || "";
 }
 function scheduleRemote(){
@@ -238,10 +239,12 @@ function flush(){
   if (!docRef) return;
   if (writing){ pending = true; return; }
   writing = true;
+  var okState = onClaude() ? "cloud" : "code";
   docRef.set({state: JSON.parse(JSON.stringify(st))}).then(function(){
-    setSync("cloud");
+    setSync(okState);
   }, function(err){
     if (err && err.code === "invalid_argument"){ docRef = null; setSync("local"); }
+    else if (err && err.code === "permission-denied"){ docRef = null; setSync("badcode"); }
     else setSync("error");
   }).then(function(){
     writing = false;
@@ -249,31 +252,43 @@ function flush(){
   });
 }
 function initCloud(){
-  if (!window.claude || typeof window.claude.use !== "function") return;
+  if (onClaude()){ initClaudeCloud(); return; }
+  var code = fbCode(); if (!code || docRef) return;
+  setSync("connecting");
+  fbDocRef(code).then(function(ref){ attachCloud(ref, "code"); }, function(){ setSync("slow"); });
+}
+function initClaudeCloud(){
   setSync("connecting");
   Promise.all([window.claude.use("db"), window.claude.use("user")]).then(function(r){
     var db = r[0], user = r[1];
     if (!db || !user) { setSync("local"); return; }
     return user.id().then(function(uid){
       if (!uid) { setSync("local"); return; }
-      try { docRef = db.doc("data/users/" + uid + "/progress"); } catch(e){ docRef = null; setSync("local"); return; }
-      slowTimer = setTimeout(function(){ setSync("slow"); }, 10000);
-      var first = true;
-      docRef.onSnapshot(function(snap){
-        if (!snap.metadata.fromCache){ clearTimeout(slowTimer); }
-        if (snap.metadata.hasPendingWrites) return;
-        var remote = snap.exists ? normalize((snap.data()||{}).state) : null;
-        if (remote && remote.updatedAt > st.updatedAt){
-          st = remote; memSync(st, today()); saveLocal(); if (sweepAutoComplete()) scheduleRemote(); render();
-        } else if (first && !snap.metadata.fromCache && hasProgress(st) && (!remote || remote.updatedAt < st.updatedAt)){
-          setTimeout(flush, 0);
-        }
-        if (!snap.metadata.fromCache){ first = false; setSync("cloud"); }
-      }, function(){
-        clearTimeout(slowTimer); docRef = null; setSync("local");
-      });
+      var ref;
+      try { ref = db.doc("data/users/" + uid + "/progress"); } catch(e){ setSync("local"); return; }
+      attachCloud(ref, "cloud");
     });
   }).catch(function(){ setSync("local"); });
+}
+/* 接上雲端文件（claude.ai 帳號或 Firebase 同步代碼都走這裡）：比 updatedAt，新的贏 */
+function attachCloud(ref, okState){
+  docRef = ref;
+  slowTimer = setTimeout(function(){ setSync("slow"); }, 10000);
+  var first = true;
+  docRef.onSnapshot(function(snap){
+    if (!snap.metadata.fromCache){ clearTimeout(slowTimer); }
+    if (snap.metadata.hasPendingWrites) return;
+    var remote = snap.exists ? normalize((snap.data()||{}).state) : null;
+    if (remote && remote.updatedAt > st.updatedAt){
+      st = remote; memSync(st, today()); saveLocal(); if (sweepAutoComplete()) scheduleRemote(); render();
+    } else if (first && !snap.metadata.fromCache && hasProgress(st) && (!remote || remote.updatedAt < st.updatedAt)){
+      setTimeout(flush, 0);
+    }
+    if (!snap.metadata.fromCache){ first = false; setSync(okState); }
+  }, function(err){
+    clearTimeout(slowTimer); docRef = null;
+    setSync(err && err.code === "permission-denied" ? "badcode" : "local");
+  });
 }
 
 sweepAutoComplete();
@@ -287,3 +302,13 @@ renderMusicUI();
 armMusic();
 startMapAnim();
 initCloud();
+
+/* PWA：放在一般網站（https 或本機）時註冊離線快取；claude.ai 裡不註冊 */
+(function(){
+  try {
+    if (!("serviceWorker" in navigator) || onClaude()) return;
+    if (!(location.protocol === "https:" || location.hostname === "localhost")) return;
+    if (/claude\.(ai|site)|claudeusercontent/.test(location.hostname)) return;
+    window.addEventListener("load", function(){ navigator.serviceWorker.register("sw.js").catch(function(){}); });
+  } catch(e){}
+})();

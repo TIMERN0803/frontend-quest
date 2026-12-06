@@ -5,6 +5,7 @@
    4. 舊版存檔載入後，進度不會遺失
    5. 記憶殿堂的介面與流程（單元測試另外執行：node tests/memory-unit.cjs）
    6. 一步步學：每個關卡都有，而且每一套都能從頭走到尾（tests/guides.cjs）
+   7. 上線成網站：PWA 檔案、GPT 學習規劃、同步代碼卡片（tests/gpt.cjs）
    只跑舊存檔、介面和記憶殿堂：ONLY=memory node tests/verify.cjs
    只跑一步步學：ONLY=guides node tests/verify.cjs */
 const { chromium } = require("playwright");
@@ -83,7 +84,19 @@ const OLD_SAVE = fs.existsSync(path.join(__dirname, "old-save.json")) ? fs.readF
     const res = await page.evaluate(GUIDES_T);
     res.forEach(([ok, msg]) => report(ok, msg));
   }
-  console.log("\n[7] JavaScript 錯誤");
+  if (ONLY !== "guides") {
+    console.log("\n[7] 上線成網站（PWA、GPT 規劃、同步代碼）");
+    const html = fs.readFileSync(path.join(ROOT, "index.html"), "utf8"), sw = fs.readFileSync(path.join(ROOT, "sw.js"), "utf8");
+    const man = JSON.parse(fs.readFileSync(path.join(ROOT, "manifest.webmanifest"), "utf8"));
+    report(man.icons.every(i => fs.existsSync(path.join(ROOT, i.src))) && man.start_url === "./", "manifest 的圖示都存在、start_url 是 ./");
+    report(["apple-touch-icon.png", "favicon.png", ".nojekyll"].every(f => fs.existsSync(path.join(ROOT, f))) && /rel="manifest"/.test(html), "首頁有連到 manifest，圖示和 .nojekyll 都在");
+    const scripts = [...html.matchAll(/<script src="(js\/[^"]+)"/g)].map(m => m[1]);
+    const miss = scripts.concat(["css/style.css"]).filter(f => !sw.includes('"./' + f + '"'));
+    report(!miss.length, "sw.js 的離線快取包含所有 js、css" + (miss.length ? "，缺少：" + miss.join(" ") : ""));
+    const res = await page.evaluate(require("./gpt.cjs"));
+    res.forEach(([ok, msg]) => report(ok, msg));
+  }
+  console.log("\n[8] JavaScript 錯誤");
   report(errors.length === 0, errors.length ? errors.join("\n         ") : "沒有錯誤");
   await browser.close(); server.close();
   console.log("\n" + (fails ? fails + " 項失敗" : "全部通過"));

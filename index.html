@@ -9,6 +9,14 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Noto+Sans+TC:wght@400;500;700;900&family=Press+Start+2P&display=swap">
 <link rel="stylesheet" href="css/style.css">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="theme-color" content="#0E1326">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="前端冒險">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 </head>
 <body>
 <div class="app">
@@ -26,6 +34,7 @@
         </div>
         <div class="world-side">
           <div class="card panel" id="daily"></div>
+          <div class="card panel" id="gptplan"></div>
           <div class="card panel region-card" id="region-card"></div>
         </div>
       </div>
@@ -68,8 +77,12 @@
           <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center"><button class="btn ghost small" id="sound-btn" data-act="sound" aria-pressed="false">音效：關</button><span class="hint">完成任務、答題、打 Boss 時播放 8-bit 音效</span></div>
           <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center"><button class="btn ghost small" id="music-btn" data-act="music" aria-pressed="false">背景音樂：關</button><span class="hint" id="music-now"></span></div>
           <label class="vol" for="music-vol">音樂音量<input id="music-vol" type="range" min="0" max="100" step="5" value="50"></label>
-          <div class="sync" id="sync" data-s="local"><i></i><span id="sync-text">進度存在這個瀏覽器</span></div>
           <div class="reset" id="reset"></div>
+        </div>
+        <div class="card panel">
+          <h3>跨裝置同步</h3>
+          <div class="sync" id="sync" data-s="local"><i></i><span id="sync-text">進度存在這個瀏覽器</span></div>
+          <div id="cloudsync"></div>
         </div>
         <div class="card panel">
           <h3>存檔備份</h3>
@@ -159,7 +172,9 @@
 <script src="js/exercises-v2.js"></script>
 <script src="js/company.js"></script>
 <script src="js/memory.js"></script>
+<script src="js/gpt-plan.js"></script>
 <script src="js/audio.js"></script>
+<script src="js/cloud-firebase.js"></script>
 <script src="js/main.js"></script>
 </body>
 </html>

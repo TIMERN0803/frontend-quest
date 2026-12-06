@@ -38,6 +38,9 @@
 ```
 frontend-quest/
 ├── index.html        網頁骨架：HUD、選單、各個畫面（含記憶殿堂）、彈出視窗
+├── manifest.webmanifest、sw.js、icon-*.png、apple-touch-icon.png、favicon.png
+│                     PWA：加到主畫面、離線也能打開（sw.js 是離線快取）
+├── .nojekyll         讓 GitHub Pages 原樣提供檔案
 ├── css/
 │   └── style.css     全站樣式（像素 RPG 風格）
 └── js/               依照下面的順序載入
@@ -75,6 +78,8 @@ frontend-quest/
     ├── exercises-v2.js   第二階段新增的練功場題目（CSS 除錯、JS 橋接、真實環境、B2B 情境）
     ├── company.js    實務頁、任務視窗的學習資訊與學習狀態、正式 PR 進度、錯題本
     ├── memory.js     記憶殿堂畫面：今日複習、每日流程、熟練度總覽、錯題深淵、每週試煉、筆記、趨勢圖、存檔備份
+    ├── gpt-plan.js   請 GPT 排學習計畫：產生提示詞、讀回 GPT 的 JSON、首頁的「本週學習計畫」卡片
+    ├── cloud-firebase.js  一般網站上的跨裝置同步（Firebase + 同步代碼）
     ├── audio.js      音效與背景音樂（Web Audio 即時合成）
     └── main.js       按鈕事件、雲端存檔、啟動遊戲（最後載入）
 ```
@@ -106,7 +111,7 @@ node tests/memory-unit.cjs              # 記憶殿堂的單元測試（不需�
 ONLY=memory node tests/verify.cjs       # 只跑舊存檔、介面、記憶殿堂
 ```
 
-它會檢查：所有起始程式碼都不能直接通關、正確答案會通過、錯誤答案不會被誤判、`tests/old-save.json`（v1 舊存檔）載入後進度不會遺失、主要介面操作、記憶殿堂的流程，以及沒有 JavaScript 錯誤。
+它會檢查：所有起始程式碼都不能直接通關、正確答案會通過、錯誤答案不會被誤判、`tests/old-save.json`（v1 舊存檔）載入後進度不會遺失、主要介面操作、記憶殿堂的流程、一步步學、PWA 檔案與 GPT 學習規劃（`tests/gpt.cjs`），以及沒有 JavaScript 錯誤。
 
 ## 哪些功能只在 Claude 上能用
 
@@ -114,12 +119,37 @@ ONLY=memory node tests/verify.cjs       # 只跑舊存檔、介面、記憶殿�
 
 | 功能 | 在 claude.ai | 在自己電腦或 GitHub Pages |
 |---|---|---|
-| 進度存到帳號、換裝置同步 | 可以 | 只存在目前的瀏覽器（localStorage） |
+| 進度存到帳號、換裝置同步 | 可以 | 在選單輸入「同步代碼」就能用 Firebase 同步；沒輸入時只存在目前的瀏覽器 |
 | Vue 題目 | 可以 | 可以（需要連網，第一次會從 jsDelivr 下載 Vue） |
 | 請 Claude 導師給回饋 | 可以 | 按鈕會自動隱藏 |
 | 其他所有功能 | 可以 | 可以 |
 
 程式在沒有這些能力時會自動退回備用方案，所以在任何地方打開都能正常玩。
+
+## 上線成網站（GitHub Pages + PWA）
+
+1. GitHub repo → **Settings → General → Danger Zone → Change visibility** 改成 Public（免費帳號的 Pages 需要公開 repo；公開後所有人都看得到程式和課程內容）。
+2. **Settings → Pages → Build and deployment**：Source 選 **Deploy from a branch**，Branch 選 `main`、資料夾 `/ (root)`，按 Save。
+3. 等 1–2 分鐘，網址是 `https://<帳號>.github.io/frontend-quest/`。
+4. 手機加到主畫面：iPhone 用 Safari 打開 → 分享 → 加入主畫面；Android 用 Chrome 打開 → 選單 → 安裝應用程式。
+
+**更新網站**：合併到 `main` 就會自動更新。手機上的 App 是「網路優先」，有網路時打開就是新版；如果要強制換掉舊快取，把 `sw.js` 的 `VERSION` 加 1。新增 js 檔時記得加進 `sw.js` 的 `CORE`（`node tests/verify.cjs` 會檢查）。
+
+### 跨裝置同步（Firebase）
+
+進度存在 Firestore 的 `quest/{同步代碼}`。第一次使用前，到 [Firebase 主控台](https://console.firebase.google.com/) → 專案 → Firestore Database → **規則**，在 `match /databases/{database}/documents {` 裡面加上：
+
+```
+match /quest/{code} {
+  allow read, write: if code == "你的同步代碼";
+}
+```
+
+按「發布」後，在每台裝置的「選單 → 跨裝置同步」輸入同一組代碼。代碼就像密碼：只有知道代碼的人能讀寫。選單顯示「同步代碼沒有權限」時，代表規則還沒加或代碼打錯。
+
+### 請 GPT 排學習計畫
+
+首頁的「本週學習計畫」→「請 GPT 排計畫」：複製提示詞（裡面是你的進度、到期複習、比較弱的知識點和公司驗收日）→ 貼到 ChatGPT → 把 GPT 的回覆整段貼回來 → 「存成本週計畫」。不需要 API 金鑰。計畫會跟著存檔和同步走，首頁每天顯示當天的項目，可以勾選完成；任務名稱可以直接點開任務。
 
 ## 用這個專案練習 Git
 
