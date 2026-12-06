@@ -41,7 +41,7 @@ function renderReset(){
 function render(){
   if (selected === null) selected = currentStage();
   var s = stats();
-  renderHUD(s); renderNav(s); renderWorld(s); renderMap(); renderAdventure(); renderCodex(s); renderBadges(s); renderReset(); renderCompany(); renderMemory(); renderGptCard(); renderBackup(); renderCloudCard();
+  renderHUD(s); renderNav(s); renderWorld(s); renderMap(); renderAdventure(); renderCodex(s); renderBadges(s); renderReset(); renderCompany(); renderMemory(); renderGptCard(); renderBackup(); renderCloudCard(); renderCoachCard();
   refreshLesson(); renderDlg(); renderWorkResult(); renderMusicUI();
 }
 

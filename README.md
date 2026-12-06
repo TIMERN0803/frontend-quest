@@ -80,7 +80,9 @@ frontend-quest/
     ├── company.js    實務頁、任務視窗的學習資訊與學習狀態、正式 PR 進度、錯題本
     ├── memory.js     記憶殿堂畫面：今日複習、每日流程、熟練度總覽、錯題深淵、每週試煉、筆記、趨勢圖、存檔備份
     ├── daily-core.js 雙軌學習與滾動式排程的規則：B 軌每日時間、計畫格式與遷移、匯入前檢查、按日期合併、隱私檢查（不碰畫面，state.js 之前載入）
+    ├── coach-core.js AI 教練唯讀同步的規則：唯讀金鑰、設定正規化、外流檢查（state.js 之前載入）
     ├── gpt-plan.js   請 GPT 排學習計畫：產生提示詞、檢查並合併 GPT 的 JSON、首頁的「今日學習計畫」卡片、每日回報、本週／歷史／設定
+    ├── coach.js      AI 教練唯讀同步：產生教練快照、Google 登入、發布到 Firestore coach/{金鑰}、自訂 GPT 的設定
     ├── cloud-firebase.js  一般網站上的跨裝置同步（Firebase + 同步代碼）
     ├── audio.js      音效與背景音樂（Web Audio 即時合成）
     └── main.js       按鈕事件、雲端存檔、啟動遊戲（最後載入）
@@ -110,11 +112,11 @@ frontend-quest/
 ```bash
 node tests/verify.cjs
 node tests/memory-unit.cjs              # 記憶殿堂的單元測試（不需要瀏覽器）
-node tests/daily-unit.cjs               # 雙軌學習與滾動式排程的單元測試（不需要瀏覽器）
+node tests/daily-unit.cjs               # 雙軌學習、滾動式排程、AI 教練的單元測試（不需要瀏覽器）
 ONLY=memory node tests/verify.cjs       # 只跑舊存檔、介面、記憶殿堂
 ```
 
-它會檢查：所有起始程式碼都不能直接通關、正確答案會通過、錯誤答案不會被誤判、`tests/old-save.json`（v1 舊存檔）載入後進度不會遺失、主要介面操作、記憶殿堂的流程、一步步學、PWA 檔案與 GPT 學習規劃、每日回報（`tests/gpt.cjs`），以及沒有 JavaScript 錯誤。
+它會檢查：所有起始程式碼都不能直接通關、正確答案會通過、錯誤答案不會被誤判、`tests/old-save.json`（v1 舊存檔）載入後進度不會遺失、主要介面操作、記憶殿堂的流程、一步步學、PWA 檔案與 GPT 學習規劃、每日回報（`tests/gpt.cjs`）、AI 教練快照不外流（`tests/coach.cjs`），以及沒有 JavaScript 錯誤。
 
 ## 雙軌學習與滾動式排程
 
@@ -175,6 +177,38 @@ match /quest/{code} {
 ```
 
 按「發布」後，在每台裝置的「選單 → 跨裝置同步」輸入同一組代碼。代碼就像密碼：只有知道代碼的人能讀寫。選單顯示「同步代碼沒有權限」時，代表規則還沒加或代碼打錯。
+
+### AI 教練唯讀同步（讓 ChatGPT 自己讀進度）
+
+讓自訂 GPT 隨時讀最新的學習進度，不用每天複製提示詞。網站會把進度整理成一份「教練快照」，放在 Firestore 的 `coach/{唯讀金鑰}`：
+
+- **唯讀**：任何人知道完整網址只能讀那一份；不能列出其他快照；只有你登入的 Google 帳號能寫入或刪除。跟同步代碼完全分開，`quest/` 的規則和同步都不受影響。
+- **只放白名單欄位**：任務進度、公司驗收倒數、每日計畫與狀態、匯入紀錄、記憶殿堂摘要、錯題、學習偏好。真實 PR 連結、Mentor 名字、練功場程式碼、筆記和解釋全文、同步代碼都不放；公司工作紀錄預設只放日期和相關任務 id（可以在卡片打開文字）。發布前會再檢查一次，出現網址、Email 或密鑰就不發布。
+- **更新時機**：開著網站、有登入時，進度變動後最多 1 分鐘發布一次；也可以按「立即更新」。快照裡有 `generatedAt`，GPT 會知道資料有多新。
+- **撤銷**：「重新產生網址」會刪掉舊快照、換新金鑰，舊網址立刻失效（記得更新自訂 GPT 的 Schema）；「停用並刪除快照」會整個關掉。
+- **費用**：Firestore 免費方案（每天 5 萬次讀取、2 萬次寫入）就夠用。
+
+第一次設定（只要做一次）：
+
+1. Firebase 主控台 → **Authentication** → 開始使用 → 登入方式 → 啟用 **Google**。
+2. Authentication → 設定 → **授權網域**，加上 `timern0803.github.io`。
+3. 打開 GitHub Pages 版網站 → 選單 →「AI 教練唯讀同步」→ **用 Google 登入**。卡片會顯示你的 UID 和一段 Firestore 規則。
+4. Firebase 主控台 → Firestore Database → **規則**，把那段規則加在 `match /databases/{database}/documents {` 裡面（原本的 `quest` 規則保留），按「發布」。規則長這樣：
+
+   ```
+   match /coach/{token} {
+     allow get: if token.size() >= 32;
+     allow list: if false;
+     allow create, update: if request.auth != null && request.auth.uid == "你的 UID"
+       && request.resource.data.json is string && request.resource.data.json.size() < 200000;
+     allow delete: if request.auth != null && request.auth.uid == "你的 UID";
+   }
+   ```
+
+5. 回到網站按「開啟並產生唯讀網址」。可以把網址貼到瀏覽器確認讀得到。
+6. ChatGPT（需要 Plus 以上）→ 我的 GPT → 建立 GPT → 設定：按卡片的「自訂 GPT 設定」，把「指示」貼進 Instructions；「建立新動作」→ 驗證選「無」→ 把 Schema 貼進去。**分享設定選「只有我」**，因為 Schema 裡有唯讀金鑰。之後在這個 GPT 裡問「看一下我的進度，幫我排明天」就會自動讀取。
+
+限制：GPT 只有在你跟它對話時才會讀；快照是最後一次在任何裝置打開網站（並登入）時的狀態；GPT 的回覆一樣用「規劃 → 貼回 GPT 的回覆」匯入網站，它沒辦法直接改你的存檔。在 claude.ai 上打開網站時不能用這個功能。
 
 ### 請 GPT 排學習計畫
 

@@ -6,6 +6,7 @@ function commit(before){
   memSync(st, today());   // 新通過的小測驗加入複習排程、重算熟練度
   st.updatedAt = Date.now();
   saveLocal(); scheduleRemote();
+  if (typeof coachSchedule === "function") coachSchedule();   // AI 教練快照（有開、有登入才會發布）
   var after = stats();
   var b0 = earnedBadges(before), b1 = earnedBadges(after);
   var fresh = BADGES.filter(function(b){ return b1[b.id] && !b0[b.id]; });
@@ -294,6 +295,7 @@ function attachCloud(ref, okState){
 sweepAutoComplete();
 if (memSync(st, today())) saveLocal();
 render();
+if (typeof coachInit === "function") coachInit();
 setView(validView(location.hash.slice(1)) ? location.hash.slice(1) : "world", true);
 renderSoundBtn();
 document.getElementById("music-vol").value = Math.round(musicVol * 100);

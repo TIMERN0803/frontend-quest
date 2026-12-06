@@ -1,0 +1,252 @@
+/* AI 教練唯讀同步：把學習進度整理成一份「教練快照」，發布到 Firestore 的 coach/{唯讀金鑰}，
+   讓 ChatGPT（自訂 GPT 的 Action）用 HTTPS 讀取。
+   - 跟原本的同步代碼完全分開：quest/{同步代碼} 照舊讀寫；coach/{金鑰} 任何人知道金鑰只能讀，
+     只有登入的 Google 帳號（Firestore 規則寫死的 UID）能寫入或刪除。
+   - 快照只放白名單裡的欄位：真實 PR 連結、Mentor 名字、程式碼、筆記和解釋全文、同步代碼都不會出現；
+     公司工作紀錄的文字預設不放（st.coach.co 打開才放，而且一樣過隱私檢查）。
+   - 撤銷：刪掉舊的快照文件，換一把新金鑰重新發布，舊網址立刻失效。
+   要在 gpt-plan.js 之後、main.js 之前載入。 */
+"use strict";
+
+var COACH_MIN_GAP = 60000;   // 兩次發布至少隔 1 分鐘
+var coachUI = {user:null, err:"", busy:false, preview:false, gpt:false, last:"", lastAt:0, timer:null, mods:null, uidNeeded:false};
+
+/* ---------- 快照內容 ---------- */
+function coachQuests(){
+  var out = [];
+  STAGES.forEach(function(sg, si){ sg.quests.forEach(function(q){
+    var me = metaOf(q.id), o = {id:q.id, t:q.t, area:si, pri:me.pri, min:me.min, due:me.due, req:me.req ? 1 : 0};
+    if (me.pre.length) o.pre = me.pre;
+    if (st.done[q.id]) o.done = st.done[q.id];
+    if (st.quiz[q.id]) o.quiz = st.quiz[q.id];
+    if (WORK[q.id]) o.work = st.work[q.id] ? 1 : 0;
+    var lv = typeof levelOf === "function" ? levelOf(q.id) : 0; if (lv) o.level = lv;
+    if (st.explain && st.explain[q.id] && st.explain[q.id].text) o.explained = st.explain[q.id].date || 1;
+    if (!questOpen(q.id)) o.locked = 1;
+    if (q.track === "company") o.side = 1;
+    out.push(o);
+  }); });
+  return out;
+}
+function coachPlanDay(d){
+  var o = {date:d.date, items:d.items.map(function(it){ var x = {t:coachText(it.t, 80) || "（項目）", min:it.min, s:it.s}; if (it.id) x.id = it.id; return x; })};
+  if (d.focus) o.focus = coachText(d.focus, 60);
+  if (d.rest) o.rest = true;
+  if (d.actual != null) o.actual = d.actual;
+  if (d.note){ var n = coachText(d.note); if (n) o.note = n; }
+  if (st.coach.co && d.co && d.co.length) o.co = d.co.map(function(c){ return coachText(c, 80); }).filter(Boolean);
+  return o;
+}
+function coachSnapshot(opt){
+  opt = opt || {};
+  var now = today(), s = stats(), m = st.mem, g = gptPlan(), D = st.daily, mode = MEM_MODES[(m.settings && m.settings.mode) || "60"] || MEM_MODES["60"];
+  var days = opt.days == null ? 14 : opt.days;
+  var total = 0, done = 0;
+  STAGES.forEach(function(sg){ sg.quests.forEach(function(q){ total++; if (st.done[q.id]) done++; }); });
+  var weak = Object.keys(m.items).filter(function(k){ var it = m.items[k]; return it.masteryLevel <= 1 || it.incorrectCount > it.correctCount; })
+    .sort(function(a, b){ return m.items[a].masteryLevel - m.items[b].masteryLevel; }).slice(0, 15);
+  var lvCount = {}; Object.keys(m.items).forEach(function(k){ var l = m.items[k].masteryLevel; lvCount[l] = (lvCount[l] || 0) + 1; });
+  var wrongKeys = Object.keys(st.wrong || {}), wrongOpen = wrongKeys.filter(function(k){ return st.wrong[k].step < 2; });
+  var byLesson = {}; wrongOpen.forEach(function(k){ var id = k.split(":")[0]; byLesson[id] = (byLesson[id] || 0) + 1; });
+  var ev = gptEvidence(), tl = gptTaskList();
+  var reviewDays = Object.keys(m.days || {}).filter(function(d){ return d >= memAdd(now, -30) && m.days[d] && m.days[d].n > 0; }).sort();
+  var snap = {
+    app:"frontend-quest-coach", schema:COACH_SCHEMA, generatedAt:new Date().toISOString(), today:now, weekday:gptWeekday(now),
+    about:"前端冒險地圖的唯讀學習快照。使用者是 UI/UX 設計師，正在公司新人訓練中學前端。A 軌＝公司新人訓練（上班時間，依公司驗收日和 Mentor 指示，不算個人學習時間）；B 軌＝個人前端學習（平日上班前為主，晚上留給健身與休息）。這份資料只能讀，計畫請用 planFormat 的 JSON 回覆，由使用者貼回網站。",
+    planFormat:'{"mode":"day|week","note":"重點","days":[{"date":"YYYY-MM-DD","focus":"主題","rest":false,"co":["公司訓練提醒（選填）"],"items":[{"id":"任務id或空字串","t":"項目","min":30,"why":"理由"}]}]}',
+    rules:["公司驗收日期不能改，也不能降低驗收標準", "B 軌每天不超過 preferences 的可用分鐘；假日自由安排的日子只排選做", "先排到期複習，再排驗收相關的 P0 和還沒學的前置", "沒完成的項目重新評估優先順序，不要整批補做", "公司已做過的實作（evidence）只排知識驗收（小測驗＋用自己的話解釋），不重複練習", "只用 quests 裡存在的任務 id；複習、錯題、休息類項目 id 用空字串"],
+    preferences:{dailyMinutes:D.min, slot:DAILY_SLOTS[D.slot], weekend:D.weekend === "free" ? "自由安排（不強制）" : "照平日時間", reviewMode:{name:mode.n, reviewMinutes:mode.review, cap:memCap(m)},
+      next14:Array.apply(null, Array(14)).map(function(_, i){ var d = memAdd(now, i), b = dailyBudget(D, d); return {date:d, min:b.min, free:b.free ? 1 : 0}; }),
+      nextAvailable:dailyNextAvail(D, now)},
+    stats:{xp:s.xp, streak:s.streak, bestStreak:s.bestStreak, questsDone:done, questsTotal:total, area:STAGES[currentStage()].name, quizzes:s.quizCount, reviewDays30:reviewDays.length},
+    areas:STAGES.map(function(sg, i){ return {i:i, name:sg.name, state:stageState(i), boss:st.bosses[sg.id] ? st.bosses[sg.id].date || 1 : 0}; }),
+    milestones:MILESTONES.map(function(x){
+      var left = gptMsTasks(x);
+      return {id:x.id, date:x.date, t:x.t, daysLeft:memDiff(now, x.date), accepted:st.accept && st.accept[x.id] ? st.accept[x.id].date || 1 : 0,
+        items:x.items.map(function(it){ var o = {t:it.t, checked:st.checks && st.checks[it.id] ? 1 : 0}; if (it.q) o.quests = it.q; if (it.src) o.src = it.src; return o; }),
+        remainingTasks:left, remainingMinutes:gptMins(left), soft:x.soft || null};
+    }),
+    prStage:st.prFlow && st.prFlow.s ? PR_STEPS[st.prFlow.s].n : PR_STEPS[0].n,
+    nextTasks:{milestoneRelated:tl.must, others:tl.extra, hidden:tl.hidden},
+    quests:coachQuests(),
+    plan:{weekDirection:g && g.week ? {start:g.week.start, note:coachText(g.week.note, 400)} : null, lastNote:g ? coachText(g.note, 400) : "",
+      days:g ? g.days.filter(function(d){ return d.date >= memAdd(now, -days) && d.date <= memAdd(now, days); }).map(coachPlanDay) : [],
+      imports:g && g.hist ? g.hist.slice(0, 10).map(function(h){ return {at:h.at, mode:h.mode, from:h.from, to:h.to, n:h.n}; }) : []},
+    companyLog:Object.keys(st.coLog || {}).filter(function(d){ return d >= memAdd(now, -days); }).sort().map(function(d){
+      var e = st.coLog[d], o = {date:d};
+      if (e.ev.length) o.relatedTasks = e.ev;
+      if (st.coach.co){ ["did", "issue", "fb", "next"].forEach(function(k){ var t = coachText(e[k]); if (t) o[k] = t; }); }
+      return o;
+    }),
+    companyLogText:st.coach.co ? "included" : "excluded",
+    evidence:Object.keys(ev).map(function(id){ return {id:id, date:ev[id], recognized:gptEvidenceOk(id) ? 1 : 0}; }),
+    memory:{items:Object.keys(m.items).length, byLevel:lvCount, dueToday:memUpcoming(m, now, 1)[0].n, next7:memUpcoming(m, now, 7),
+      weak:weak.map(function(k){ var it = m.items[k]; return {id:k, t:gptQuestTitle(k) || k, level:it.masteryLevel, right:it.correctCount, wrong:it.incorrectCount, next:it.nextReviewAt}; }),
+      abyssOpen:memOpenAbyss(m).map(function(e){ var a = m.abyss[e]; return {id:a.kid, type:a.t}; }).slice(0, 30),
+      notes:Object.keys(m.notes || {}).length,
+      trials:Object.keys(m.trials || {}).sort().slice(-4).map(function(w){ return {week:w, done:m.trials[w] && m.trials[w].end ? 1 : 0}; }),
+      reviewDays:reviewDays},
+    mistakes:{open:wrongOpen.length, dueToday:typeof dueReviews === "function" ? dueReviews().length : 0, total:wrongKeys.length, byLesson:byLesson}
+  };
+  return snap;
+}
+/* 轉成 JSON：太大就縮小計畫範圍；最後檢查有沒有漏出去的東西。回傳 {json, bytes, leaks} */
+function coachBuild(){
+  var days = 14, json;
+  for (;;){
+    json = JSON.stringify(coachSnapshot({days:days}));
+    if (new Blob([json]).size <= COACH_MAX_BYTES || days <= 3) break;
+    days = Math.floor(days / 2);
+  }
+  return {json:json, bytes:new Blob([json]).size, leaks:coachLeaks(json, [fbCode(), st.coach.token])};
+}
+function coachUrl(t){ return "https://firestore.googleapis.com/v1/projects/" + FB_CONFIG.projectId + "/databases/(default)/documents/coach/" + (t || st.coach.token); }
+
+/* ---------- 給自訂 GPT 的設定 ---------- */
+function coachOpenApi(){
+  var p = {}; p["/" + st.coach.token] = {get:{operationId:"getLearningSnapshot", summary:"讀取最新的前端學習進度快照（唯讀）",
+    description:"回傳 Firestore 文件。學習進度在 fields.json.stringValue（一段 JSON 字串），fields.updatedAt.stringValue 是發布時間。",
+    responses:{"200":{description:"學習進度快照", content:{"application/json":{schema:{type:"object", properties:{fields:{type:"object", properties:{
+      json:{type:"object", properties:{stringValue:{type:"string", description:"學習進度快照（JSON 字串）"}}},
+      updatedAt:{type:"object", properties:{stringValue:{type:"string"}}}}}}}}}},
+      "404":{description:"快照不存在（金鑰已撤銷或還沒發布）"}}}};
+  return JSON.stringify({openapi:"3.1.0", info:{title:"Frontend Quest Coach（唯讀）", version:"1.0.0", description:"前端冒險地圖的唯讀學習進度。只有 GET。"},
+    servers:[{url:"https://firestore.googleapis.com/v1/projects/" + FB_CONFIG.projectId + "/databases/(default)/documents/coach"}], paths:p}, null, 2);
+}
+function coachInstructions(){
+  return [
+    "你是我的長期前端學習教練。我是 UI/UX 設計師，正在公司新人訓練（A 軌，上班時間）中，並在上班前自學前端（B 軌）。",
+    "",
+    "每次我問到學習進度、今天或明天要學什麼、排計畫、複習或驗收準備時，先呼叫 getLearningSnapshot 讀最新快照：把 fields.json.stringValue 當 JSON 解析。",
+    "- 先看 generatedAt：超過 24 小時就提醒我打開網站更新快照，但仍然可以用舊資料回答。",
+    "- 依快照的 rules、milestones（公司驗收）、preferences（每天可用時間、假日、下一次可用時間）、plan（最近的計畫和狀態）、memory 和 mistakes（到期複習、弱點、錯題）、evidence（公司已做過的實作）規劃。",
+    "- 公司驗收日期不能改，也不能降低任務或驗收標準。沒完成的項目重新評估，不要整批補做。",
+    "- 要給我新的計畫時，最後附上一段 ```json 區塊，格式照快照的 planFormat，只用 quests 裡存在的任務 id。我會把整段回覆貼回網站匯入。",
+    "- 這個介面只能讀，你沒辦法改我的存檔；不要叫我提供同步代碼或公司內部資料。",
+    "- 用繁體中文回答，簡潔、具體，先講結論。"
+  ].join("\n");
+}
+
+/* ---------- Firebase：登入、發布、刪除 ---------- */
+function coachLoad(){
+  if (coachUI.mods) return coachUI.mods;
+  coachUI.mods = fbLoad().then(function(m){
+    return import("https://www.gstatic.com/firebasejs/" + FB_V + "/firebase-auth.js").then(function(A){
+      var auth = A.getAuth(m.app);
+      A.onAuthStateChanged(auth, function(u){ coachUI.user = u ? {uid:u.uid, email:u.email || ""} : null; renderCoachCard(); if (u) coachSchedule(); });
+      return {F:m.F, db:m.db, A:A, auth:auth};
+    });
+  });
+  coachUI.mods.catch(function(){ coachUI.mods = null; });
+  return coachUI.mods;
+}
+function coachErr(e){
+  var c = e && e.code || "";
+  if (c === "permission-denied") return "Firestore 規則還沒加，或 UID 不對（看下面的「Firestore 規則」）。";
+  if (/popup-blocked|popup-closed|cancelled-popup/.test(c)) return "登入視窗被擋或被關掉了，請再按一次「用 Google 登入」。";
+  if (c === "auth/unauthorized-domain") return "這個網域還沒加到 Firebase Authentication 的授權網域。";
+  if (c === "auth/operation-not-allowed") return "Firebase Authentication 還沒啟用 Google 登入。";
+  return "連不上 Firebase（" + (c || (e && e.message) || "未知錯誤") + "）";
+}
+function coachSignIn(){
+  coachUI.err = ""; coachUI.busy = true; renderCoachCard();
+  return coachLoad().then(function(M){ return M.A.signInWithPopup(M.auth, new M.A.GoogleAuthProvider()); })
+    .then(function(){ coachUI.busy = false; renderCoachCard(); }, function(e){ coachUI.busy = false; coachUI.err = coachErr(e); renderCoachCard(); });
+}
+function coachSignOut(){ coachLoad().then(function(M){ return M.A.signOut(M.auth); }); }
+/* 發布：force 時不等間隔、內容沒變也寫 */
+function coachPublish(force){
+  if (!st.coach.on || !st.coach.token || !coachUI.user) return Promise.resolve(false);
+  var b = coachBuild();
+  if (b.leaks.length){ coachUI.err = "快照裡出現了" + b.leaks.join("、") + "，為了安全這次不發布。請檢查計畫或紀錄的文字。"; renderCoachCard(); return Promise.resolve(false); }
+  var key = b.json.replace(/"generatedAt":"[^"]*",/, "");
+  if (!force && key === coachUI.last) return Promise.resolve(false);
+  var token = st.coach.token;
+  coachUI.busy = true;
+  return coachLoad().then(function(M){
+    return M.F.setDoc(M.F.doc(M.db, "coach", token), {json:b.json, updatedAt:new Date().toISOString(), schema:COACH_SCHEMA});
+  }).then(function(){
+    coachUI.busy = false; coachUI.err = ""; coachUI.last = key; coachUI.lastAt = Date.now();
+    st.coach.at = new Date().toISOString(); saveLocal(); renderCoachCard(); return true;
+  }, function(e){ coachUI.busy = false; coachUI.err = coachErr(e); renderCoachCard(); return false; });
+}
+function coachDelete(token){
+  return coachLoad().then(function(M){ return M.F.deleteDoc(M.F.doc(M.db, "coach", token)); });
+}
+/* 進度有變動時呼叫（main.js 的 commit）：至少隔 COACH_MIN_GAP 才寫一次 */
+function coachSchedule(){
+  if (!st.coach || !st.coach.on || !coachUI.user) return;
+  clearTimeout(coachUI.timer);
+  var wait = Math.max(3000, COACH_MIN_GAP - (Date.now() - coachUI.lastAt));
+  coachUI.timer = setTimeout(function(){ coachPublish(false); }, wait);
+}
+/* 開網站時：教練同步有開就載入登入狀態（已登入會自動發布一次） */
+function coachInit(){ if (!onClaude() && st.coach && st.coach.on) coachLoad().catch(function(){}); }
+
+/* ---------- 選單卡片 ---------- */
+function renderCoachCard(){
+  var el = document.getElementById("coachsync"); if (!el) return;
+  if (onClaude()){ el.innerHTML = '<p class="hint">AI 教練唯讀同步要在 GitHub Pages 版的網站設定（需要用 Google 登入）。</p>'; return; }
+  var C = st.coach, U = coachUI.user, html = '<p class="hint">讓 ChatGPT（自訂 GPT）用唯讀網址讀你最新的學習進度，不用每天複製提示詞。跟同步代碼分開：唯讀網址只能讀，改不了、也刪不掉你的存檔。公司工作紀錄的文字預設不放、真實 PR 連結、Mentor 名字、程式碼和筆記全文一律不放。</p>';
+  if (!U){
+    html += '<div class="row"><button class="btn small" data-act="coach-login"' + (coachUI.busy ? " disabled" : "") + '>用 Google 登入</button></div>' +
+      '<p class="hint">只有「發布快照」需要登入，同步和學習都不用。第一次使用要先在 Firebase 主控台設定（README「AI 教練唯讀同步」）。</p>';
+  } else {
+    html += '<p class="hint">已登入：' + esc(U.email || "Google 帳號") + ' <button class="linkbtn" data-act="coach-logout">登出</button></p>' +
+      '<details class="lv-more"' + (coachUI.err && /規則|UID/.test(coachUI.err) ? " open" : "") + '><summary>Firestore 規則（你的 UID：' + esc(U.uid) + '）</summary><p class="hint">加在 Firebase 主控台 → Firestore Database → 規則，原本的 quest 規則不要動：</p><textarea class="gpt-ta" id="coach-rules" readonly aria-label="Firestore 規則">' + esc(coachRules(U.uid)) + '</textarea><div class="row"><button class="btn ghost small" data-act="coach-copy" data-t="coach-rules">複製規則</button></div></details>';
+    if (!C.on){
+      html += '<div class="row"><button class="btn small" data-act="coach-on"' + (coachUI.busy ? " disabled" : "") + '>開啟並產生唯讀網址</button></div>';
+    } else {
+      var b = coachBuild();
+      html += '<p class="hint">狀態：' + (coachUI.busy ? "發布中…" : C.at ? "最後發布 " + esc(C.at.replace("T", " ").slice(0, 16)) : "還沒發布") + ' · 快照 ' + Math.round(b.bytes / 1024) + ' KB</p>' +
+        '<label class="hint" for="coach-url">唯讀網址（像密碼一樣保管，不要公開）</label><input class="mem-text" id="coach-url" readonly value="' + esc(coachUrl()) + '">' +
+        '<div class="row"><button class="btn small" data-act="coach-push"' + (coachUI.busy ? " disabled" : "") + '>立即更新</button><button class="btn ghost small" data-act="coach-copy" data-t="coach-url">複製網址</button><button class="btn ghost small" data-act="coach-preview" aria-pressed="' + coachUI.preview + '">預覽快照</button><button class="btn ghost small" data-act="coach-gpt" aria-pressed="' + coachUI.gpt + '">自訂 GPT 設定</button></div>' +
+        '<label class="ck"><input type="checkbox" id="coach-co"' + (C.co ? " checked" : "") + '> <span>包含公司工作紀錄的文字（進度、問題、Mentor 回饋、下一步）。關掉時只放日期和相關任務 id</span></label>' +
+        (coachUI.preview ? '<textarea class="gpt-ta" id="coach-json" readonly aria-label="快照內容">' + esc(JSON.stringify(JSON.parse(b.json), null, 1)) + '</textarea>' : "") +
+        (coachUI.gpt ? '<p class="hint">ChatGPT → 我的 GPT → 建立 GPT → 設定：把「指示」貼進 Instructions；「新增動作」→ 驗證選「無」→ 把 Schema 貼進去。分享設定選「只有我」，因為 Schema 裡有唯讀金鑰。</p>' +
+          '<label class="hint" for="coach-inst">指示（Instructions）</label><textarea class="gpt-ta" id="coach-inst" readonly>' + esc(coachInstructions()) + '</textarea><div class="row"><button class="btn ghost small" data-act="coach-copy" data-t="coach-inst">複製指示</button></div>' +
+          '<label class="hint" for="coach-schema">動作的 Schema（OpenAPI）</label><textarea class="gpt-ta" id="coach-schema" readonly>' + esc(coachOpenApi()) + '</textarea><div class="row"><button class="btn ghost small" data-act="coach-copy" data-t="coach-schema">複製 Schema</button></div>' : "") +
+        '<div class="row"><button class="linkbtn" data-act="coach-rotate">重新產生網址（舊網址立刻失效）</button><button class="linkbtn" data-act="coach-off">停用並刪除快照</button></div>';
+    }
+  }
+  if (coachUI.err) html += '<p class="hint gpt-err" role="alert">' + esc(coachUI.err) + '</p>';
+  el.innerHTML = html;
+}
+function coachRules(uid){
+  return "match /coach/{token} {\n  allow get: if token.size() >= 32;\n  allow list: if false;\n  allow create, update: if request.auth != null && request.auth.uid == \"" + uid + "\"\n    && request.resource.data.json is string && request.resource.data.json.size() < 200000;\n  allow delete: if request.auth != null && request.auth.uid == \"" + uid + "\";\n}";
+}
+
+/* ---------- 按鈕 ---------- */
+document.addEventListener("change", function(e){
+  if (e.target && e.target.id === "coach-co"){ var before = stats(); st.coach.co = e.target.checked; commit(before); coachPublish(true); }
+});
+document.addEventListener("click", function(e){
+  var el = e.target.closest("[data-act]"); if (!el || el.disabled) return;
+  var act = el.getAttribute("data-act"), before;
+  if (act === "coach-login"){ coachSignIn(); return; }
+  if (act === "coach-logout"){ coachSignOut(); return; }
+  if (act === "coach-preview"){ coachUI.preview = !coachUI.preview; renderCoachCard(); return; }
+  if (act === "coach-gpt"){ coachUI.gpt = !coachUI.gpt; renderCoachCard(); return; }
+  if (act === "coach-copy"){
+    var ta = document.getElementById(el.getAttribute("data-t")); if (!ta) return;
+    var manual = function(){ ta.focus(); ta.select(); toast("請按 Ctrl+C（Mac 按 Cmd+C）複製"); };
+    try { navigator.clipboard.writeText(ta.value).then(function(){ toast("已複製"); }, manual); } catch(err){ manual(); }
+    return;
+  }
+  if (act === "coach-on"){
+    before = stats(); st.coach.on = true; if (!st.coach.token) st.coach.token = coachNewToken(); commit(before);
+    coachPublish(true).then(function(ok){ if (ok) toast("唯讀網址已建立"); }); return;
+  }
+  if (act === "coach-push"){ coachPublish(true).then(function(ok){ if (ok) toast("快照已更新"); }); return; }
+  if (act === "coach-rotate" || act === "coach-off"){
+    var old = st.coach.token;
+    coachUI.busy = true; renderCoachCard();
+    (old ? coachDelete(old) : Promise.resolve()).then(function(){
+      before = stats(); coachUI.last = ""; coachUI.busy = false; coachUI.err = "";
+      if (act === "coach-off"){ st.coach = coachBlank(); commit(before); toast("已停用，快照已刪除"); return; }
+      st.coach.token = coachNewToken(); st.coach.at = ""; commit(before);
+      return coachPublish(true).then(function(ok){ toast(ok ? "已換成新網址，記得更新自訂 GPT 的 Schema" : "舊網址已失效，新網址還沒發布成功"); });
+    }, function(err){ coachUI.busy = false; coachUI.err = "舊的快照刪不掉，網址沒有換：" + coachErr(err); renderCoachCard(); });
+    return;
+  }
+});
