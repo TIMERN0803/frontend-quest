@@ -29,7 +29,7 @@ function fbLoad(){
   fbMods = Promise.all([import(base + "firebase-app.js"), import(base + "firebase-firestore.js")]).then(function(r){
     var A = r[0], F = r[1], app = A.initializeApp(FB_CONFIG, "frontend-quest"), db;
     try { db = F.initializeFirestore(app, {localCache: F.persistentLocalCache()}); } catch(e){ db = F.getFirestore(app); }
-    return {F:F, db:db};
+    return {F:F, db:db, app:app};
   });
   fbMods.catch(function(){ fbMods = null; });
   return fbMods;

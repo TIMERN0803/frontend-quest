@@ -547,4 +547,8 @@ pre, code, textarea, .code, .term, input[type="text"] { font-variant-ligatures: 
 .gpt-week{display:grid;gap:12px;margin:8px 0}
 .gpt-week h4{margin:0 0 6px;font-size:14px}
 .gpt-err{color:var(--red,#c0392b)}
-#dlg-box .row,#gptplan .row,#cloudsync .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:8px 0}
+#dlg-box .row,#gptplan .row,#cloudsync .row,#coachsync .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:8px 0}
+#coachsync{display:flex;flex-direction:column;gap:8px}
+#coachsync .row{margin:2px 0}
+#coachsync .gpt-ta{min-height:110px}
+#coach-url{width:100%;box-sizing:border-box;font-family:var(--font-mono);font-size:12px}

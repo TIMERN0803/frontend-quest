@@ -5,7 +5,7 @@ const fs = require("fs"), vm = require("vm"), path = require("path");
 const ROOT = path.resolve(__dirname, "..");
 const ctx = {console, Math, Date, JSON};
 vm.createContext(ctx);
-for (const f of ["memory-core", "daily-core"]) {
+for (const f of ["memory-core", "daily-core", "coach-core"]) {
   const src = fs.readFileSync(path.join(ROOT, "js", f + ".js"), "utf8").replace(/"use strict";/, "");
   vm.runInContext(src + "\n;" + (src.match(/^(?:var|function) (\w+)/gm) || []).map(l => { const n = l.split(/\s+/)[1]; return "globalThis." + n + "=" + n + ";"; }).join(""), ctx);
 }
@@ -113,6 +113,16 @@ console.log("\n[5] 公司紀錄與隱私");
   bad('<button class="x">', "程式碼");
   bad("password: abc", "密碼");
   ok(["完成按鈕元件盤點", "PR 說明要補測試步驟", "Mentor 說 12/24 前送審", "token 命名用 semantic", "v-model 的用法還不熟", "看了 3 個元件"].every(t => !C.privacyIssues(t).length), "一般的工作摘要不會被誤擋");
+}
+
+console.log("\n[6] AI 教練唯讀同步");
+{
+  const tk = C.coachNewToken(k => Array.from({length:k}, (_, i) => i * 10));
+  ok(tk.length === 32 && /^[A-Za-z0-9_-]+$/.test(tk) && tk === C.coachNewToken(k => Array.from({length:k}, (_, i) => i * 10)), "金鑰：32 個 base64url 字元（同樣的亂數得到同樣的結果）");
+  ok(C.coachNormalize({on:true, token:tk, co:true}).on && !C.coachNormalize({on:true, token:"abc"}).on && !C.coachNormalize(null).on && !C.coachNormalize({token:tk}).on, "沒有合格金鑰或沒打開就是關閉");
+  ok(!C.coachNormalize({on:true, token:tk}).co, "工作紀錄文字預設不放");
+  ok(C.coachText("看 https://x.example/pr/1") === "" && C.coachText("v-model 還不熟") === "v-model 還不熟" && C.coachText("x".repeat(300)).length === 200, "自由文字：有網址整段拿掉，太長截斷");
+  ok(C.coachLeaks('{"a":"https://x"}').length && C.coachLeaks('{"a":"me@x.com"}').length && C.coachLeaks('{"a":"mysecretcode"}', ["mysecretcode"]).length && !C.coachLeaks('{"a":"ok"}', ["mysecretcode", "abc"]).length, "外流檢查：網址、Email、密鑰");
 }
 
 console.log("\n" + n + " 項，" + (fails ? fails + " 項失敗" : "全部通過"));

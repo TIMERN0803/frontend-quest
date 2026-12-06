@@ -47,11 +47,12 @@ var BADGES = [
      升級前會把原本的存檔另外備份一份（frontend-quest-backup），可以在「選單 → 存檔備份」還原。
    v4（雙軌學習與滾動式排程）：多了 daily（B 軌每天可用時間）、coLog（A 軌每日工作紀錄），
      gpt 從「整份取代」改成 v2（保留過去、按日期更新），結構見 daily-core.js。舊的 gpt 會直接轉換，日期和完成狀態都保留。
+     之後新增 coach（AI 教練唯讀同步的開關和唯讀金鑰，結構見 coach-core.js）；沒有這個欄位的存檔就是「關閉」，不用升級版本。
    存檔 key 不變（frontend-quest-log-v1），不認得的欄位也會原樣保留，舊版網站讀到新存檔不會壞。 */
 var LS_KEY = "frontend-quest-log-v1";
 var SAVE_VER = 4;
 var OBJ_FIELDS = ["done","bosses","mini","quiz","chest","work","guide","pr","skip","level","explain","accept","checks","wrong"];
-function blank(){ var b = {v:SAVE_VER, updatedAt:0, prFlow:null, plan3:"", mem:memBlank(), daily:dailyBlank(), coLog:{}, gpt:null}; OBJ_FIELDS.forEach(function(k){ b[k] = {}; }); return b; }
+function blank(){ var b = {v:SAVE_VER, updatedAt:0, prFlow:null, plan3:"", mem:memBlank(), daily:dailyBlank(), coLog:{}, gpt:null, coach:coachBlank()}; OBJ_FIELDS.forEach(function(k){ b[k] = {}; }); return b; }
 function isObj(x){ return !!x && typeof x === "object" && !Array.isArray(x); }
 function normalize(x){
   var b = blank();
@@ -65,6 +66,7 @@ function normalize(x){
   b.daily = dailyNormalize(x.daily);   // v3 以前沒有：預設每天 75 分鐘、上班前、假日自由
   b.coLog = coLogNormalize(x.coLog);
   b.gpt = planNormalize(x.gpt);         // 舊版（整份取代）的計畫轉成 v2，日期和完成狀態都保留
+  b.coach = coachNormalize(x.coach);    // AI 教練唯讀同步（沒有就是關閉），結構見 coach-core.js
   migrate(b, typeof x.v === "number" ? x.v : 1);
   b.v = SAVE_VER;
   return b;
