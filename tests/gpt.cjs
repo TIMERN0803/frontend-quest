@@ -30,6 +30,19 @@ module.exports = async () => {
   document.getElementById("fb-code").value = "a b";
   cc.querySelector('[data-act="fb-on"]').click();
   ok(!fbCode() && /4–40/.test(cc.textContent), "代碼格式錯時不會開始同步");
+  /* 備份文字：複製再貼回，進度不變 */
+  st.done.d1 = t; saveLocal(); render();
+  document.querySelector('[data-act="backup-copy"]').click();
+  const txt = document.getElementById("backup-text") && document.getElementById("backup-text").value;
+  ok(txt && JSON.parse(txt).state.done.d1 === t, "複製備份文字會顯示完整存檔");
+  delete st.done.d1; saveLocal(); render();
+  document.querySelector('[data-act="backup-paste"]').click();
+  document.getElementById("backup-in").value = "亂打";
+  document.querySelector('[data-act="backup-paste-go"]').click();
+  ok(!st.done.d1 && /JSON/.test(document.getElementById("backup-msg").textContent), "貼上錯的文字不會還原");
+  document.getElementById("backup-in").value = txt;
+  document.querySelector('[data-act="backup-paste-go"]').click();
+  ok(st.done.d1 === t && !document.getElementById("backup-in"), "貼上備份文字後進度還原");
   st = normalize(JSON.parse(saved)); saveLocal(); render();
   return out;
 };
