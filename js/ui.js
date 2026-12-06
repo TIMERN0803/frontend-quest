@@ -41,7 +41,7 @@ function renderReset(){
 function render(){
   if (selected === null) selected = currentStage();
   var s = stats();
-  renderHUD(s); renderNav(s); renderWorld(s); renderMap(); renderAdventure(); renderCodex(s); renderBadges(s); renderReset(); renderCompany(); renderMemory(); renderBackup();
+  renderHUD(s); renderNav(s); renderWorld(s); renderMap(); renderAdventure(); renderCodex(s); renderBadges(s); renderReset(); renderCompany(); renderMemory(); renderGptCard(); renderBackup(); renderCloudCard();
   refreshLesson(); renderDlg(); renderWorkResult(); renderMusicUI();
 }
 
@@ -334,6 +334,7 @@ function renderDlg(){
   if (dlgState.t === "skip"){ renderSkipDlg(box, closeBtn); return; }
   if (dlgState.t === "review"){ renderReviewDlg(box, closeBtn); return; }
   if (dlgState.t === "mem"){ renderMemDlg(box, closeBtn); return; }
+  if (dlgState.t === "gpt"){ renderGptDlg(box, closeBtn); return; }
   if (dlgState.t === "q"){
     var id = dlgState.id, info = QUEST_INDEX[id], q = info.q, L = LESSONS[id], si = info.stage, sst = questOpen(id) ? "open" : "locked", stageOpen = stageState(si) === "open" || q.track === "company";
     var passed = !!st.quiz[id], done = !!st.done[id];
