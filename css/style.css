@@ -524,7 +524,23 @@ pre, code, textarea, .code, .term, input[type="text"] { font-variant-ligatures: 
 .file-btn{position:relative;overflow:hidden}
 .file-btn input{position:absolute;inset:0;opacity:0;cursor:pointer}
 /* GPT 學習規劃 */
-.gpt-list li{grid-template-columns:28px 1fr}
+.gpt-list li{grid-template-columns:28px 1fr auto}
+.gpt-list .txt{min-width:0;overflow-wrap:anywhere}
+.gpt-st{font:inherit;font-size:12px;padding:2px 4px;border:2px solid var(--edge);background:var(--sunken);color:inherit;max-width:6.5em}
+.gpt-list li.s-stuck .txt{color:var(--red,#c0392b)}
+.gpt-list li.s-later .txt,.gpt-list li.s-rest .txt{color:var(--muted)}
+.gpt-why{display:block;font-size:12px}
+.gpt-h{margin:12px 0 6px;font-size:14px}
+.gpt-ms{margin:0 0 4px;font-size:14px}
+.co-list{margin:0;padding-left:20px;font-size:14px;display:flex;flex-direction:column;gap:2px}
+.gpt-day.is-today h4{color:var(--gold)}
+.gpt-warn{font-size:13px}
+.gpt-pvl{margin:0;padding-left:20px;font-size:14px;display:flex;flex-direction:column;gap:2px}
+.seg{display:flex;flex-wrap:wrap;gap:8px}
+.seg .btn[aria-pressed="true"]{background:var(--gold);color:var(--gold-ink)}
+.rp-grid{display:grid;gap:6px}
+.rp-grid textarea,.rp-grid input,#gpt-start,#gpt-avail,#rp-date{font:inherit;font-size:14px;padding:6px 8px;border:3px solid var(--edge);background:var(--sunken);color:inherit;box-sizing:border-box;width:100%}
+#gpt-start,#gpt-avail,#rp-date{width:auto}
 .gpt-check{background:none;border:0;padding:3px;display:grid;place-items:center;cursor:pointer}
 .gpt-check:focus-visible{outline:3px solid var(--sky);outline-offset:1px}
 .gpt-ta{width:100%;min-height:140px;box-sizing:border-box;font:13px/1.5 ui-monospace,Menlo,Consolas,monospace;padding:10px;border:3px solid var(--edge);background:var(--sunken);color:inherit;resize:vertical}

@@ -45,11 +45,13 @@ var BADGES = [
      plan3   第三個月方案（"A"／"B"，Mentor 確認前只是暫定）
    v3（記憶殿堂）：多了 mem（結構見 memory-core.js 和 learning-roadmap.md），其他欄位完全不動。
      升級前會把原本的存檔另外備份一份（frontend-quest-backup），可以在「選單 → 存檔備份」還原。
+   v4（雙軌學習與滾動式排程）：多了 daily（B 軌每天可用時間）、coLog（A 軌每日工作紀錄），
+     gpt 從「整份取代」改成 v2（保留過去、按日期更新），結構見 daily-core.js。舊的 gpt 會直接轉換，日期和完成狀態都保留。
    存檔 key 不變（frontend-quest-log-v1），不認得的欄位也會原樣保留，舊版網站讀到新存檔不會壞。 */
 var LS_KEY = "frontend-quest-log-v1";
-var SAVE_VER = 3;
+var SAVE_VER = 4;
 var OBJ_FIELDS = ["done","bosses","mini","quiz","chest","work","guide","pr","skip","level","explain","accept","checks","wrong"];
-function blank(){ var b = {v:SAVE_VER, updatedAt:0, prFlow:null, plan3:"", mem:memBlank()}; OBJ_FIELDS.forEach(function(k){ b[k] = {}; }); return b; }
+function blank(){ var b = {v:SAVE_VER, updatedAt:0, prFlow:null, plan3:"", mem:memBlank(), daily:dailyBlank(), coLog:{}, gpt:null}; OBJ_FIELDS.forEach(function(k){ b[k] = {}; }); return b; }
 function isObj(x){ return !!x && typeof x === "object" && !Array.isArray(x); }
 function normalize(x){
   var b = blank();
@@ -60,6 +62,9 @@ function normalize(x){
   b.plan3 = (x.plan3 === "A" || x.plan3 === "B") ? x.plan3 : "";
   b.prFlow = isObj(x.prFlow) ? x.prFlow : null;
   b.mem = memNormalize(x.mem);   // v2 以前沒有 mem：給一份空的，排程由 memSync() 依小測驗紀錄補上
+  b.daily = dailyNormalize(x.daily);   // v3 以前沒有：預設每天 75 分鐘、上班前、假日自由
+  b.coLog = coLogNormalize(x.coLog);
+  b.gpt = planNormalize(x.gpt);         // 舊版（整份取代）的計畫轉成 v2，日期和完成狀態都保留
   migrate(b, typeof x.v === "number" ? x.v : 1);
   b.v = SAVE_VER;
   return b;
@@ -86,19 +91,20 @@ function loadLocal(){
     return normalize(x);
   } catch(e){ return blank(); }
 }
-/* 自動備份：存檔格式升級前、從備份還原前，把原本的存檔留一份（最多 3 份），選單裡可以還原 */
+/* 自動備份：存檔格式升級前、從備份還原前、匯入 GPT 計畫前，把原本的存檔留一份（最多 5 份），選單裡可以還原 */
 var BACKUP_KEY = "frontend-quest-backup";
+var BACKUP_MAX = 5;
 function listBackups(){ try { var a = JSON.parse(localStorage.getItem(BACKUP_KEY) || "[]"); return Array.isArray(a) ? a.filter(function(b){ return b && typeof b.raw === "string"; }) : []; } catch(e){ return []; } }
 function backupRaw(raw, note){
   try {
     var a = listBackups();
     if (a.length && a[0].raw === raw) return;
     a.unshift({at:new Date().toISOString(), note:note || "", raw:raw});
-    localStorage.setItem(BACKUP_KEY, JSON.stringify(a.slice(0, 3)));
+    localStorage.setItem(BACKUP_KEY, JSON.stringify(a.slice(0, BACKUP_MAX)));
   } catch(e){}
 }
 function saveLocal(){ try { localStorage.setItem(LS_KEY, JSON.stringify(st)); } catch(e){} }
-function hasProgress(x){ return OBJ_FIELDS.some(function(k){ return x[k] && Object.keys(x[k]).length > 0; }) || !!x.prFlow || !!x.plan3 || memHasData(x.mem); }
+function hasProgress(x){ return OBJ_FIELDS.some(function(k){ return x[k] && Object.keys(x[k]).length > 0; }) || !!x.prFlow || !!x.plan3 || memHasData(x.mem) || (isObj(x.coLog) && Object.keys(x.coLog).length > 0) || (isObj(x.gpt) && Array.isArray(x.gpt.days) && x.gpt.days.length > 0); }
 
 var st = loadLocal();
 var selected = null;

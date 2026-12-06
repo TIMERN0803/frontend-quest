@@ -225,7 +225,7 @@ module.exports.afterLoad = function(){
   const raw = JSON.parse(localStorage.getItem("frontend-quest-log-v1") || "{}");
   const s = stats();
   return [
-    [st.v === 3, "存檔升級成 v3（記憶殿堂）"],
+    [st.v === SAVE_VER && SAVE_VER >= 4, "存檔升級成 v" + SAVE_VER + "（記憶殿堂、雙軌學習）"],
     [s.xp === 4555, "升級前後 XP 一樣（4555，目前 " + s.xp + "）"],
     [Object.keys(st.done).length === 51, "51 個已完成任務都還在（目前 " + Object.keys(st.done).length + "）"],
     [["lv0","lv1","lv2","lv3","lv4","lv5"].every(id => st.bosses[id]), "Lv0–Lv5 的 Boss 紀錄都還在"],
@@ -234,7 +234,8 @@ module.exports.afterLoad = function(){
     [!!st.futureField && st.futureField.keep === true, "不認得的欄位被保留"],
     [st.prFlow && st.prFlow.s === 3 && st.prFlow.url === "https://git.example.com/ds/pull/12", "舊的 PR 連結帶進正式 PR 進度，停在「已送出 PR」"],
     [levelOf("p8") < 5 && Object.keys(st.accept).length === 0, "有 PR 連結不會自動變成正式驗收"],
-    [raw.v >= 1 && raw.v <= 3, "localStorage 的 key 沒變"],
+    [raw.v >= 1 && raw.v <= SAVE_VER, "localStorage 的 key 沒變"],
+    [st.daily.min === 75 && st.daily.weekend === "free" && isObj(st.coLog) && st.gpt === null, "舊存檔補上雙軌預設：每天 75 分鐘、假日自由、沒有計畫"],
     [(() => { const load = {}; Object.values(st.mem.items).forEach(it => load[it.nextReviewAt] = (load[it.nextReviewAt] || 0) + 1); return Object.keys(st.mem.items).length === 51 && Math.max.apply(null, Object.values(load)) <= Math.ceil(memCap(st.mem) / 2); })(), "記憶殿堂：51 個已學過的知識點分散排程，每天最多上限的一半，不會一次全部到期"]
   ];
 };
