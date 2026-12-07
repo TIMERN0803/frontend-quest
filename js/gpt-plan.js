@@ -25,14 +25,39 @@ function gptQuestStatus(id){
   if (WORK[id]) s.push(st.work[id] ? "練功場已合格" : "練功場未做");
   return s.join("、") || "未開始";
 }
-/* 接下來可以做的任務：已開放、沒完成；P0 → P1 → P2，同優先看對應驗收日 */
+/* ---------- 自主學習階段（規則在 phase-core.js）：提示詞、匯入檢查、實務頁、教練快照共用 ---------- */
+function gptPreOf(id){ return metaOf(id).pre; }
+function gptPriOf(id){ return metaOf(id).pri; }
+var gptCritMemo = null;
+/* 驗收前置：P1、P2 但卻是驗收必要任務的前置條件（課程資料固定，算一次就好） */
+function gptCritical(){ if (!gptCritMemo) gptCritMemo = phaseCriticalPre(Object.keys(QUEST_INDEX), gptPreOf, gptPriOf, MILESTONES); return gptCritMemo; }
+function gptPhases(){ return Array.isArray(st.learningPhases) ? st.learningPhases : []; }
+function gptReviewMin(){ var m = st.mem, mode = MEM_MODES[(m && m.settings && m.settings.mode) || "60"] || MEM_MODES["60"]; return mode.review; }
+function gptPhaseCtx(){
+  var now = today(), blk = gptBlocked(), done = function(id){ return !!st.done[id]; };
+  return {today:now, at:gptStamp(), daily:st.daily, review:gptReviewMin(), speed:phaseSpeed(gptPlan(), memAdd(now, -14), memAdd(now, -1)),
+    done:done, min:function(id){ return metaOf(id).min; }, blocked:function(id){ return !!blk[id]; },
+    quest:function(id){ return !!QUEST_INDEX[id]; }, title:gptQuestTitle, msDate:function(m){ return MS_INDEX[m] ? MS_INDEX[m].date : ""; },
+    preOf:gptPreOf, required:phaseRequiredMap(MILESTONES, gptPreOf, done), accepted:function(m){ return !!(st.accept && st.accept[m]); }};
+}
+/* 任務的學習目標（所屬階段）；沒有就是 null */
+function gptPhaseOf(id){ return phaseOfQuest(gptPhases(), id); }
+
+/* 接下來可以做的任務：已開放、沒完成。P0 和「驗收前置」（P1、P2 但是驗收必要任務的前置）排第一層，再來 P1、P2；
+   同一層看學習階段的目標日、再看對應驗收日；最後確保前置排在依賴它的任務前面 */
 function gptOpenQuests(limit){
   var list = [];
-  var blk = gptBlocked();
+  var blk = gptBlocked(), crit = gptCritical();
   STAGES.forEach(function(sg){ sg.quests.forEach(function(q){ if (!st.done[q.id] && questOpen(q.id) && !blk[q.id]) list.push(q.id); }); });
   var due = function(id){ var m = MS_INDEX[metaOf(id).due]; return m ? m.date : "9999"; };
-  list.sort(function(a, b){ var ma = metaOf(a), mb = metaOf(b); return ma.pri < mb.pri ? -1 : ma.pri > mb.pri ? 1 : due(a) < due(b) ? -1 : due(a) > due(b) ? 1 : 0; });
-  return list.slice(0, limit);
+  var tgt = function(id){ var p = gptPhaseOf(id); return p && p.status !== "passed" && p.targetDate ? p.targetDate : "9999"; };
+  list.sort(function(a, b){
+    var ra = phaseRank(a, gptPriOf, crit), rb = phaseRank(b, gptPriOf, crit);
+    if (ra !== rb) return ra - rb;
+    if (tgt(a) !== tgt(b)) return tgt(a) < tgt(b) ? -1 : 1;
+    return due(a) < due(b) ? -1 : due(a) > due(b) ? 1 : 0;
+  });
+  return phaseTopo(list, gptPreOf).slice(0, limit);
 }
 /* 還沒驗收、日期還沒到的公司驗收 */
 function gptMsAhead(from){ from = from || today(); return MILESTONES.filter(function(m){ return m.date >= from && !(st.accept && st.accept[m.id]); }); }
@@ -65,7 +90,9 @@ function gptQuestLine(id, ev){
   var me = metaOf(id), pre = me.pre.filter(function(p){ return !gptReady(p); }), s = gptQuestStatus(id);
   if (ev[id]) s += "；公司實作已做過（" + ev[id].slice(5) + "），" + (gptEvidenceOk(id) ? "知識驗收已通過" : "待知識驗收");
   if (!questOpen(id)) s += "；還沒開放（要先完成前面的區域）";
-  return "- " + id + "｜" + gptQuestTitle(id) + "｜" + me.pri + "｜" + me.min + "｜" + s + (pre.length ? "｜還沒學：" + pre.join(" ") : "");
+  var ph = gptPhaseOf(id);
+  return "- " + id + "｜" + gptQuestTitle(id) + "｜" + me.pri + (gptCritical()[id] ? "（驗收前置）" : "") + "｜" + me.min + "｜" + s + (pre.length ? "｜還沒學：" + pre.join(" ") : "") +
+    (ph ? "｜階段 " + ph.id + (ph.targetDate ? " 目標 " + ph.targetDate.slice(5) : "") : "");
 }
 function gptDefaultStart(){ return new Date().getHours() >= 12 ? memAdd(today(), 1) : today(); }   // 中午以後規劃，預設排明天
 function gptDefaultMode(start){ var g = gptPlan(); return !g || !g.week || memDiff(g.week.start, start) >= GPT_DAYS || memDiff(g.week.start, start) < 0 ? "week" : "day"; }
@@ -81,6 +108,35 @@ function gptBudgetText(date){
   if (b.free) return gptMd(date) + " 假日自由安排（不排必做，可以排選做）";
   if (!b.min) return gptMd(date) + " 0 分鐘（休息，不排課）";
   return gptMd(date) + " " + b.min + " 分鐘（" + DAILY_SLOTS[b.slot] + (b.time ? " " + b.time + " 開始" : "") + (b.buf ? "；保留 " + b.buf + " 分鐘緩衝，排 " + b.plan + " 分鐘內" : "") + "）";
+}
+
+/* 計畫 JSON 的 phases 範例（提示詞、教練快照的 planFormat 共用） */
+var GPT_PHASE_EXAMPLE = '"phases":[{"id":"ph1","name":"階段名稱","questIds":["任務id"],"startDate":"YYYY-MM-DD","targetDate":"YYYY-MM-DD","criteria":["這個階段要能做到什麼（能力驗收條件）"],"status":"planned","milestoneIds":["m3"],"why":"為什麼這樣排／為什麼調整日期"}]';
+/* 提示詞的「自主學習階段」段落 */
+function gptPhaseLines(now){
+  var L = [], list = phaseSorted(gptPhases()), ctx = gptPhaseCtx(), load = phaseLoad(list, ctx), crit = gptCritical();
+  L.push("");
+  L.push("## 自主學習階段（第二層：由你規劃的階段目標日期，可以依進度調整；第一層是上面的公司驗收，不能改；第三層是每天的排程）");
+  if (!list.length) L.push("- 還沒有學習階段。請依公司驗收日、前置條件、每日可用時間、到期複習、實際學習速度和 Mentor 安排規劃階段，放在 JSON 的 phases（選填）");
+  list.forEach(function(p){
+    var pr = phaseProgress(p, ctx), Ld = load[p.id], left = p.targetDate ? memDiff(now, p.targetDate) : null;
+    L.push("- " + p.id + "｜" + p.name + "｜" + PHASE_STATUS[p.status] +
+      "｜" + (p.startDate ? p.startDate.slice(5) : "未定") + " → " + (p.targetDate ? p.targetDate.slice(5) : "未定") +
+      (left == null ? "" : left >= 0 ? "（剩 " + left + " 天）" : "（已過 " + (-left) + " 天：請重新評估，不是公司驗收失敗）") +
+      (p.completedDate ? "｜實際完成 " + p.completedDate.slice(5) : "") +
+      "｜任務 " + pr.done + " / " + pr.total + (pr.left.length ? "，還沒完成：" + pr.left.join(" ") + "（約 " + pr.leftMin + " 分鐘）" : "") +
+      (Ld ? "｜累計需要約 " + Ld.need + " 分鐘、可排約 " + Ld.cap + " 分鐘" + (Ld.ok ? "" : "（不夠）") : "") +
+      (p.milestoneIds.length ? "｜關聯公司驗收 " + p.milestoneIds.map(function(m){ return MS_INDEX[m] ? m + " " + MS_INDEX[m].date.slice(5) : m; }).join("、") : "") +
+      (pr.blocked.length ? "｜等待 Mentor：" + pr.blocked.join(" ") : "") +
+      (p.criteria.length ? "｜能力驗收條件：" + p.criteria.join("；") : "") +
+      (p.dateHistory.length ? "｜日期已調整 " + p.dateHistory.length + " 次" : ""));
+  });
+  L.push("- 最近 14 天的實際學習速度：實際／預估 ×" + ctx.speed + "；每個學習日到期複習約 " + ctx.review + " 分鐘（可排時間已扣掉緩衝和複習）");
+  var un = phaseUnassigned(list, ctx);
+  if (list.length && un.length) L.push("- 還沒放進任何階段的驗收必要任務：" + un.join(" "));
+  var cr = Object.keys(crit).filter(function(id){ return !st.done[id]; });
+  if (cr.length) L.push("- 驗收前置（P1、P2，但是驗收必要任務的前置條件，排程時跟 P0 一樣優先）：" + cr.join(" "));
+  return L;
 }
 
 function gptPrompt(){
@@ -114,6 +170,7 @@ function gptPrompt(){
     });
     if (st.prFlow && st.prFlow.s) L.push("- 正式 PR 進度：" + PR_STEPS[st.prFlow.s].n);
   }
+  gptPhaseLines(now).forEach(function(x){ L.push(x); });
   var ctl = gptCoTrainLines(now);
   if (ctl.length){
     L.push("");
@@ -174,7 +231,7 @@ function gptPrompt(){
   }
   var tl = gptTaskList();
   L.push("");
-  L.push("## 驗收相關任務與前置知識（全部列出，不能漏排；id｜名稱｜優先｜預估分鐘｜狀態｜前置）");
+  L.push("## 驗收相關任務與前置知識（全部列出，不能漏排；id｜名稱｜優先｜預估分鐘｜狀態｜前置｜學習階段）");
   if (tl.must.length) tl.must.forEach(function(id){ L.push(gptQuestLine(id, ev)); });
   else L.push("- （最近的驗收沒有對應的網站任務，或都完成了）");
   if (tl.extra.length){
@@ -198,6 +255,8 @@ function gptPrompt(){
   L.push("6. 只能用上面列出的任務 id；複習、錯題、筆記、休息這類項目 id 寫 \"\"。");
   L.push("7. 公司訓練（A 軌）只能寫成提醒放在 co，不要放進 items，也不要寫公司內部資料。等待 Mentor 安排的公司實務不要轉成 B 軌項目。卡住超過 20 分鐘就先停，把問題記下來問 Mentor。");
   L.push("8. 每個項目可以加 \"k\" 標類型：new（新知識）、review（複習）、practice（實作），網站會用來統計時間分布。");
+  L.push("9. 標「驗收前置」的 P1、P2 是驗收必要任務的前置條件，排程時跟 P0 一樣優先，而且要排在依賴它的任務前面。");
+  L.push("10. 學習階段的目標日期由你規劃、可以依實際進度調整：要考量前置任務、每日可用時間、到期複習、最近的實際學習速度和 Mentor 安排。不用把所有課程都塞在公司驗收前，但公司驗收的必要能力不能從階段裡拿掉，公司驗收日期和標準也不能改。階段目標超過了只代表要重新評估，不是公司驗收失敗。");
   L.push("");
   L.push("## 回覆格式");
   L.push("先用 3–5 句話說明重點和理由，然後給一段 ```json 程式碼區塊（日期從 " + o.start + " 到 " + last + "）：");
@@ -205,6 +264,9 @@ function gptPrompt(){
   var ex = tl.must[0] || gptOpenQuests(1)[0] || "";
   L.push('{"mode":"' + o.mode + '","note":"' + (o.mode === "week" ? "這週的方向" : "這天的重點") + '","days":[{"date":"' + o.start + '","focus":"這天的主題","rest":false,"co":["公司訓練提醒（選填）"],"items":[{"id":"","t":"到期複習","min":' + mode.review + ',"k":"review"},{"id":"' + ex + '","t":"' + (ex ? "讀 " + ex + " 課程並通過小測驗" : "動手做") + '","min":40,"k":"new","why":"為什麼排這個"}]}]}');
   L.push("```");
+  L.push("學習階段要新增或調整時（選填），在同一個 JSON 加上 \"phases\"。只寫要新增或要改的階段與欄位；沒寫到的階段不會被刪掉。只調整階段、不排每天的話，days 可以是空陣列：");
+  L.push(GPT_PHASE_EXAMPLE);
+  L.push("- status 可以是 none、planned、active、review、mentor（「已通過」和實際完成日期由我在網站上記錄）；改日期時在 why 寫原因，網站會留下調整歷史。");
   return L.join("\n");
 }
 
@@ -236,9 +298,11 @@ function gptParse(text){
   if (!raw) return {err:"找不到計畫的 JSON。請確認有把 GPT 回覆裡的 ```json 區塊一起貼上。"};
   var x;
   try { x = JSON.parse(raw); } catch(e){ return {err:"JSON 格式有錯，沒辦法讀。可以請 GPT「只重新輸出 JSON 區塊」，再貼一次。"}; }
-  if (!x || !Array.isArray(x.days) || !x.days.length) return {err:"JSON 裡沒有 days（每天的計畫）。"};
+  if (!x || typeof x !== "object") return {err:"JSON 裡沒有 days（每天的計畫）。"};
+  var hasPh = x.phases != null && !(Array.isArray(x.phases) && !x.phases.length);   // phases（學習階段）是選填的
+  if ((!Array.isArray(x.days) || !x.days.length) && !hasPh) return {err:"JSON 裡沒有 days（每天的計畫）。"};
   var days = [], unknown = [], dates = {};
-  x.days.slice(0, 14).forEach(function(d){
+  (Array.isArray(x.days) ? x.days : []).slice(0, 14).forEach(function(d){
     if (!d || !memIsDate(d.date) || dates[d.date]) return;
     var co = Array.isArray(d.co) ? d.co.slice(0, 6).map(function(s){ return String(s == null ? "" : s).slice(0, 80).trim(); }).filter(Boolean) : [];
     var items = (Array.isArray(d.items) ? d.items : []).slice(0, PLAN_DAY_ITEMS).map(function(it){
@@ -260,16 +324,28 @@ function gptParse(text){
       days.push(day);
     }
   });
-  if (!days.length) return {err:"days 裡沒有可以用的日期和項目（日期要是 YYYY-MM-DD）。"};
+  if (!days.length && !hasPh) return {err:"days 裡沒有可以用的日期和項目（日期要是 YYYY-MM-DD）。"};
   days.sort(function(a, b){ return a.date < b.date ? -1 : 1; });
   var mode = x.mode === "day" || x.mode === "week" ? x.mode : (days.length > 1 ? "week" : "day");
-  return {plan:{at:today(), start:days[0].date, mode:mode, note:String(x.note || "").slice(0, 400), days:days, unknown:unknown}};
+  var plan = {at:today(), start:days.length ? days[0].date : "", mode:mode, note:String(x.note || "").slice(0, 400), days:days, unknown:unknown};
+  if (hasPh) plan.phases = Array.isArray(x.phases) ? x.phases.slice(0, PHASE_MAX) : x.phases;
+  return {plan:plan};
 }
 function gptPlan(){ var g = st.gpt; return g && Array.isArray(g.days) && (g.days.length || (g.hist && g.hist.length)) ? g : null; }
 function gptDay(date){ var g = gptPlan(); if (!g) return null; for (var i = 0; i < g.days.length; i++) if (g.days[i].date === date) return {i:i, d:g.days[i]}; return null; }
+/* 匯入前檢查：每天的計畫（planCheck）＋學習階段（phaseCheck，選填）。只有階段、沒有每天的計畫也可以匯入 */
 function gptCheck(plan){
-  return planCheck(plan, {today:today(), daily:st.daily, done:function(id){ return !!st.done[id]; }, ready:gptReady,
-    pre:function(id){ return metaOf(id).pre; }, title:gptQuestTitle, blocked:function(id){ return !!gptBlocked()[id]; }});
+  var chk = plan.days.length ? planCheck(plan, {today:today(), daily:st.daily, done:function(id){ return !!st.done[id]; }, ready:gptReady,
+    pre:function(id){ return metaOf(id).pre; }, title:gptQuestTitle, blocked:function(id){ return !!gptBlocked()[id]; }}) : {errs:[], warns:[], days:[]};
+  if (plan.phases != null){
+    var pc = phaseCheck(gptPhases(), plan.phases, gptPhaseCtx());
+    if (!chk.days.length && chk.errs.length && pc.changes.length){ chk.warns = chk.errs.concat(chk.warns); chk.errs = []; }   // 每天的計畫都在過去，但階段可以更新
+    chk.phase = pc;
+    chk.errs = chk.errs.concat(pc.errs);
+    chk.warns = chk.warns.concat(pc.warns);
+    if (!chk.days.length && !pc.changes.length && !chk.errs.length) chk.errs.push("學習階段跟目前的一樣，沒有要更新的內容。");
+  }
+  return chk;
 }
 /* A 軌：某天看到的公司訓練事項 = 前一筆紀錄寫的「下一步」＋計畫裡的提醒 */
 function gptCoItems(date){
@@ -303,7 +379,9 @@ function renderGptCard(){
   var g = gptPlan(), now = today(), td = planFind(g, now), b = dailyBudget(st.daily, now), D = st.daily;
   var html = '<h3>今日學習計畫</h3>';
   var ms = gptMsAhead(now)[0];
-  if (ms){ var left = memDiff(now, ms.date); html += '<p class="gpt-ms"><span class="tag">驗收</span> ' + ms.date.slice(5).replace("-", "/") + ' ' + esc(ms.t) + ' <b>' + (left ? "剩 " + left + " 天" : "就是今天") + '</b></p>'; }
+  if (ms){ var left = memDiff(now, ms.date); html += '<p class="gpt-ms"><span class="tag">公司驗收</span> ' + ms.date.slice(5).replace("-", "/") + ' ' + esc(ms.t) + ' <b>' + (left ? "剩 " + left + " 天" : "就是今天") + '</b></p>'; }
+  var phNow = phaseSorted(gptPhases()).filter(function(p){ return p.status !== "passed" && p.targetDate; })[0];
+  if (phNow){ var pl = memDiff(now, phNow.targetDate); html += '<p class="gpt-ms"><span class="tag ph-tag">學習目標</span> ' + phNow.targetDate.slice(5).replace("-", "/") + ' ' + esc(phNow.name) + ' <b>' + (pl > 0 ? "剩 " + pl + " 天" : pl === 0 ? "就是今天" : "已過 " + (-pl) + " 天") + '</b>' + (pl < 0 ? ' <span class="hint">請重新評估階段日期（不是公司驗收失敗）</span>' : "") + '</p>'; }
   /* B 軌 */
   html += '<h4 class="gpt-h">個人學習（B 軌）<span class="hint"> · ' + (b.free ? "假日自由安排" : b.min ? "今天 " + b.min + " 分鐘・" + DAILY_SLOTS[b.slot] + (b.time ? " " + b.time : "") + (b.buf ? "・緩衝 " + b.buf + " 分" : "") : "今天不排課") + '</span></h4>';
   if (td && td.rest) html += '<p class="hint">今天是休息日。好好休息，明天再繼續。</p>';
@@ -380,8 +458,14 @@ function gptPreviewHTML(){
       return '<section><h4>' + gptMd(d.date) + (d.focus ? ' ' + esc(d.focus) : "") + '<span class="hint"> · ' + (d.rest ? "休息" : planDayMin(d) + (b.free ? " 分（假日自由）" : " / " + b.min + " 分")) + '</span></h4><ul class="gpt-pvl">' +
         d.items.map(function(it){ return '<li class="gpt-pv">' + (it.id ? '<code class="ic">' + esc(it.id) + '</code> ' : "") + esc(it.t) + ' · ' + it.min + ' 分</li>'; }).join("") + (d.co.length ? '<li class="hint gpt-pv">公司訓練提醒：' + d.co.map(esc).join("、") + '</li>' : "") + '</ul></section>';
     }).join("") + '</div>' +
+    (c.phase && c.phase.changes.length ? '<h3>學習階段的變更</h3><p class="hint">只改 JSON 裡寫到的階段和欄位；日期調整會記在每個階段的歷史裡。公司驗收日期不會被改。</p><ul class="rules ph-changes">' + c.phase.changes.map(function(x){
+      return '<li><b>' + esc(x.name) + '</b> <code class="ic">' + esc(x.id) + '</code>：' + x.ch.map(esc).join("；") + '</li>'; }).join("") + '</ul>' : "") +
     '<p class="hint">匯入前會先自動備份目前的存檔（選單 → 存檔備份）。過去的日子和已經開始的項目不會被覆蓋。</p>' +
-    '<div class="row">' + (c.errs.length ? "" : '<button class="btn green" data-act="gpt-confirm">確認匯入 ' + c.days.length + ' 天</button>') + '<button class="btn ghost" data-act="gpt-cancel">回去修改</button></div>';
+    '<div class="row">' + (c.errs.length ? "" : '<button class="btn green" data-act="gpt-confirm">' + gptConfirmLabel(c) + '</button>') + '<button class="btn ghost" data-act="gpt-cancel">回去修改</button></div>';
+}
+function gptConfirmLabel(c){
+  var n = c.phase ? c.phase.changes.length : 0;
+  return "確認匯入" + (c.days.length ? " " + c.days.length + " 天" : "") + (c.days.length && n ? "、" : "") + (n ? "更新 " + n + " 個學習階段" : "");
 }
 function gptWeekHTML(){
   var g = gptPlan(), now = today(), wk = memWeekKey(now), end = memAdd(wk, 6);
@@ -530,9 +614,12 @@ document.addEventListener("click", function(e){
   if (act === "gpt-confirm"){
     var P = gptUI.preview; if (!P || P.chk.errs.length) return;
     backupRaw(JSON.stringify(st), "匯入 GPT 計畫之前的自動備份");
-    before = stats(); st.gpt = planMerge(gptPlan(), P.chk, {mode:P.plan.mode, note:P.plan.note, ts:gptStamp()}, today());
-    gptUI.reply = ""; gptUI.err = ""; gptUI.preview = null; gptUI.tab = "week";
-    commit(before); toast("已更新 " + P.chk.days.length + " 天的計畫，過去的紀錄都保留"); return;
+    before = stats();
+    if (P.chk.days.length) st.gpt = planMerge(gptPlan(), P.chk, {mode:P.plan.mode, note:P.plan.note, ts:gptStamp()}, today());
+    var phN = P.chk.phase ? P.chk.phase.changes.length : 0;
+    if (phN) st.learningPhases = P.chk.phase.phases;
+    gptUI.reply = ""; gptUI.err = ""; gptUI.preview = null; gptUI.tab = P.chk.days.length ? "week" : "plan";
+    commit(before); toast((P.chk.days.length ? "已更新 " + P.chk.days.length + " 天的計畫，過去的紀錄都保留" : "") + (P.chk.days.length && phN ? "；" : "") + (phN ? "已更新 " + phN + " 個學習階段" : "")); return;
   }
   if (act === "gpt-done"){
     var d = planFind(gptPlan(), el.getAttribute("data-date")), it = d && d.items[+el.getAttribute("data-i")];

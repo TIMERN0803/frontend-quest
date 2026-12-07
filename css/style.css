@@ -604,3 +604,20 @@ pre, code, textarea, .code, .term, input[type="text"] { font-variant-ligatures: 
 @media (min-width:641px){
   .cal-day-set .rp-grid,.cal-editor .rp-grid,.cal-day-add .rp-grid{grid-template-columns:max-content minmax(0,1fr);align-items:center;column-gap:12px}
 }
+
+/* 自主學習階段（第二層時間管理）與課程總表的學習目標欄 */
+.tag.crit{background:var(--red-soft);color:var(--gold);border-style:dashed}
+.tag.ph-tag{color:var(--violet)}
+.tag.ph-over{background:var(--gold-soft);color:var(--gold)}
+.ph-cell{display:inline-block;line-height:1.35}
+.ph-cell b{color:var(--violet)}
+.co-ctl{flex-wrap:wrap;align-items:center;gap:8px;margin:6px 0}
+.ph-list{display:flex;flex-direction:column;gap:10px;margin:8px 0}
+.ph-card{border:3px solid var(--edge);background:var(--sunken);padding:10px 12px;border-left:6px solid var(--violet)}
+.ph-card.s-passed{border-left-color:var(--green);opacity:.85}
+.ph-card.s-mentor{border-left-color:var(--sky)}
+.ph-card.over{border-left-color:var(--gold)}
+.ph-head{display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap}
+.ph-head h4{margin:0}
+.ph-form fieldset{border:2px solid var(--edge);padding:6px 8px;margin:4px 0}
+.ph-form textarea{width:100%}

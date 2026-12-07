@@ -85,8 +85,8 @@ function renderSnapshotPage(snap, meta){
       ["目前區域", st.area], ["通過的小測驗", st.quizzes], ["最近 30 天有複習的天數", st.reviewDays30], ["正式 PR 階段", s.prStage]]) +
     "<h3>區域</h3>" + table(["#", "區域", "狀態", "Boss 擊敗"], arr(s.areas).map((a) => [a.i, a.name, AREA_STATE[a.state] || a.state, dateOrNo(a.boss)])) +
     "<h3>全部任務</h3><p>學習狀態：" + esc(LEVEL_NAMES.map((n, i) => i + "＝" + n).join("、")) + "。完成／小測驗欄是日期。</p>" +
-    table(["id", "任務", "區域", "優先", "分鐘", "對應驗收", "必修", "前置", "完成", "小測驗", "練功場", "學習狀態", "已寫解釋", "鎖住", "支線"],
-      arr(s.quests).map((q) => [q.id, q.t, q.area, q.pri, q.min, q.due || "", q.req ? "必修" : "選修", arr(q.pre).join("、"), q.done || "", q.quiz || "",
+    table(["id", "任務", "區域", "優先", "分鐘", "公司驗收", "學習目標（階段）", "必修", "前置", "完成", "小測驗", "練功場", "學習狀態", "已寫解釋", "鎖住", "支線"],
+      arr(s.quests).map((q) => [q.id, q.t, q.area, q.pri + (q.criticalPre ? "（驗收前置）" : ""), q.min, q.due || "", q.phase ? q.phase + (q.phaseTarget ? " " + q.phaseTarget : "") : "", q.req ? "必修" : "選修", arr(q.pre).join("、"), q.done || "", q.quiz || "",
         q.work == null ? "—" : q.work ? "合格" : "未合格", (q.level || 0) + " " + (LEVEL_NAMES[q.level || 0] || ""), q.explained ? dateOrNo(q.explained) : "", q.locked ? "是" : "", q.side ? "是" : ""])) +
     "<h3>接下來的任務</h3>" + kv([["驗收相關（含前置）", arr(obj(s.nextTasks).milestoneRelated).map(qt).join("、") || "（無）"],
       ["其他（依優先順序）", arr(obj(s.nextTasks).others).map(qt).join("、") || "（無）"], ["未列出", obj(s.nextTasks).hidden || 0]])));
@@ -97,6 +97,20 @@ function renderSnapshotPage(snap, meta){
       "<h3>" + esc(x.date + " " + x.t) + "</h3>" + kv([["id", x.id], ["剩餘天數", x.daysLeft], ["已正式驗收", dateOrNo(x.accepted)],
         ["還沒完成的任務", arr(x.remainingTasks).map(qt).join("、") || "（無）"], ["剩餘任務分鐘", x.remainingMinutes]].concat(x.soft ? [["彈性說明", typeof x.soft === "string" ? x.soft : JSON.stringify(x.soft)]] : [])) +
       table(["驗收項目", "已勾選", "對應任務", "來源"], arr(x.items).map((it) => [it.t, yes(it.checked), arr(it.quests).join("、"), it.src || ""]))).join("")));
+
+  /* 自主學習階段（第二層時間管理） */
+  const lp = obj(s.learningPhases), psl = obj(lp.statusLabels);
+  if (s.learningPhases) out.push(section("phases", "自主學習階段",
+    "<p>" + esc(lp.note || "") + "</p>" + kv([["最近的實際學習速度（實際／預估）", lp.speedFactor == null ? "—" : "×" + lp.speedFactor], ["每個學習日的複習分鐘", lp.reviewMinutesPerDay],
+      ["還沒放進任何階段的驗收必要任務", arr(lp.unassignedRequired).map(qt).join("、") || "（無）"], ["驗收前置（P1、P2，跟 P0 一樣優先）", arr(lp.criticalPrerequisites).map(qt).join("、") || "（無）"]]) +
+    (arr(lp.phases).length ? table(["id", "階段", "狀態", "預計開始", "預計驗收", "實際完成", "剩餘天數", "任務完成", "剩餘分鐘", "需要／可排分鐘", "關聯公司驗收", "能力驗收條件", "需要重新評估"],
+      arr(lp.phases).map((p) => { const pr = obj(p.progress), ld = p.load; return [p.id, p.name, psl[p.status] || p.status, p.startDate || "未定", p.targetDate || "未定", p.completedDate || "", p.daysLeft == null ? "" : p.daysLeft,
+        (pr.done || 0) + " / " + (pr.total || 0), pr.remainingMinutes || 0, ld ? ld.needMinutes + " / " + ld.capacityMinutes : "", Object.keys(obj(p.milestoneDates)).map((m) => m + " " + p.milestoneDates[m]).join("、"),
+        arr(p.criteria).join("；"), p.overdue ? "是（不是公司驗收失敗）" : ""]; })) +
+      arr(lp.phases).filter((p) => arr(p.dateHistory).length).map((p) => "<h3>" + esc(p.name + " 的日期調整歷史") + "</h3>" +
+        table(["時間", "欄位", "從", "到", "由誰", "原因"], arr(p.dateHistory).map((h) => [h.at, h.field, h.from || "未定", h.to || "未定", h.by === "coach" ? "AI 教練" : "使用者", h.reason || ""]))).join("")
+      : "<p>（還沒有學習階段）</p>") +
+    (arr(lp.warnings).length ? "<h3>排程提醒</h3><ul>" + arr(lp.warnings).map((w) => "<li>" + esc(w) + "</li>").join("") + "</ul>" : "")));
 
   /* 公司訓練的實際執行（A 軌） */
   const ct = obj(s.companyTraining), cl = obj(ct.statusLabels);
@@ -160,6 +174,7 @@ function renderSnapshotPage(snap, meta){
   out.push(section("import", "計畫匯入 JSON 格式",
     "<p>要給新計畫時，在回覆最後附上一段 <code>```json</code> 區塊，使用者會整段貼回網站匯入。只用上面「全部任務」裡存在的任務 id；複習、錯題、休息類項目 id 用空字串。</p>" +
     "<h3>範例（planFormat）</h3><pre>" + esc(s.planFormat) + "</pre>" +
+    (s.planFormatNote ? "<p>" + esc(s.planFormatNote) + "</p>" : "") +
     (s.planSchema ? "<h3>JSON Schema（planSchema）</h3><pre>" + esc(JSON.stringify(s.planSchema, null, 2)) + "</pre>" : "")));
 
   /* 完整 JSON */
@@ -167,7 +182,7 @@ function renderSnapshotPage(snap, meta){
 
   return page("前端學習快照（唯讀）· " + (s.today || ""),
     "<header><h1>前端學習快照（唯讀）</h1><p>前端冒險地圖產生的學習進度。這一頁只能讀，不能修改任何資料。最後同步：<strong>" + esc(taipei(syncedAt) || "不明") + "</strong>" + (ag ? "（" + esc(ag.text) + "）" : "") + "</p>" +
-    '<nav>目錄：<a href="#sync">最後同步時間</a> · <a href="#progress">學習進度</a> · <a href="#milestones">公司驗收日期</a> · <a href="#training">公司訓練執行</a> · <a href="#calendar">行事曆與統計</a> · <a href="#reviews">到期複習</a> · <a href="#weak">知識弱點</a> · <a href="#plan">每日計畫</a> · <a href="#import">計畫匯入 JSON 格式</a> · <a href="#raw">完整快照 JSON</a></nav></header>' +
+    '<nav>目錄：<a href="#sync">最後同步時間</a> · <a href="#progress">學習進度</a> · <a href="#milestones">公司驗收日期</a> · <a href="#phases">自主學習階段</a> · <a href="#training">公司訓練執行</a> · <a href="#calendar">行事曆與統計</a> · <a href="#reviews">到期複習</a> · <a href="#weak">知識弱點</a> · <a href="#plan">每日計畫</a> · <a href="#import">計畫匯入 JSON 格式</a> · <a href="#raw">完整快照 JSON</a></nav></header>' +
     "<main>" + out.join("") + "</main>");
 }
 

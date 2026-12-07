@@ -6,7 +6,7 @@
    5. 記憶殿堂的介面與流程（單元測試另外執行：node tests/memory-unit.cjs）
    6. 一步步學：每個關卡都有，而且每一套都能從頭走到尾（tests/guides.cjs）
    7. 上線成網站：PWA 檔案、GPT 學習規劃、同步代碼卡片（tests/gpt.cjs）、AI 教練唯讀同步（tests/coach.cjs）、給 ChatGPT 讀的 HTML 快照頁（tests/coach-html.cjs）、Google 帳號同步（tests/account.cjs）、
-      行事曆／學習紀錄／統計／公司訓練彈性管理（tests/calendar.cjs）
+      行事曆／學習紀錄／統計／公司訓練彈性管理（tests/calendar.cjs）、自主學習階段（tests/phase.cjs）
    只跑舊存檔、介面和記憶殿堂：ONLY=memory node tests/verify.cjs
    只跑一步步學：ONLY=guides node tests/verify.cjs */
 const { chromium } = require("playwright");
@@ -107,6 +107,11 @@ const OLD_SAVE = fs.existsSync(path.join(__dirname, "old-save.json")) ? fs.readF
     res4.forEach(([ok, msg]) => report(ok, msg));
     const cc = await page.evaluate(() => window.__calCoachCase);
     (await require("./coach-html.cjs")(cc.json, hc.token, hc.secrets)).filter(([, msg]) => /公司訓練執行狀態|完整的快照 JSON|全部任務/.test(msg)).forEach(([ok, msg]) => report(ok, "HTML 快照頁（含學習紀錄）：" + msg));
+    console.log("\n[7e] 自主學習階段（三層時間管理）");
+    const res5 = await page.evaluate(require("./phase.cjs"));
+    res5.forEach(([ok, msg]) => report(ok, msg));
+    const pc = await page.evaluate(() => window.__phaseCoachCase);
+    if (pc) (await require("./coach-html.cjs")(pc.json, hc.token, hc.secrets)).filter(([, msg]) => /完整的快照 JSON|全部任務|自主學習階段/.test(msg)).forEach(([ok, msg]) => report(ok, "HTML 快照頁（含學習階段）：" + msg));
     console.log("\n[7c] Google 帳號同步");
     const res3 = await page.evaluate(require("./account.cjs"));
     res3.forEach(([ok, msg]) => report(ok, msg));

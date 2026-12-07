@@ -51,11 +51,13 @@ var BADGES = [
    v5（行事曆與學習紀錄）：多了 coTrain（A 軌公司訓練的執行狀態、Mentor 安排、預計／實際執行日期）和 tmr（進行中的學習計時器）；
      daily 多了緩衝和每天的時段、開始時間；計畫項目多了實際學習紀錄、原計畫（orig）和修改紀錄（rev）；coLog 多了公司訓練分鐘數。
      全部都是「新增」欄位，舊資料一筆都不刪；升級前一樣會自動備份。結構見 daily-core.js。
+     之後新增 learningPhases（自主學習階段：階段目標日期、關聯任務、能力驗收條件、狀態、日期調整歷史，結構見 phase-core.js）；
+     沒有這個欄位的存檔就是「還沒有階段」，不用升級版本，其他欄位都不動。
    存檔 key 不變（frontend-quest-log-v1），不認得的欄位也會原樣保留，舊版網站讀到新存檔不會壞。 */
 var LS_KEY = "frontend-quest-log-v1";
 var SAVE_VER = 5;
 var OBJ_FIELDS = ["done","bosses","mini","quiz","chest","work","guide","pr","skip","level","explain","accept","checks","wrong"];
-function blank(){ var b = {v:SAVE_VER, updatedAt:0, prFlow:null, plan3:"", mem:memBlank(), daily:dailyBlank(), coLog:{}, gpt:null, coach:coachBlank(), coTrain:coTrainBlank(), tmr:null}; OBJ_FIELDS.forEach(function(k){ b[k] = {}; }); return b; }
+function blank(){ var b = {v:SAVE_VER, updatedAt:0, prFlow:null, plan3:"", mem:memBlank(), daily:dailyBlank(), coLog:{}, gpt:null, coach:coachBlank(), coTrain:coTrainBlank(), tmr:null, learningPhases:phaseBlank()}; OBJ_FIELDS.forEach(function(k){ b[k] = {}; }); return b; }
 function isObj(x){ return !!x && typeof x === "object" && !Array.isArray(x); }
 /* 學習計時器：{date, i, t（項目名稱，核對用）, start（毫秒）} */
 function tmrNormalize(x){ return isObj(x) && memIsDate(x.date) && typeof x.i === "number" && typeof x.start === "number" && isFinite(x.start) ? {date:x.date, i:x.i, t:typeof x.t === "string" ? x.t.slice(0, 80) : "", start:x.start} : null; }
@@ -74,6 +76,7 @@ function normalize(x){
   b.coach = coachNormalize(x.coach);    // AI 教練唯讀同步（沒有就是關閉），結構見 coach-core.js
   b.coTrain = coTrainNormalize(x.coTrain);   // v4 以前沒有：公司訓練全部是「尚未安排」，原定驗收日不變
   b.tmr = tmrNormalize(x.tmr);
+  b.learningPhases = phaseNormalize(x.learningPhases);   // 沒有就是空陣列：階段日期由 AI 教練之後提供，不寫死
   migrate(b, typeof x.v === "number" ? x.v : 1);
   b.v = SAVE_VER;
   return b;
@@ -113,7 +116,7 @@ function backupRaw(raw, note){
   } catch(e){}
 }
 function saveLocal(){ try { localStorage.setItem(LS_KEY, JSON.stringify(st)); } catch(e){} }
-function hasProgress(x){ return OBJ_FIELDS.some(function(k){ return x[k] && Object.keys(x[k]).length > 0; }) || !!x.prFlow || !!x.plan3 || memHasData(x.mem) || (isObj(x.coLog) && Object.keys(x.coLog).length > 0) || (isObj(x.gpt) && Array.isArray(x.gpt.days) && x.gpt.days.length > 0) || (isObj(x.coTrain) && isObj(x.coTrain.items) && Object.keys(x.coTrain.items).length > 0); }
+function hasProgress(x){ return OBJ_FIELDS.some(function(k){ return x[k] && Object.keys(x[k]).length > 0; }) || !!x.prFlow || !!x.plan3 || memHasData(x.mem) || (isObj(x.coLog) && Object.keys(x.coLog).length > 0) || (isObj(x.gpt) && Array.isArray(x.gpt.days) && x.gpt.days.length > 0) || (isObj(x.coTrain) && isObj(x.coTrain.items) && Object.keys(x.coTrain.items).length > 0) || (Array.isArray(x.learningPhases) && x.learningPhases.length > 0); }
 
 var st = loadLocal();
 var selected = null;

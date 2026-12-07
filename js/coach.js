@@ -13,6 +13,8 @@
 "use strict";
 
 var COACH_MIN_GAP = 60000;   // 兩次發布至少隔 1 分鐘
+/* 各份教練指示共用：三層時間管理與學習階段 */
+var COACH_PHASE_LINE = "- 三層時間管理：公司正式驗收（milestones）日期和標準不能改；自主學習階段（learningPhases）的目標日期由你規劃，可以依實際進度、前置任務、每日可用時間、複習、實際速度（speedFactor）和 Mentor 安排調整，要調整時在計畫 JSON 加上選填的 phases；每日排程照 planFormat。不用把所有課程塞在公司驗收前，但公司驗收的必要能力不能從階段移除，criticalPrerequisites（P1、P2 的驗收前置）要跟 P0 一樣優先。階段目標超過只代表要重新評估，不是公司驗收失敗。";
 var coachUI = {user:null, err:"", busy:false, preview:false, gpt:false, proj:false, pasted:"", adv:false, codex:false, chatgpt:false, last:"", lastAt:0, timer:null, uidNeeded:false};
 
 /* 計畫匯入的 JSON Schema（跟 gpt-plan.js 的 gptParse 的規則一致）。快照的字串不能有網址，所以不寫 $schema */
@@ -21,7 +23,7 @@ function coachPlanSchema(){
     properties:{
       mode:{type:"string", enum:["day", "week"], description:"day＝單日滾動規劃；week＝一週方向（7 天）"},
       note:{type:"string", maxLength:400, description:"這次規劃的重點；week 時是這週的方向"},
-      days:{type:"array", minItems:1, maxItems:14, description:"每天一筆，日期不能重複；今天以前的日子不會被覆蓋", items:{type:"object", required:["date", "items"],
+      days:{type:"array", minItems:0, maxItems:14, description:"每天一筆，日期不能重複；今天以前的日子不會被覆蓋。只更新 phases（學習階段）時可以是空陣列", items:{type:"object", required:["date", "items"],
         properties:{
           date:{type:"string", pattern:"^[0-9]{4}-[0-9]{2}-[0-9]{2}$", description:"YYYY-MM-DD"},
           focus:{type:"string", maxLength:60, description:"這天的主題"},
@@ -33,7 +35,43 @@ function coachPlanSchema(){
               t:{type:"string", minLength:1, maxLength:80, description:"項目名稱；已完成的任務要複習時寫上「複習」"},
               min:{type:"integer", minimum:0, maximum:240, description:"分鐘"},
               k:{type:"string", enum:["new", "review", "practice"], description:"類型（選填）：new 新知識、review 複習、practice 實作，網站用來統計時間分布"},
-              why:{type:"string", maxLength:120, description:"為什麼排這個"}}}}}}}}};
+              why:{type:"string", maxLength:120, description:"為什麼排這個"}}}}}}},
+      phases:{type:"array", maxItems:PHASE_MAX, description:"選填：新增或調整自主學習階段（第二層時間管理）。用 id 對應，只改有寫到的階段和欄位，沒寫到的階段不會被刪除；日期變更會留下調整歷史。不能改公司驗收日期（milestones），也不能把公司驗收的必要任務移出所有階段",
+        items:{type:"object", required:["id"], properties:{
+          id:{type:"string", pattern:"^[A-Za-z0-9_-]{1,20}$", description:"階段 id；沿用 learningPhases 裡已有的 id 代表調整那個階段"},
+          name:{type:"string", maxLength:40, description:"階段名稱"},
+          questIds:{type:"array", maxItems:PHASE_QUESTS_MAX, items:{type:"string"}, description:"關聯的任務 id（quests 裡存在的）"},
+          startDate:{type:"string", pattern:"^[0-9]{4}-[0-9]{2}-[0-9]{2}$", description:"預計開始日期"},
+          targetDate:{type:"string", pattern:"^[0-9]{4}-[0-9]{2}-[0-9]{2}$", description:"預計驗收日期（階段目標，可以依進度調整；超過時代表要重新評估，不代表公司驗收失敗）"},
+          criteria:{type:"array", maxItems:PHASE_CRIT_MAX, items:{type:"string", maxLength:120}, description:"階段能力驗收條件"},
+          status:{type:"string", enum:["none", "planned", "active", "review", "mentor"], description:"none 尚未排程、planned 已排程、active 進行中、review 待驗收、mentor 等待 Mentor；「已通過」和實際完成日期由使用者在網站記錄"},
+          milestoneIds:{type:"array", items:{type:"string", enum:MILESTONES.map(function(m){ return m.id; })}, description:"關聯的公司驗收 id（只是關聯，不會改公司驗收日期）"},
+          note:{type:"string", maxLength:200, description:"備註"},
+          why:{type:"string", maxLength:120, description:"這次新增或調整的理由（會記進日期調整歷史）"}}}}}};
+}
+/* 教練快照的 learningPhases：完整唯讀的階段資料，加上網站算好的進度、份量和提醒 */
+function coachPhases(now){
+  var list = gptPhases(), ctx = gptPhaseCtx(), load = phaseLoad(list, ctx), warns = phaseWarnings(list, ctx);
+  return {note:"三層時間管理：1. 公司正式驗收（milestones，日期與標準不能改）；2. 自主學習階段（這裡，由前端學習教練規劃，可以依進度用 phases 調整）；3. 每日排程（plan）。階段目標日期超過只代表要重新評估，不代表公司驗收失敗。completedDate 和「已通過」由使用者記錄。",
+    statusLabels:PHASE_STATUS, speedFactor:ctx.speed, reviewMinutesPerDay:ctx.review,
+    phases:phaseSorted(list).map(function(p){
+      var pr = phaseProgress(p, ctx), L = load[p.id], o = {id:p.id, name:coachText(p.name, 40) || p.id, status:p.status, questIds:p.questIds.slice(),
+        startDate:p.startDate, targetDate:p.targetDate, completedDate:p.completedDate,
+        criteria:p.criteria.map(function(c){ return coachText(c, 120); }).filter(Boolean), milestoneIds:p.milestoneIds.slice(),
+        milestoneDates:{}, overdue:phaseOverdue(p, now) ? 1 : 0, daysLeft:p.targetDate ? memDiff(now, p.targetDate) : null,
+        progress:{done:pr.done, total:pr.total, remainingTasks:pr.left, remainingMinutes:pr.leftMin, waitingMentor:pr.blocked},
+        requiredTasks:p.questIds.filter(function(id){ return !!ctx.required[id]; }),
+        dateHistory:p.dateHistory.slice(0, 20).map(function(h){ var x = {at:h.at, field:h.field, from:h.from, to:h.to, by:h.by}; var r = coachText(h.reason, 120); if (r) x.reason = r; return x; }),
+        statusHistory:p.statusHistory.slice(0, 20).map(function(h){ var x = {at:h.at, from:h.from, to:h.to, by:h.by}; var r = coachText(h.reason, 120); if (r) x.reason = r; return x; })};
+      p.milestoneIds.forEach(function(m){ if (MS_INDEX[m]) o.milestoneDates[m] = MS_INDEX[m].date; });
+      if (L) o.load = {needMinutes:L.need, capacityMinutes:L.cap, enough:L.ok ? 1 : 0};
+      var nt = coachText(p.note, 200); if (nt) o.note = nt;
+      if (p.updatedAt) o.updatedAt = p.updatedAt;
+      return o;
+    }),
+    unassignedRequired:phaseUnassigned(list, ctx),
+    criticalPrerequisites:Object.keys(gptCritical()).filter(function(id){ return !st.done[id]; }),
+    warnings:warns.map(function(w){ return coachText(w, 300); }).filter(Boolean)};
 }
 
 /* ---------- 快照內容 ---------- */
@@ -42,6 +80,8 @@ function coachQuests(){
   STAGES.forEach(function(sg, si){ sg.quests.forEach(function(q){
     var me = metaOf(q.id), o = {id:q.id, t:q.t, area:si, pri:me.pri, min:me.min, due:me.due, req:me.req ? 1 : 0};
     if (me.pre.length) o.pre = me.pre;
+    if (gptCritical()[q.id]) o.criticalPre = 1;
+    var ph = gptPhaseOf(q.id); if (ph){ o.phase = ph.id; if (ph.targetDate) o.phaseTarget = ph.targetDate; }
     if (st.done[q.id]) o.done = st.done[q.id];
     if (st.quiz[q.id]) o.quiz = st.quiz[q.id];
     if (WORK[q.id]) o.work = st.work[q.id] ? 1 : 0;
@@ -89,14 +129,19 @@ function coachSnapshot(opt){
     app:"frontend-quest-coach", schema:COACH_SCHEMA, generatedAt:new Date().toISOString(), today:now, weekday:gptWeekday(now),
     roles:{coach:"前端學習教練（ChatGPT 專案）：負責規劃、教學和計畫調整，回覆 planFormat 的 JSON 由使用者貼回網站", dot:"Dot：負責追蹤、提醒和跨專案的時間協調；讀快照看進度、到期複習、公司訓練的 Mentor 安排與風險，不直接改學習計畫，需要調整時提醒使用者找前端學習教練"},
     about:"前端冒險地圖的唯讀學習快照。使用者是 UI/UX 設計師，正在公司新人訓練中學前端。A 軌＝公司新人訓練（上班時間，依公司驗收日和 Mentor 指示，不算個人學習時間）；B 軌＝個人前端學習（平日上班前為主，晚上留給健身與休息）。這份資料只能讀，計畫請用 planFormat 的 JSON 回覆，由使用者貼回網站。",
-    planFormat:'{"mode":"day|week","note":"重點","days":[{"date":"YYYY-MM-DD","focus":"主題","rest":false,"co":["公司訓練提醒（選填）"],"items":[{"id":"任務id或空字串","t":"項目","min":30,"why":"理由"}]}]}',
+    planFormat:'{"mode":"day|week","note":"重點","days":[{"date":"YYYY-MM-DD","focus":"主題","rest":false,"co":["公司訓練提醒（選填）"],"items":[{"id":"任務id或空字串","t":"項目","min":30,"why":"理由"}]}],' + GPT_PHASE_EXAMPLE + '}',
+    planFormatNote:"phases 是選填的：只在要新增或調整學習階段時加上，只寫要改的階段和欄位；只調整階段時 days 可以是空陣列。舊格式（沒有 phases）照樣可以匯入。",
     planSchema:coachPlanSchema(),
-    rules:["公司驗收日期不能改，也不能降低驗收標準", "B 軌每天不超過 preferences 的可用分鐘；假日自由安排的日子只排選做", "先排到期複習，再排驗收相關的 P0 和還沒學的前置", "沒完成的項目重新評估優先順序，不要整批補做", "公司已做過的實作（evidence）只排知識驗收（小測驗＋用自己的話解釋），不重複練習", "只用 quests 裡存在的任務 id；複習、錯題、休息類項目 id 用空字串"],
+    rules:["公司驗收日期不能改，也不能降低驗收標準", "B 軌每天不超過 preferences 的可用分鐘；假日自由安排的日子只排選做", "先排到期複習，再排驗收相關的 P0 和還沒學的前置", "沒完成的項目重新評估優先順序，不要整批補做", "公司已做過的實作（evidence）只排知識驗收（小測驗＋用自己的話解釋），不重複練習", "只用 quests 裡存在的任務 id；複習、錯題、休息類項目 id 用空字串",
+      "學習階段（learningPhases）的目標日期由前端學習教練規劃，可以依實際進度用 phases 調整；要考量前置任務、每日可用時間、複習、實際學習速度（speedFactor）和 Mentor 安排",
+      "不用把所有課程都排在公司驗收前，但公司驗收的必要能力（requiredTasks、unassignedRequired）不能從階段移除；P1、P2 的驗收前置（criticalPrerequisites）排程時跟 P0 一樣優先",
+      "階段目標日期超過（overdue）只代表要重新評估，不代表公司驗收失敗"],
     preferences:{dailyMinutes:D.min, slot:DAILY_SLOTS[D.slot], bufferMinutes:D.buf, weekend:D.weekend === "free" ? "自由安排（不強制）" : "照平日時間", reviewMode:{name:mode.n, reviewMinutes:mode.review, cap:memCap(m)},
       next14:Array.apply(null, Array(14)).map(function(_, i){ var d = memAdd(now, i), b = dailyBudget(D, d), o = {date:d, min:b.min, free:b.free ? 1 : 0, buf:b.buf, plan:b.plan, slot:b.slot}; if (b.time) o.time = b.time; if (b.custom) o.custom = 1; return o; }),
       nextAvailable:dailyNextAvail(D, now)},
     calendar:{weeks:[memAdd(memWeekKey(now), -7), memWeekKey(now), memAdd(memWeekKey(now), 7)].map(function(wk){ var W = planWeek(g, D, wk); delete W.days; return W; })},
     learningStats:coachStats(now, g),
+    learningPhases:coachPhases(now),
     companyTraining:{note:"A 軌公司訓練的實際執行狀態，依 Mentor 安排調整順序。dueDate 是公司原定驗收日（不會改），status 是執行狀態，official 是公司正式驗收（只看 milestones.accepted）。等待 Mentor（wait）的實務任務不要排進 B 軌。",
       statusLabels:CO_TRAIN_STATUS, blockedQuests:gptBlocked(),
       items:gptCoTrainList(now).map(function(x){
@@ -168,6 +213,7 @@ function coachDotInstructions(){
     "- 公司訓練（companyTraining）：追蹤 Mentor 安排的預計執行日期、等待 Mentor 的項目和 risk；原定驗收日（dueDate）不能改，正式驗收只看 milestones.accepted。等待 Mentor 的實務不要建議我用個人時間補做。",
     "- 時間協調：看 calendar（每週可用、已安排、剩餘時間）和 preferences.next14（每天可用時間、緩衝、時段），跟我其他專案的時間對照；B 軌時間不夠時，建議我縮減或延後，不要壓縮健身和休息。",
     "- 每週提醒一次 learningStats（預計 vs 實際、完成率、未完成原因、A 軌和 B 軌分開的時間）。",
+    "- 學習階段（learningPhases）：提醒我階段目標日期快到或已經超過（overdue）；超過時只提醒我找前端學習教練重新評估，不要說成公司驗收失敗，也不要自己改階段日期。",
     "- 快照的 generatedAt 超過 24 小時就提醒我更新。不要要求同步代碼、唯讀網址或公司內部資料。用繁體中文，簡短、先講結論。"
   ].join("\n");
 }
@@ -206,6 +252,7 @@ function coachInstructions(){
     "- 公司驗收日期不能改，也不能降低任務或驗收標準。沒完成的項目重新評估，不要整批補做。",
     "- 分工：你是前端學習教練，負責規劃、教學和計畫調整；Dot 負責追蹤、提醒和跨專案時間協調（快照的 roles）。",
     "- 參考 calendar（每週時間預算）、preferences.next14 的緩衝（排課控制在 plan 分鐘內）、learningStats（預計 vs 實際、完成率、未完成原因）和 plan.days 的實際學習紀錄調整份量；companyTraining 裡等待 Mentor（wait）的實務任務不要排進 B 軌。",
+    COACH_PHASE_LINE,
     "- 要給我新的計畫時，最後附上一段 ```json 區塊，格式照快照的 planFormat，只用 quests 裡存在的任務 id。我會把整段回覆貼回網站匯入。",
     "- 這個介面只能讀，你沒辦法改我的存檔；不要叫我提供同步代碼或公司內部資料。",
     "- 用繁體中文回答，簡潔、具體，先講結論。"
@@ -276,6 +323,7 @@ function coachProjectInstructions(){
     "- 公司驗收日期不能改，也不能降低任務或驗收標準。沒完成的項目重新評估，不要整批補做。",
     "- 分工：你是前端學習教練，負責規劃、教學和計畫調整；Dot 負責追蹤、提醒和跨專案時間協調（快照的 roles）。",
     "- 參考 calendar（每週時間預算）、preferences.next14 的緩衝（排課控制在 plan 分鐘內）、learningStats（預計 vs 實際、完成率、未完成原因）和 plan.days 的實際學習紀錄調整份量；companyTraining 裡等待 Mentor（wait）的實務任務不要排進 B 軌。",
+    COACH_PHASE_LINE,
     "- 要給我新的計畫時，最後附上一段 ```json 區塊，格式照快照的 planFormat，只用 quests 裡存在的任務 id。我會把整段回覆貼回網站匯入。",
     "- 不要叫我提供同步代碼、唯讀網址或公司內部資料。",
     "- 用繁體中文回答，簡潔、具體，先講結論。"
@@ -296,6 +344,7 @@ function coachChatGptInstructions(){
     "- 公司驗收日期不能改，也不能降低任務或驗收標準。沒完成的項目重新評估，不要整批補做。",
     "- 分工：你是前端學習教練，負責規劃、教學和計畫調整；Dot 負責追蹤、提醒和跨專案時間協調（快照的 roles）。",
     "- 參考 calendar（每週時間預算）、preferences.next14 的緩衝（排課控制在 plan 分鐘內）、learningStats（預計 vs 實際、完成率、未完成原因）和 plan.days 的實際學習紀錄調整份量；companyTraining 裡等待 Mentor（wait）的實務任務不要排進 B 軌。",
+    COACH_PHASE_LINE,
     "- 要給我新的計畫時，最後附上一段 ```json 區塊，格式照網頁的 planFormat 與 planSchema，只用 quests 裡存在的任務 id。我會把整段回覆貼回網站匯入。",
     "- 不要叫我提供同步代碼或公司內部資料。用繁體中文回答，簡潔、具體，先講結論。"
   ].join("\n");
@@ -314,6 +363,7 @@ function coachCodexInstructions(){
     "- 公司驗收日期不能改，也不能降低任務或驗收標準。沒完成的項目重新評估，不要整批補做。",
     "- 分工：你是前端學習教練，負責規劃、教學和計畫調整；Dot 負責追蹤、提醒和跨專案時間協調（快照的 roles）。",
     "- 參考 calendar（每週時間預算）、preferences.next14 的緩衝（排課控制在 plan 分鐘內）、learningStats（預計 vs 實際、完成率、未完成原因）和 plan.days 的實際學習紀錄調整份量；companyTraining 裡等待 Mentor（wait）的實務任務不要排進 B 軌。",
+    COACH_PHASE_LINE,
     "- 要給我新的計畫時，最後附上一段 ```json 區塊，格式照快照的 planFormat，只用 quests 裡存在的任務 id。我會把整段回覆貼回網站匯入。",
     "- 不要叫我提供同步代碼或公司內部資料。用繁體中文回答，簡潔、具體，先講結論。"
   ].join("\n");

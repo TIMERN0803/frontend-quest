@@ -65,7 +65,9 @@ function metaChips(id){
     (q.track === "company" ? '<span class="tag co">公司實務支線</span>' : "") +
     (q.gate === false && q.track !== "company" ? '<span class="tag new">第二階段新增 · 不影響 Boss</span>' : "") +
     '<span class="tag">約 ' + m.min + ' 分鐘</span>' +
-    (ms ? '<span class="tag due">對應驗收 ' + md(ms.date) + '</span>' : "") + '</div>' +
+    (ms ? '<span class="tag due">對應驗收 ' + md(ms.date) + '</span>' : "") +
+    (typeof gptCritical === "function" && gptCritical()[id] ? '<span class="tag crit" title="這個 P1／P2 是驗收必要任務的前置條件，排程時跟 P0 一樣優先">驗收前置</span>' : "") +
+    (typeof gptPhaseOf === "function" ? phaseChip(id) : "") + '</div>' +
     (pre.length ? '<p class="hint">前置知識：' + pre.map(function(p){ return '<button class="linkbtn" data-act="quest" data-q="' + p + '">' + esc(QUEST_INDEX[p].q.t) + (st.done[p] ? " ✓" : "") + '</button>'; }).join("、") + '</p>' : "") +
     (m.alt && QUEST_INDEX[m.alt] ? '<p class="hint">這題是選修，工作上更常用的是 B2B 情境題：<button class="linkbtn" data-act="quest" data-q="' + m.alt + '">' + esc(QUEST_INDEX[m.alt].q.t) + '</button></p>' : "");
 }
@@ -92,18 +94,131 @@ function levelSection(id){
   return html;
 }
 
+/* ---------- 自主學習階段（第二層時間管理；規則在 phase-core.js） ---------- */
+var coUI = {group:"pri", phase:"all", delArm:""};
+function phaseChip(id){
+  var p = gptPhaseOf(id); if (!p) return "";
+  var od = phaseOverdue(p, today());
+  return '<span class="tag ph-tag' + (od ? " ph-over" : "") + '" title="自主學習階段：' + esc(p.name) + '">學習目標 ' + (p.targetDate ? md(p.targetDate) : "未定") + (od ? "・已過" : "") + '</span>';
+}
+/* 課程總表的「學習目標」欄 */
+function phaseCell(id){
+  var p = gptPhaseOf(id); if (!p) return '<span class="hint">未排入階段</span>';
+  var od = phaseOverdue(p, today());
+  return '<span class="ph-cell">' + (p.targetDate ? '<b>' + md(p.targetDate) + '</b> ' : '<b>未定</b> ') + '<span class="hint">' + esc(p.name) + '・' + PHASE_STATUS[p.status] + '</span>' +
+    (od ? '<br><span class="tag ph-over" title="階段目標已過：請重新評估（不代表公司驗收失敗）">請重新評估</span>' : "") + '</span>';
+}
+function phaseMsLabel(m){ return MS_INDEX[m] ? m + " " + md(MS_INDEX[m].date) : m; }
+function phaseForm(p){
+  var key = p ? p.id : "new", f = function(n){ return 'ph-' + n + '-' + key; }, v = p || {name:"", questIds:[], startDate:"", targetDate:"", completedDate:"", criteria:[], status:"none", milestoneIds:[], note:""};
+  return '<div class="boss-form ph-form">' +
+    (p ? "" : '<label class="hint" for="' + f("id") + '">階段 id（英數字、- 或 _，例如 ph1；之後 AI 教練用這個 id 調整）</label><input id="' + f("id") + '" type="text" autocomplete="off" maxlength="20">') +
+    '<label class="hint" for="' + f("name") + '">階段名稱</label><input id="' + f("name") + '" type="text" autocomplete="off" maxlength="40" value="' + esc(v.name) + '">' +
+    '<label class="hint" for="' + f("start") + '">預計開始日期</label><input id="' + f("start") + '" type="date" value="' + esc(v.startDate) + '">' +
+    '<label class="hint" for="' + f("target") + '">預計驗收日期（階段目標，可以滾動調整）</label><input id="' + f("target") + '" type="date" value="' + esc(v.targetDate) + '">' +
+    '<label class="hint" for="' + f("done") + '">實際完成日期</label><input id="' + f("done") + '" type="date" value="' + esc(v.completedDate) + '">' +
+    '<label class="hint" for="' + f("status") + '">階段狀態</label><select id="' + f("status") + '">' + PHASE_STATUS_KEYS.map(function(k){ return '<option value="' + k + '"' + (v.status === k ? " selected" : "") + '>' + PHASE_STATUS[k] + '</option>'; }).join("") + '</select>' +
+    '<label class="hint" for="' + f("q") + '">關聯任務 id（用空白隔開，例如 c1 c2 t1）</label><input id="' + f("q") + '" type="text" autocomplete="off" value="' + esc(v.questIds.join(" ")) + '">' +
+    '<label class="hint" for="' + f("crit") + '">階段能力驗收條件（一行一條）</label><textarea id="' + f("crit") + '" rows="3">' + esc(v.criteria.join("\n")) + '</textarea>' +
+    '<fieldset class="ph-ms"><legend class="hint">關聯公司里程碑（只是關聯，不會改公司驗收日期）</legend>' + MILESTONES.map(function(m){
+      return '<label class="ck"><input type="checkbox" name="' + f("ms") + '" value="' + m.id + '"' + (v.milestoneIds.indexOf(m.id) >= 0 ? " checked" : "") + '> <span>' + esc(phaseMsLabel(m.id)) + ' ' + esc(m.t) + '</span></label>'; }).join("") + '</fieldset>' +
+    '<label class="hint" for="' + f("note") + '">備註（選填）</label><input id="' + f("note") + '" type="text" autocomplete="off" maxlength="200" value="' + esc(v.note) + '">' +
+    '<label class="hint" for="' + f("why") + '">這次調整的原因（會記進日期調整歷史，選填）</label><input id="' + f("why") + '" type="text" autocomplete="off" maxlength="120">' +
+    '<div class="row"><button class="btn small" data-act="phase-save" data-p="' + key + '">' + (p ? "儲存這個階段" : "新增階段") + '</button>' +
+    (p ? '<button class="linkbtn" data-act="phase-del" data-p="' + key + '">' + (coUI.delArm === key ? "再按一次確認刪除（會先自動備份）" : "刪除這個階段") + '</button>' : "") +
+    '<span class="hint" id="ph-fb-' + key + '" role="status"></span></div></div>';
+}
+function phaseCard(p, ctx, load){
+  var now = today(), pr = phaseProgress(p, ctx), L = load[p.id], od = phaseOverdue(p, now), left = p.targetDate ? daysBetween(now, p.targetDate) : null;
+  var hist = p.dateHistory.map(function(h){ return '<li>' + esc(h.at) + '　' + esc(PHASE_FIELD_NAMES[h.field]) + ' ' + esc(h.from ? md(h.from) : "未定") + ' → ' + esc(h.to ? md(h.to) : "未定") + '（' + (h.by === "coach" ? "AI 教練" : "自己") + '）' + (h.reason ? '<span class="hint">' + esc(h.reason) + '</span>' : "") + '</li>'; })
+    .concat(p.statusHistory.map(function(h){ return '<li>' + esc(h.at) + '　狀態 ' + esc(PHASE_STATUS[h.from] || "") + ' → ' + esc(PHASE_STATUS[h.to]) + '（' + (h.by === "coach" ? "AI 教練" : "自己") + '）' + (h.reason ? '<span class="hint">' + esc(h.reason) + '</span>' : "") + '</li>'; }));
+  return '<article class="ph-card s-' + p.status + (od ? " over" : "") + '" id="phase-' + esc(p.id) + '"><div class="ph-head"><h4>' + esc(p.name) + ' <code class="ic">' + esc(p.id) + '</code></h4><span class="tag ph-st">' + PHASE_STATUS[p.status] + '</span></div>' +
+    '<p class="hint">預計 ' + (p.startDate ? md(p.startDate) : "未定") + ' → <b>' + (p.targetDate ? md(p.targetDate) : "未定") + '</b>' + (left == null ? "" : left >= 0 ? "（剩 " + left + " 天）" : "（已過 " + (-left) + " 天）") +
+      (p.completedDate ? '・實際完成 ' + md(p.completedDate) : "") + '・任務 ' + pr.done + ' / ' + pr.total + (pr.leftMin ? '・還要約 ' + Math.round(pr.leftMin / 6) / 10 + ' 小時' : "") +
+      (L ? '・到目標日累計需要 ' + L.need + ' 分、可排 ' + L.cap + ' 分' : "") + '</p>' +
+    (od ? '<p class="warn-note">階段目標 ' + md(p.targetDate) + ' 已經過了：請依實際進度重新評估（把快照交給 AI 學習教練，或自己調整日期）。這<b>不代表</b>公司驗收失敗，公司驗收日期與結果另外看上面的時程。</p>' : "") +
+    (L && !L.ok && !od ? '<p class="hint co-risk">依每日可用時間（已扣緩衝和複習）估算，到 ' + md(p.targetDate) + ' 排不完：建議請 AI 教練重新評估份量或日期。</p>' : "") +
+    (p.milestoneIds.length ? '<p class="hint">關聯公司驗收：' + p.milestoneIds.map(function(m){ return esc(phaseMsLabel(m)); }).join("、") + '（公司驗收日期不會因為階段調整而改變）</p>' : "") +
+    (pr.blocked.length ? '<p class="hint">等待 Mentor 安排：' + pr.blocked.map(function(id){ return esc(id); }).join(" ") + '</p>' : "") +
+    (p.criteria.length ? '<p class="hint">階段能力驗收條件：</p><ul class="rules">' + p.criteria.map(function(c){ return '<li>' + esc(c) + '</li>'; }).join("") + '</ul>' : "") +
+    (p.questIds.length ? '<p class="hint">任務：' + p.questIds.map(function(id){ return QUEST_INDEX[id] ? '<button class="linkbtn" data-act="quest" data-q="' + id + '">' + esc(QUEST_INDEX[id].q.t) + (st.done[id] ? " ✓" : "") + '</button>' : esc(id); }).join("、") + '</p>' : "") +
+    (p.note ? '<p class="hint">備註：' + esc(p.note) + '</p>' : "") +
+    (hist.length ? '<details class="lv-more"><summary>日期調整歷史（' + hist.length + '）</summary><ul class="rules">' + hist.join("") + '</ul></details>' : "") +
+    '<details class="lv-more"><summary>編輯這個階段</summary>' + phaseForm(p) + '</details></article>';
+}
+function phaseSection(){
+  var list = phaseSorted(gptPhases()), ctx = gptPhaseCtx(), load = phaseLoad(list, ctx), warns = phaseWarnings(list, ctx), un = phaseUnassigned(list, ctx);
+  return '<section class="card panel co-wide" id="phases"><h3>自主學習階段</h3>' +
+    '<p class="hint">三層時間管理：① 公司正式驗收日期（上面的時程，不會改）② 自主學習階段的目標日期（這裡，由 AI 前端學習教練規劃，可以依進度滾動調整，每次改日期都留歷史）③ 每日學習排程（學習計畫與行事曆）。階段目標超過只代表要重新評估，不等於公司驗收失敗。</p>' +
+    (list.length ? '<div class="ph-list">' + list.map(function(p){ return phaseCard(p, ctx, load); }).join("") + '</div>'
+      : '<p class="hint">還沒有學習階段。階段日期由 AI 前端學習教練規劃：到「學習計畫 → 規劃」複製提示詞（或複製教練快照），教練回覆的 JSON 加上 phases 就能匯入；也可以在下面自己新增。</p>') +
+    (list.length && un.length ? '<p class="hint co-risk">還沒放進任何階段的驗收必要任務：' + un.map(function(id){ return '<button class="linkbtn" data-act="quest" data-q="' + id + '">' + esc(id) + '</button>'; }).join(" ") + '</p>' : "") +
+    (warns.length ? '<details class="lv-more"' + (warns.length <= 3 ? " open" : "") + '><summary>排程提醒（' + warns.length + '）</summary><ul class="rules gpt-warn">' + warns.map(function(w){ return '<li>' + esc(w) + '</li>'; }).join("") + '</ul></details>' : "") +
+    '<div class="row"><button class="btn sky small" data-act="gpt-open" data-tab="plan">請 AI 教練規劃／調整階段</button></div>' +
+    '<details class="lv-more"><summary>自己新增一個階段</summary>' + phaseForm(null) + '</details></section>';
+}
+/* 讀表單、檢查、存起來。回傳 {err} 或 {ch} */
+function phaseSave(key){
+  var g = function(n){ var el = document.getElementById("ph-" + n + "-" + key); return el ? el.value.trim() : ""; };
+  var list = phaseNormalize(JSON.parse(JSON.stringify(gptPhases()))), id = key === "new" ? g("id") : key;
+  if (!PHASE_ID_RE.test(id)) return {err:"階段 id 只能用英數字、- 或 _（最多 20 字）"};
+  if (key === "new" && phaseFind(list, id)) return {err:"已經有 id「" + id + "」的階段"};
+  if (key === "new" && list.length >= PHASE_MAX) return {err:"階段最多 " + PHASE_MAX + " 個"};
+  var name = g("name"), note = g("note"), why = g("why"), crit = g("crit").split(/\n+/).map(function(c){ return c.trim(); }).filter(Boolean);
+  var bad = [];
+  [name, note, why].concat(crit).forEach(function(t){ privacyIssues(t).forEach(function(x){ if (bad.indexOf(x) < 0) bad.push(x); }); });
+  if (bad.length) return {err:"看起來有" + bad.join("、") + "。請改寫成自己的話再存。"};
+  var qs = g("q").split(/[\s,，、]+/).filter(Boolean).filter(function(q, i, a){ return a.indexOf(q) === i; }), badQ = qs.filter(function(q){ return !QUEST_INDEX[q]; });
+  if (badQ.length) return {err:"找不到任務 id：" + badQ.join(" ")};
+  var start = g("start"), target = g("target"), done = g("done"), status = g("status");
+  if (start && target && start > target) return {err:"預計開始日期不能晚於預計驗收日期"};
+  if (status === "passed" && !done) done = today();
+  var ms = Array.prototype.slice.call(document.querySelectorAll('input[name="ph-ms-' + key + '"]:checked')).map(function(x){ return x.value; });
+  var block = phaseRemoveBlock(list, id, qs, gptPhaseCtx());
+  if (block) return {err:block};
+  var p = phaseFind(list, id);
+  if (!p){ p = phaseNew(id, gptStamp()); list.push(p); }
+  var ch = phaseUpdate(p, {name:name || id, questIds:qs, startDate:start, targetDate:target, completedDate:done, criteria:crit, status:status, milestoneIds:ms, note:note}, "self", gptStamp(), why);
+  st.learningPhases = list;
+  return {ch:key === "new" ? ["新增階段"].concat(ch) : ch};
+}
+/* 課程總表：依優先級或學習階段分組，可以只看某個階段 */
+function courseTable(byPri){
+  var list = phaseSorted(gptPhases()), f = coUI.phase;
+  if (f !== "all" && f !== "none" && !phaseFind(list, f)) f = coUI.phase = "all";
+  var keep = function(id){ if (f === "all") return true; var inAny = list.some(function(p){ return p.questIds.indexOf(id) >= 0; }); return f === "none" ? !inAny : phaseFind(list, f).questIds.indexOf(id) >= 0; };
+  var ctl = '<div class="row co-ctl"><label class="hint" for="co-group">分組</label><select id="co-group"><option value="pri"' + (coUI.group === "pri" ? " selected" : "") + '>優先級（P0／P1／P2）</option><option value="phase"' + (coUI.group === "phase" ? " selected" : "") + '>學習階段</option></select>' +
+    '<label class="hint" for="co-phase">篩選學習階段</label><select id="co-phase"><option value="all">全部任務</option>' + list.map(function(p){ return '<option value="' + esc(p.id) + '"' + (f === p.id ? " selected" : "") + '>' + esc(p.name) + (p.targetDate ? "（" + md(p.targetDate) + "）" : "") + '</option>'; }).join("") +
+    '<option value="none"' + (f === "none" ? " selected" : "") + '>未排入階段</option></select></div>';
+  var html = "";
+  if (coUI.group === "phase"){
+    var groups = list.map(function(p){ return {k:p.id, t:p.name + "（目標 " + (p.targetDate ? md(p.targetDate) : "未定") + "・" + PHASE_STATUS[p.status] + (phaseOverdue(p, today()) ? "・已過，請重新評估" : "") + "）", ids:p.questIds.filter(function(id){ return QUEST_INDEX[id]; })}; });
+    var inAny = {}; list.forEach(function(p){ p.questIds.forEach(function(id){ inAny[id] = 1; }); });
+    groups.push({k:"none", t:"未排入階段", ids:Object.keys(QUEST_INDEX).filter(function(id){ return !inAny[id]; })});
+    groups = groups.filter(function(gp){ return f === "all" || gp.k === f; });
+    html = groups.map(function(gp){
+      var ids = phaseTopo(gp.ids.slice().sort(function(a, b){ var ra = phaseRank(a, gptPriOf, gptCritical()), rb = phaseRank(b, gptPriOf, gptCritical()); return ra - rb; }), gptPreOf);
+      return '<details class="lv-more" open><summary>' + esc(gp.t) + '（' + ids.length + ' 個任務）</summary>' + (ids.length ? questTable(ids, true) : '<p class="hint">沒有任務。</p>') + '</details>';
+    }).join("");
+  } else {
+    html = ["P0","P1","P2"].map(function(p){ var ids = byPri[p].filter(keep); return '<details class="lv-more"' + (p === "P0" || f !== "all" ? " open" : "") + '><summary>' + p + '（' + ids.length + ' 個任務）</summary>' + questTable(ids, true) + '</details>'; }).join("");
+  }
+  return ctl + html;
+}
+
 /* ---------- 實務畫面 ---------- */
 function companyQuests(){ var o = []; STAGES.forEach(function(sg){ sg.quests.forEach(function(q){ if (q.track === "company") o.push(q.id); }); }); return o; }
 function questRow(id, showDue){
   var e = QUEST_INDEX[id], q = e.q, m = metaOf(id), lv = levelOf(id);
+  var crit = typeof gptCritical === "function" && gptCritical()[id];
   return '<tr><td><button class="linkbtn" data-act="quest" data-q="' + id + '">' + esc(q.t) + '</button>' + (q.track === "company" ? ' <span class="tag co">支線</span>' : "") + '</td>' +
-    '<td><span class="tag pri-' + m.pri + '">' + m.pri + '</span></td><td>' + (m.req ? "必修" : "選修") + '</td><td>' + m.min + '</td>' +
-    (showDue ? '<td>' + (MS_INDEX[m.due] ? md(MS_INDEX[m.due].date) : "") + '</td>' : "") +
+    '<td><span class="tag pri-' + m.pri + '">' + m.pri + '</span>' + (crit ? ' <span class="tag crit" title="P1／P2，但是驗收必要任務的前置條件，排程時跟 P0 一樣優先">驗收前置</span>' : "") + '</td><td>' + (m.req ? "必修" : "選修") + '</td><td>' + m.min + '</td>' +
+    (showDue ? '<td>' + (MS_INDEX[m.due] ? md(MS_INDEX[m.due].date) : "") + '</td><td>' + (typeof gptPhaseOf === "function" ? phaseCell(id) : "") + '</td>' : "") +
     '<td>' + (st.done[id] ? '<span class="ok-ink">完成</span>' : (questOpen(id) ? "可以做" : "未解鎖")) + '</td>' +
     '<td><span class="lvtag l' + lv + '">' + esc(LEVELS[lv].n) + '</span></td></tr>';
 }
 function questTable(ids, showDue){
-  return '<div class="ltable-wrap"><table class="lt co-table"><thead><tr><th scope="col">任務</th><th scope="col">優先</th><th scope="col">必／選</th><th scope="col">分鐘</th>' + (showDue ? '<th scope="col">驗收</th>' : "") + '<th scope="col">遊戲進度</th><th scope="col">學習狀態</th></tr></thead><tbody>' +
+  return '<div class="ltable-wrap"><table class="lt co-table"><thead><tr><th scope="col">任務</th><th scope="col">優先</th><th scope="col">必／選</th><th scope="col">分鐘</th>' + (showDue ? '<th scope="col">公司驗收</th><th scope="col">學習目標</th>' : "") + '<th scope="col">遊戲進度</th><th scope="col">學習狀態</th></tr></thead><tbody>' +
     ids.map(function(id){ return questRow(id, showDue); }).join("") + '</tbody></table></div>';
 }
 function msProgress(ms){
@@ -172,11 +287,13 @@ function renderCompany(){
       '<div class="ms-list">' + MILESTONES.map(renderMilestone).join("") + '</div></section>' +
     (typeof coTrainSection === "function" ? coTrainSection() : "") +
     (typeof gptCoSection === "function" ? gptCoSection() : "") +
+    (typeof gptPhaseCtx === "function" ? phaseSection() : "") +
     '<section class="card panel"><h3>公司實務支線</h3><p class="hint">這些任務不用先打敗 Lv0～Lv4 的 Boss，隨時都能做（' + coDone + ' / ' + co.length + ' 完成）。真實環境的任務要在自己的電腦上做，把真實的輸出貼回來。</p>' + questTable(co, true) + '</section>' +
     '<section class="card panel"><h3>正式 PR 進度</h3><p class="hint">手動記錄，不會連到公司的 Git 平台。每一步都記上日期，Mentor 審核和合併要寫是誰確認的。</p>' + renderPrFlow() + '</section>' +
     '<section class="card panel"><h3>今天的複習</h3>' + (memDueCount() ? '<p>記憶殿堂今天有 <b>' + memDueCount() + '</b> 個知識點要複習。</p><button class="btn sky small" data-act="view" data-v="memory">打開記憶殿堂</button>' : "") + (due.length ? '<p>有 <b>' + due.length + '</b> 題錯題該複習了。</p><button class="btn" data-act="review-start">開始複習</button>' : '<p class="hint">今天沒有要複習的錯題。小測驗答錯的題目會自動收進錯題本，隔天和一週後各複習一次。</p>') + '<p><button class="linkbtn" data-act="view" data-v="codex">打開錯題本</button></p></section>' +
-    '<section class="card panel co-wide"><h3>課程總表</h3><p class="hint">P0 = 驗收直接用到；P1 = 打底；P2 = 有空再做。尚未完成的預估時間：P0 約 ' + Math.round(mins(byPri.P0) / 60) + ' 小時、P1 約 ' + Math.round(mins(byPri.P1) / 60) + ' 小時、P2 約 ' + Math.round(mins(byPri.P2) / 60) + ' 小時。</p>' +
-      ["P0","P1","P2"].map(function(p){ return '<details class="lv-more"' + (p === "P0" ? " open" : "") + '><summary>' + p + '（' + byPri[p].length + ' 個任務）</summary>' + questTable(byPri[p], true) + '</details>'; }).join("") + '</section>' +
+    '<section class="card panel co-wide" id="course-table"><h3>課程總表</h3><p class="hint">P0 = 驗收直接用到；P1 = 打底；P2 = 有空再做。標「驗收前置」的 P1、P2 是驗收必要任務的前置條件，排程時跟 P0 一樣優先。尚未完成的預估時間：P0 約 ' + Math.round(mins(byPri.P0) / 60) + ' 小時、P1 約 ' + Math.round(mins(byPri.P1) / 60) + ' 小時、P2 約 ' + Math.round(mins(byPri.P2) / 60) + ' 小時。</p>' +
+      '<p class="hint">「公司驗收」是公司原定的正式驗收日（不會改）；「學習目標」是這個任務所屬自主學習階段的目標日期，由 AI 學習教練規劃、可以調整，超過時請重新評估，不代表公司驗收失敗。</p>' +
+      courseTable(byPri) + '</section>' +
     '<section class="co-wide"><h3 class="co-h">第二、三個月（規劃中）</h3>' + renderFuture() + '</section>' +
     '</div>';
 }
@@ -274,4 +391,25 @@ document.addEventListener("click", function(e){
     commit(before); if (act === "pr-next") sfx(ns === 7 ? "boss" : "correct"); return;
   }
   if (act === "plan3"){ v = el.getAttribute("data-p"); before = stats(); st.plan3 = st.plan3 === v ? "" : v; commit(before); return; }
+  if (act === "phase-save"){
+    v = el.getAttribute("data-p"); before = stats();
+    var r = phaseSave(v), fbEl = document.getElementById("ph-fb-" + v);
+    if (r.err){ if (fbEl) fbEl.textContent = r.err; sfx("wrong"); return; }
+    coUI.delArm = ""; commit(before); toast(r.ch.length ? "已儲存學習階段：" + r.ch.slice(0, 3).join("；") : "沒有變更"); return;
+  }
+  if (act === "phase-del"){
+    v = el.getAttribute("data-p");
+    var blockDel = phaseRemoveBlock(gptPhases(), v, [], gptPhaseCtx());
+    if (blockDel){ var fbD = document.getElementById("ph-fb-" + v); if (fbD) fbD.textContent = blockDel; sfx("wrong"); return; }
+    if (coUI.delArm !== v){ coUI.delArm = v; renderCompany(); return; }
+    backupRaw(JSON.stringify(st), "刪除學習階段之前的自動備份");
+    before = stats(); coUI.delArm = ""; st.learningPhases = gptPhases().filter(function(p){ return p.id !== v; }); commit(before); toast("已刪除學習階段（已先自動備份）"); return;
+  }
+});
+document.addEventListener("change", function(e){
+  var t = e.target; if (!t) return;
+  if (t.id === "co-group" || t.id === "co-phase"){
+    if (t.id === "co-group") coUI.group = t.value === "phase" ? "phase" : "pri"; else coUI.phase = t.value;
+    renderCompany(); var again = document.getElementById(t.id); if (again) again.focus();
+  }
 });
