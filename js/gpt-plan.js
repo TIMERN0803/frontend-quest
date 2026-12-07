@@ -14,6 +14,9 @@ function gptWeekday(d){ return "日一二三四五六".charAt(memParse(d).getDay
 function gptMd(d){ return d.slice(5).replace("-", "/") + "（" + gptWeekday(d) + "）"; }
 function gptQuestTitle(id){ var e = QUEST_INDEX[id]; return e ? e.q.t : ""; }
 function gptReady(id){ return !!(st.done[id] || st.quiz[id]); }
+/* 等待 Mentor 安排的公司實務（A 軌）：對應的公司實務支線任務不自動排進 B 軌 */
+function gptBlocked(){ return coTrainBlocked(MILESTONES, st.coTrain, isCompany); }
+function gptStamp(){ var d = new Date(); return today() + " " + pad(d.getHours()) + ":" + pad(d.getMinutes()); }
 function gptQuestStatus(id){
   if (st.done[id]) return "已完成";
   if (!st.quiz[id] && !st.work[id]) return "未開始";
@@ -25,7 +28,8 @@ function gptQuestStatus(id){
 /* 接下來可以做的任務：已開放、沒完成；P0 → P1 → P2，同優先看對應驗收日 */
 function gptOpenQuests(limit){
   var list = [];
-  STAGES.forEach(function(sg){ sg.quests.forEach(function(q){ if (!st.done[q.id] && questOpen(q.id)) list.push(q.id); }); });
+  var blk = gptBlocked();
+  STAGES.forEach(function(sg){ sg.quests.forEach(function(q){ if (!st.done[q.id] && questOpen(q.id) && !blk[q.id]) list.push(q.id); }); });
   var due = function(id){ var m = MS_INDEX[metaOf(id).due]; return m ? m.date : "9999"; };
   list.sort(function(a, b){ var ma = metaOf(a), mb = metaOf(b); return ma.pri < mb.pri ? -1 : ma.pri > mb.pri ? 1 : due(a) < due(b) ? -1 : due(a) > due(b) ? 1 : 0; });
   return list.slice(0, limit);
@@ -35,7 +39,8 @@ function gptMsAhead(from){ from = from || today(); return MILESTONES.filter(func
 /* 某個驗收還要做的任務（含還沒完成的前置知識），前置排在前面 */
 function gptMsTasks(ms, seen, out){
   seen = seen || {}; out = out || [];
-  var visit = function(id){ if (seen[id] || !QUEST_INDEX[id] || st.done[id]) return; seen[id] = 1; metaOf(id).pre.forEach(visit); out.push(id); };
+  var blk = gptBlocked();
+  var visit = function(id){ if (seen[id] || !QUEST_INDEX[id] || st.done[id] || blk[id]) return; seen[id] = 1; metaOf(id).pre.forEach(visit); out.push(id); };
   ms.items.forEach(function(it){ (it.q || []).forEach(visit); });
   return out;
 }
@@ -75,7 +80,7 @@ function gptBudgetText(date){
   var b = dailyBudget(st.daily, date);
   if (b.free) return gptMd(date) + " 假日自由安排（不排必做，可以排選做）";
   if (!b.min) return gptMd(date) + " 0 分鐘（休息，不排課）";
-  return gptMd(date) + " " + b.min + " 分鐘（" + DAILY_SLOTS[st.daily.slot] + "）";
+  return gptMd(date) + " " + b.min + " 分鐘（" + DAILY_SLOTS[b.slot] + (b.time ? " " + b.time + " 開始" : "") + (b.buf ? "；保留 " + b.buf + " 分鐘緩衝，排 " + b.plan + " 分鐘內" : "") + "）";
 }
 
 function gptPrompt(){
@@ -89,8 +94,10 @@ function gptPrompt(){
   L.push("");
   L.push("## 作息與可用時間（B 軌）");
   L.push("- 今天：" + gptMd(now) + "；平日以上班前學習為主，下班後可以彈性安排；晚上主要留給健身與休息，不要排晚上的長任務");
-  L.push("- 平日每天預設 " + D.min + " 分鐘（" + DAILY_SLOTS[D.slot] + "）；假日" + (D.weekend === "free" ? "自由安排，不強制完成課程" : "照平日時間排"));
+  L.push("- 平日每天預設 " + D.min + " 分鐘（" + DAILY_SLOTS[D.slot] + "），每天保留 " + D.buf + " 分鐘彈性緩衝；假日" + (D.weekend === "free" ? "自由安排，不強制完成課程" : "照平日時間排"));
   L.push("- 要排的日期：" + o.dates.map(gptBudgetText).join("；"));
+  var wkb = planWeek(g, D, memWeekKey(o.start));
+  L.push("- " + gptMd(wkb.start) + " 那一週的時間預算：可用 " + wkb.budget + " 分鐘、扣掉緩衝可排 " + wkb.plan + " 分鐘、已安排 " + wkb.scheduled + " 分鐘、剩餘 " + wkb.remaining + " 分鐘" + (wkb.optional ? "（假日選做另有 " + wkb.optional + " 分鐘）" : ""));
   var nx = dailyNextAvail(D, o.start);
   L.push("- 下一次可用時間：" + (nx ? gptMd(nx.date) + " " + nx.min + " 分鐘（" + DAILY_SLOTS[D.slot] + "）" : "接下來三週沒有排 B 軌時間"));
   L.push("- A 軌（公司訓練）在上班時間做，不算在上面的分鐘數裡");
@@ -106,6 +113,23 @@ function gptPrompt(){
       L.push("- " + x.date + "（剩 " + memDiff(now, x.date) + " 天）" + x.t + (qs.length ? "：相關任務完成 " + ok + " / " + qs.length + "，含前置還要約 " + Math.round(gptMins(left) / 6) / 10 + " 小時" : "：教材由公司提供，在上班時間準備") + (x.soft && x.soft.date >= now ? "；" + x.soft.date + " " + x.soft.t : ""));
     });
     if (st.prFlow && st.prFlow.s) L.push("- 正式 PR 進度：" + PR_STEPS[st.prFlow.s].n);
+  }
+  var ctl = gptCoTrainLines(now);
+  if (ctl.length){
+    L.push("");
+    L.push("## 公司訓練的實際執行狀態（A 軌，由 Mentor 安排順序；原定驗收日和標準都不變）");
+    ctl.forEach(function(x){ L.push(x); });
+    var blk = Object.keys(gptBlocked());
+    if (blk.length) L.push("- 等待 Mentor 安排的公司實務：" + blk.join(" ") + "。這些不要排進 B 軌（不要拿個人時間補公司的實務操作），等 Mentor 安排後在上班時間做");
+  }
+  var rec = planStats(g, memAdd(o.start, -7), memAdd(o.start, -1), {today:now, area:gptArea});
+  if (rec.items){
+    L.push("");
+    L.push("## 最近 7 天的實際學習紀錄（B 軌）");
+    L.push("- 預計 " + rec.est + " 分鐘、實際 " + rec.act + " 分鐘；完成率 " + rec.rate + "%（" + rec.done + " / " + rec.items + " 項）" + (rec.dif ? "；平均難度 " + rec.dif + " / 5" : ""));
+    var oks = Object.keys(rec.open);
+    if (oks.length) L.push("- 沒完成的原因：" + oks.map(function(k){ return k + " " + rec.open[k] + " 項"; }).join("、"));
+    L.push("- 請依實際時間調整份量：實際明顯少於預計時，下一天少排一點；常常卡關的主題拆小。");
   }
   var logs = Object.keys(st.coLog || {}).filter(function(d){ return d <= o.start; }).sort().slice(-3);
   if (logs.length){
@@ -168,19 +192,40 @@ function gptPrompt(){
   L.push("## 規劃原則");
   L.push("1. 有到期複習的日子先做複習（約 " + mode.review + " 分鐘），再學新任務。");
   L.push("2. 優先排驗收相關的 P0 和它的前置知識；前置還沒學的，先排前置。");
-  L.push("3. 每天 B 軌的總分鐘不能超過上面寫的可用時間；0 分鐘的日子回傳 \"rest\":true、items 空著；假日自由安排的日子只排選做，項目名稱前面加「（選做）」。");
+  L.push("3. 每天 B 軌的總分鐘不能超過上面寫的可用時間，而且要留下緩衝（排在「排 X 分鐘內」以內）；0 分鐘的日子回傳 \"rest\":true、items 空著；假日自由安排的日子只排選做，項目名稱前面加「（選做）」。");
   L.push("4. 沒完成的項目依驗收期限和前置條件重新評估：不重要的可以拿掉，不用硬補；卡關的拆成更小的步驟，或改成「整理問題問 Mentor」。");
   L.push("5. 公司已做過的實作只排知識驗收，避免重複練習；但不能降低任務和公司正式驗收的標準。");
   L.push("6. 只能用上面列出的任務 id；複習、錯題、筆記、休息這類項目 id 寫 \"\"。");
-  L.push("7. 公司訓練（A 軌）只能寫成提醒放在 co，不要放進 items，也不要寫公司內部資料。卡住超過 20 分鐘就先停，把問題記下來問 Mentor。");
+  L.push("7. 公司訓練（A 軌）只能寫成提醒放在 co，不要放進 items，也不要寫公司內部資料。等待 Mentor 安排的公司實務不要轉成 B 軌項目。卡住超過 20 分鐘就先停，把問題記下來問 Mentor。");
+  L.push("8. 每個項目可以加 \"k\" 標類型：new（新知識）、review（複習）、practice（實作），網站會用來統計時間分布。");
   L.push("");
   L.push("## 回覆格式");
   L.push("先用 3–5 句話說明重點和理由，然後給一段 ```json 程式碼區塊（日期從 " + o.start + " 到 " + last + "）：");
   L.push("```json");
   var ex = tl.must[0] || gptOpenQuests(1)[0] || "";
-  L.push('{"mode":"' + o.mode + '","note":"' + (o.mode === "week" ? "這週的方向" : "這天的重點") + '","days":[{"date":"' + o.start + '","focus":"這天的主題","rest":false,"co":["公司訓練提醒（選填）"],"items":[{"id":"","t":"到期複習","min":' + mode.review + '},{"id":"' + ex + '","t":"' + (ex ? "讀 " + ex + " 課程並通過小測驗" : "動手做") + '","min":40,"why":"為什麼排這個"}]}]}');
+  L.push('{"mode":"' + o.mode + '","note":"' + (o.mode === "week" ? "這週的方向" : "這天的重點") + '","days":[{"date":"' + o.start + '","focus":"這天的主題","rest":false,"co":["公司訓練提醒（選填）"],"items":[{"id":"","t":"到期複習","min":' + mode.review + ',"k":"review"},{"id":"' + ex + '","t":"' + (ex ? "讀 " + ex + " 課程並通過小測驗" : "動手做") + '","min":40,"k":"new","why":"為什麼排這個"}]}]}');
   L.push("```");
   return L.join("\n");
+}
+
+/* 任務屬於哪個知識領域（統計用） */
+function gptArea(id){ var e = QUEST_INDEX[id]; return e ? STAGES[e.stage].name : "其他"; }
+/* 每個公司訓練項目的執行狀態與風險（提示詞、首頁卡片、快照共用） */
+function gptCoTrainList(now){
+  var out = [];
+  MILESTONES.forEach(function(ms){
+    var acc = !!(st.accept && st.accept[ms.id]);
+    ms.items.forEach(function(it){
+      var r = coTrainRec(st.coTrain, it.id);
+      out.push({ms:ms, it:it, r:r, acc:acc, risk:coTrainRisk(ms.date, r, acc, now)});
+    });
+  });
+  return out;
+}
+function gptCoTrainLines(now){
+  return gptCoTrainList(now).filter(function(x){ return !x.acc && (x.r.s !== "none" || x.risk.length || x.r.plan); }).map(function(x){
+    return "- " + x.it.t + "｜原定驗收 " + x.ms.date + "｜" + CO_TRAIN_STATUS[x.r.s] + (x.r.plan ? "｜預計 " + x.r.plan : "") + (x.r.act ? "｜實際執行 " + x.r.act : "") + (x.risk.length ? "｜注意：" + x.risk.join("；") : "");
+  });
 }
 
 /* 解析 GPT 的回覆：找 ```json 區塊，找不到就找第一個 { 到最後一個 }。舊格式（只有 note、days、items 的 id/t/min）照樣能讀 */
@@ -205,6 +250,7 @@ function gptParse(text){
       if (it.track === "A"){ if (co.length < 6) co.push(t); return null; }   // 公司訓練不算 B 軌時間
       var o = {id:id, t:t, min:Math.max(0, Math.min(240, Math.round(+it.min || 0))), s:"todo", done:false};
       if (it.why) o.why = String(it.why).slice(0, 120);
+      if (PLAN_KINDS[it.k]) o.k = it.k;
       return o;
     }).filter(Boolean);
     if (items.length || d.rest === true || co.length){
@@ -223,7 +269,7 @@ function gptPlan(){ var g = st.gpt; return g && Array.isArray(g.days) && (g.days
 function gptDay(date){ var g = gptPlan(); if (!g) return null; for (var i = 0; i < g.days.length; i++) if (g.days[i].date === date) return {i:i, d:g.days[i]}; return null; }
 function gptCheck(plan){
   return planCheck(plan, {today:today(), daily:st.daily, done:function(id){ return !!st.done[id]; }, ready:gptReady,
-    pre:function(id){ return metaOf(id).pre; }, title:gptQuestTitle});
+    pre:function(id){ return metaOf(id).pre; }, title:gptQuestTitle, blocked:function(id){ return !!gptBlocked()[id]; }});
 }
 /* A 軌：某天看到的公司訓練事項 = 前一筆紀錄寫的「下一步」＋計畫裡的提醒 */
 function gptCoItems(date){
@@ -235,16 +281,17 @@ function gptCoItems(date){
 
 /* ---------- 共用：一個項目（勾選＋狀態） ---------- */
 function gptItemHTML(date, ii, it, opt){
-  var lbl = esc(it.t) + (it.min ? '<span class="hint"> · ' + it.min + ' 分</span>' : "");
+  var lbl = esc(it.t) + (it.min ? '<span class="hint"> · ' + it.min + ' 分</span>' : "") + (it.act != null ? '<span class="hint"> · 實際 ' + it.act + ' 分</span>' : "") + (it.moved ? '<span class="hint"> · 已移到 ' + gptMd(it.moved) + '</span>' : "");
   var sel = '<select class="gpt-st" id="gst-' + (opt && opt.p || "") + date + '-' + ii + '" data-date="' + date + '" data-i="' + ii + '" aria-label="狀態：' + esc(it.t) + '">' +
     PLAN_STATUS_KEYS.map(function(k){ return '<option value="' + k + '"' + (it.s === k ? " selected" : "") + '>' + PLAN_STATUS[k] + '</option>'; }).join("") + '</select>';
   return '<li class="' + (it.done ? "ok" : "") + ' s-' + it.s + '"><button class="gpt-check" data-act="gpt-done" data-date="' + date + '" data-i="' + ii + '" aria-pressed="' + !!it.done + '" aria-label="' + (it.done ? "取消完成：" : "標記完成：") + esc(it.t) + '"><span class="box" aria-hidden="true"></span></button>' +
-    '<span class="txt">' + (it.id ? '<button class="linkbtn" data-act="quest" data-q="' + it.id + '">' + lbl + '</button>' : lbl) + (opt && opt.why && it.why ? '<span class="hint gpt-why">' + esc(it.why) + '</span>' : "") + '</span>' + sel + '</li>';
+    '<span class="txt">' + (it.id ? '<button class="linkbtn" data-act="quest" data-q="' + it.id + '">' + lbl + '</button>' : lbl) + (opt && opt.why && it.why ? '<span class="hint gpt-why">' + esc(it.why) + '</span>' : "") + '</span>' + sel +
+    (typeof calTimerBtn === "function" && !it.moved ? calTimerBtn(date, ii, it) : "") + '</li>';
 }
 function gptDayHTML(d, opt){
   var b = dailyBudget(st.daily, d.date), sum = planDayMin(d), done = d.items.filter(function(x){ return x.done; }).length;
   return '<section class="gpt-day' + (d.date === today() ? " is-today" : "") + '"><h4>' + gptMd(d.date) + (d.focus ? ' ' + esc(d.focus) : "") +
-    '<span class="hint"> · ' + (d.rest ? "休息" : done + " / " + d.items.length + " · 預估 " + sum + (b.free ? " 分（假日自由）" : " / " + b.min + " 分")) + (d.actual != null ? " · 實際 " + d.actual + " 分" : "") + '</span></h4>' +
+    '<span class="hint"> · ' + (d.rest ? "休息" : done + " / " + d.items.length + " · 預估 " + sum + (b.free ? " 分（假日自由）" : " / " + b.min + " 分")) + (d.actual != null || planItemsActual(d) != null ? " · 實際 " + planDayActual(d) + " 分" : "") + '</span></h4>' +
     (d.items.length ? '<ul class="daily gpt-list">' + d.items.map(function(it, ii){ return gptItemHTML(d.date, ii, it, opt); }).join("") + '</ul>' : "") +
     (d.co && d.co.length ? '<p class="hint">公司訓練提醒：' + d.co.map(esc).join("、") + '</p>' : "") +
     (d.note ? '<p class="hint">心得：' + esc(d.note) + '</p>' : "") + '</section>';
@@ -258,22 +305,27 @@ function renderGptCard(){
   var ms = gptMsAhead(now)[0];
   if (ms){ var left = memDiff(now, ms.date); html += '<p class="gpt-ms"><span class="tag">驗收</span> ' + ms.date.slice(5).replace("-", "/") + ' ' + esc(ms.t) + ' <b>' + (left ? "剩 " + left + " 天" : "就是今天") + '</b></p>'; }
   /* B 軌 */
-  html += '<h4 class="gpt-h">個人學習（B 軌）<span class="hint"> · ' + (b.free ? "假日自由安排" : b.min ? "今天 " + b.min + " 分鐘・" + DAILY_SLOTS[D.slot] : "今天不排課") + '</span></h4>';
+  html += '<h4 class="gpt-h">個人學習（B 軌）<span class="hint"> · ' + (b.free ? "假日自由安排" : b.min ? "今天 " + b.min + " 分鐘・" + DAILY_SLOTS[b.slot] + (b.time ? " " + b.time : "") + (b.buf ? "・緩衝 " + b.buf + " 分" : "") : "今天不排課") + '</span></h4>';
   if (td && td.rest) html += '<p class="hint">今天是休息日。好好休息，明天再繼續。</p>';
-  else if (td && td.items.length){
-    var n = td.items.filter(function(x){ return x.done; }).length;
-    html += '<p class="hint">' + (td.focus ? esc(td.focus) + '　' : "") + n + ' / ' + td.items.length + ' · 預估 ' + planDayMin(td) + ' 分' + (b.free ? "（選做）" : "") + '</p>' +
-      '<ul class="daily gpt-list">' + td.items.map(function(it, ii){ return gptItemHTML(now, ii, it, {p:"c"}); }).join("") + '</ul>';
+  else if (td && td.items.some(function(x){ return !x.moved; })){
+    var live = td.items.filter(function(x){ return !x.moved; }), n = live.filter(function(x){ return x.done; }).length;
+    html += '<p class="hint">' + (td.focus ? esc(td.focus) + '　' : "") + n + ' / ' + live.length + ' · 預估 ' + planDayMin(td) + ' 分' + (b.free ? "（選做）" : "") + '</p>' +
+      '<ul class="daily gpt-list">' + td.items.map(function(it, ii){ return it.moved ? "" : gptItemHTML(now, ii, it, {p:"c"}); }).join("") + '</ul>';   // 移到別天的項目只在行事曆和歷史裡當紀錄
   } else html += '<p class="hint">' + (b.free ? "假日不強制上課，想學再排就好。" : g ? "今天還沒有排個人學習。" : "讓 ChatGPT 依照公司驗收日、到期複習和你的作息排計畫。不用 API 金鑰：複製提示詞、貼到 ChatGPT，再把回覆貼回來。") + '</p>';
   /* A 軌 */
   var co = gptCoItems(now), log = st.coLog && st.coLog[now];
+  var ctl = gptCoTrainList(now), coAct = ctl.filter(function(x){ return x.r.s === "doing" || (x.r.s === "set" && x.r.plan && x.r.plan <= memAdd(now, 1)); }), risky = ctl.filter(function(x){ return x.risk.length; });
   html += '<h4 class="gpt-h">公司訓練（A 軌）<span class="hint"> · 上班時間</span></h4>' +
     (co.length ? '<ul class="co-list">' + co.map(function(c){ return '<li>' + esc(c) + '</li>'; }).join("") + '</ul>' : '<p class="hint">依公司驗收日和 Mentor 指示進行。</p>') +
+    (coAct.length ? '<ul class="co-list">' + coAct.map(function(x){ return '<li>' + esc(x.it.t) + ' <span class="tag">' + CO_TRAIN_STATUS[x.r.s] + (x.r.plan ? " " + gptMd(x.r.plan) : "") + '</span></li>'; }).join("") + '</ul>' : "") +
+    (risky.length ? '<p class="hint co-risk">有 ' + risky.length + ' 個公司訓練項目要確認時程或驗收風險 <button class="linkbtn" data-act="view" data-v="company">到實務頁看</button></p>' : "") +
     '<p class="hint">' + (log ? "今天的工作紀錄已回報 ✓" : "下班前花 2 分鐘回報今天的進度和 Mentor 回饋。") + '</p>';
   var y = planOpenBefore(g, memAdd(now, -1), now).length;
   if (y) html += '<p class="hint">昨天有 ' + y + ' 項沒完成：規劃明天時會請 GPT 重新評估，不會變成欠債。</p>';
-  html += '<div class="row"><button class="btn small" data-act="rp-open">今日回報</button><button class="btn sky small" data-act="gpt-open" data-tab="plan" data-start="' + memAdd(now, 1) + '">規劃明天</button><button class="btn ghost small" data-act="gpt-open" data-tab="week">本週計畫／歷史</button></div>' +
-    '<p class="hint">平日 ' + D.min + ' 分鐘 · ' + DAILY_SLOTS[D.slot] + ' · 假日' + (D.weekend === "free" ? "自由" : "照排") + ' <button class="linkbtn" data-act="gpt-open" data-tab="set">調整</button></p>';
+  var wk = planWeek(g, D, memWeekKey(now));
+  html += '<p class="hint">本週時間預算：可排 ' + wk.plan + ' 分 · 已安排 ' + wk.scheduled + ' 分 · 剩餘 ' + wk.remaining + ' 分 · 實際 ' + wk.actual + ' 分</p>';
+  html += '<div class="row"><button class="btn small" data-act="rp-open">今日回報</button><button class="btn sky small" data-act="gpt-open" data-tab="plan" data-start="' + memAdd(now, 1) + '">規劃明天</button><button class="btn ghost small" data-act="gpt-open" data-tab="week">本週計畫／歷史</button><button class="btn ghost small" data-act="gpt-open" data-tab="cal">行事曆</button><button class="btn ghost small" data-act="gpt-open" data-tab="stats">統計</button></div>' +
+    '<p class="hint">平日 ' + D.min + ' 分鐘 · ' + DAILY_SLOTS[D.slot] + ' · 緩衝 ' + D.buf + ' 分 · 假日' + (D.weekend === "free" ? "自由" : "照排") + ' <button class="linkbtn" data-act="gpt-open" data-tab="set">調整</button></p>';
   el.innerHTML = html;
 }
 
@@ -284,11 +336,13 @@ function gptOpen(tab, start){
   if (start){ gptUI.start = start; gptUI.mode = ""; }
   dlgState = {t:"gpt"}; showDlg();
 }
-var GPT_TABS = [["plan","規劃"],["week","本週"],["hist","歷史"],["set","設定"]];
+var GPT_TABS = [["plan","規劃"],["cal","行事曆"],["week","本週"],["stats","統計"],["hist","歷史"],["set","設定"]];
 function renderGptDlg(box, closeBtn){
   var html = closeBtn + '<span class="px-label gold">GPT Plan</span><h2 id="dlg-title">學習計畫</h2>' +
     '<div class="seg" role="group" aria-label="切換">' + GPT_TABS.map(function(t){ return '<button class="btn ghost small" data-act="gpt-tab" data-tab="' + t[0] + '" aria-pressed="' + (gptUI.tab === t[0]) + '">' + t[1] + '</button>'; }).join("") + '</div>';
-  if (gptUI.tab === "week") html += gptWeekHTML();
+  if (gptUI.tab === "cal" && typeof calHTML === "function") html += calHTML();
+  else if (gptUI.tab === "stats" && typeof statsHTML === "function") html += statsHTML();
+  else if (gptUI.tab === "week") html += gptWeekHTML();
   else if (gptUI.tab === "hist") html += gptHistHTML();
   else if (gptUI.tab === "set") html += gptSetHTML();
   else html += gptPlanHTML();
@@ -358,6 +412,8 @@ function gptSetHTML(){
   var seg = function(act, list, cur){ return '<div class="seg" role="group">' + list.map(function(x){ return '<button class="btn ghost small" data-act="' + act + '" data-v="' + x[0] + '" aria-pressed="' + (String(cur) === String(x[0])) + '">' + x[1] + '</button>'; }).join("") + '</div>'; };
   return '<h3>B 軌：每天的個人學習時間</h3><p class="hint">公司訓練（A 軌）在上班時間進行，不算在這裡。</p>' +
     seg("daily-min", DAILY_MIN_OPTS.map(function(n){ return [n, n + " 分"]; }), D.min) +
+    '<h3>彈性緩衝</h3><p class="hint">每天保留的空檔，用來吸收拖延、補複習或休息；排課時會從可用時間扣掉。單一天要調整，到「行事曆」點那一天。</p>' +
+    seg("daily-buf", DAILY_BUF_OPTS.map(function(n){ return [n, n + " 分"]; }), D.buf) +
     '<h3>主要時段</h3>' + seg("daily-slot", Object.keys(DAILY_SLOTS).map(function(k){ return [k, DAILY_SLOTS[k]]; }), D.slot) +
     '<p class="hint">晚上主要留給健身與休息，下班後只排短的、彈性的項目。</p>' +
     '<h3>假日</h3>' + seg("daily-weekend", [["free","自由安排（不強制）"],["plan","照平日時間排"]], D.weekend) +
@@ -371,7 +427,7 @@ function rpOpen(date){ dlgOpener = document.activeElement; dlgState = {t:"report
 function rpFields(S){
   if (S.f) return S.f;
   var e = (st.coLog && st.coLog[S.date]) || {}, d = planFind(gptPlan(), S.date) || {};
-  S.f = {did:e.did || "", issue:e.issue || "", fb:e.fb || "", next:e.next || "", ev:(e.ev || []).join(" "), actual:d.actual != null ? String(d.actual) : "", note:d.note || "", rest:!!d.rest};
+  S.f = {did:e.did || "", issue:e.issue || "", fb:e.fb || "", next:e.next || "", ev:(e.ev || []).join(" "), min:e.min ? String(e.min) : "", actual:d.actual != null ? String(d.actual) : "", note:d.note || "", rest:!!d.rest};
   return S.f;
 }
 function renderReportDlg(box, closeBtn){
@@ -380,12 +436,14 @@ function renderReportDlg(box, closeBtn){
     '<div class="row"><label class="hint" for="rp-date">日期</label><input type="date" id="rp-date" value="' + S.date + '" max="' + today() + '"></div>' +
     '<h3>B 軌：個人學習成果</h3>' +
     (d && d.items.length ? '<ul class="daily gpt-list">' + d.items.map(function(it, ii){ return gptItemHTML(S.date, ii, it, {p:"r"}); }).join("") + '</ul>' : '<p class="hint">這天沒有排計畫項目。有學的話一樣可以記實際時間。</p>') +
+    (d && planItemsActual(d) != null ? '<p class="hint">各項目記錄的實際時間合計 ' + planItemsActual(d) + ' 分鐘；下面沒填的話，統計就用這個數字。</p>' : "") +
     '<div class="rp-grid"><label class="hint" for="rp-actual">實際學了幾分鐘' + (b.free ? "（假日自由）" : "（可用 " + b.min + " 分）") + '</label><input type="number" id="rp-actual" min="0" max="600" step="5" value="' + esc(f.actual) + '">' +
     '<label class="hint" for="rp-note">一句心得或卡住的地方（選填）</label><input type="text" id="rp-note" maxlength="' + CO_TEXT_MAX + '" value="' + esc(f.note) + '"></div>' +
     '<label class="ck"><input type="checkbox" id="rp-rest"' + (f.rest ? " checked" : "") + '> <span>這天是休息日（不算沒完成）</span></label>' +
     '<h3>A 軌：公司訓練紀錄</h3>' +
     '<p class="warn-note">只寫自己看得懂的短句摘要。不要貼公司教材、原始碼、真實 PR 連結、會員資料或任何機密；這些紀錄會存在瀏覽器，開了同步也會存到雲端，並會放進給 ChatGPT 的提示詞。</p>' +
     '<div class="rp-grid">' + RP_FIELDS.map(function(x){ return '<label class="hint" for="rp-' + x[0] + '">' + x[1] + '</label><textarea id="rp-' + x[0] + '" rows="2" maxlength="' + CO_TEXT_MAX + '" placeholder="' + esc(x[2]) + '">' + esc(f[x[0]]) + '</textarea>'; }).join("") +
+    '<label class="hint" for="rp-min">今天公司訓練花了幾分鐘（A 軌，跟個人學習分開統計，選填）</label><input type="number" id="rp-min" min="0" max="720" step="15" value="' + esc(f.min) + '">' +
     '<label class="hint" for="rp-ev">跟哪些學習任務有關（任務 id，用空白隔開，例如 c8 v3）。公司做過的實作可以當學習證據，通過知識驗收後就不用重複練習</label><input type="text" id="rp-ev" value="' + esc(f.ev) + '" autocomplete="off"></div>' +
     (S.err ? '<p class="hint gpt-err" role="alert">' + esc(S.err) + '</p>' : "") +
     '<div class="row"><button class="btn green" data-act="rp-save">儲存回報</button><button class="btn sky" data-act="rp-save" data-then="plan">儲存並規劃明天</button></div>';
@@ -398,8 +456,11 @@ function rpSave(){
   if (wrongId.length) return "找不到任務 id：" + wrongId.join(" ") + "（任務 id 在任務視窗和課程總表裡，例如 c8）";
   var actual = f.actual === "" ? null : Math.round(+f.actual);
   if (actual != null && !(actual >= 0 && actual <= 600)) return "實際分鐘數要是 0–600 的數字";
+  var cmin = f.min === "" ? 0 : Math.round(+f.min);
+  if (!(cmin >= 0 && cmin <= 720)) return "公司訓練分鐘數要是 0–720 的數字";
   var e = {did:f.did.trim(), issue:f.issue.trim(), fb:f.fb.trim(), next:f.next.trim(), ev:ev.filter(function(id, i){ return ev.indexOf(id) === i; }).slice(0, 8), at:new Date().toISOString()};
-  if (e.did || e.issue || e.fb || e.next || e.ev.length) st.coLog[S.date] = e; else delete st.coLog[S.date];
+  if (cmin) e.min = cmin;
+  if (e.did || e.issue || e.fb || e.next || e.ev.length || e.min) st.coLog[S.date] = e; else delete st.coLog[S.date];
   if (!st.gpt) st.gpt = planBlank();
   var d = planEnsureDay(st.gpt, S.date);
   if (actual != null) d.actual = actual; else delete d.actual;
@@ -469,7 +530,7 @@ document.addEventListener("click", function(e){
   if (act === "gpt-confirm"){
     var P = gptUI.preview; if (!P || P.chk.errs.length) return;
     backupRaw(JSON.stringify(st), "匯入 GPT 計畫之前的自動備份");
-    before = stats(); st.gpt = planMerge(gptPlan(), P.chk, {mode:P.plan.mode, note:P.plan.note}, today());
+    before = stats(); st.gpt = planMerge(gptPlan(), P.chk, {mode:P.plan.mode, note:P.plan.note, ts:gptStamp()}, today());
     gptUI.reply = ""; gptUI.err = ""; gptUI.preview = null; gptUI.tab = "week";
     commit(before); toast("已更新 " + P.chk.days.length + " 天的計畫，過去的紀錄都保留"); return;
   }
@@ -479,9 +540,9 @@ document.addEventListener("click", function(e){
     before = stats(); planSetStatus(it, it.done ? "todo" : "done"); commit(before); return;
   }
   if (act === "gpt-clear"){ backupRaw(JSON.stringify(st), "刪除 GPT 計畫之前的自動備份"); before = stats(); st.gpt = null; commit(before); toast("計畫已刪除（已先自動備份）"); return; }
-  if (act === "daily-min" || act === "daily-slot" || act === "daily-weekend"){
+  if (act === "daily-min" || act === "daily-slot" || act === "daily-weekend" || act === "daily-buf"){
     v = el.getAttribute("data-v"); before = stats();
-    if (act === "daily-min") st.daily.min = +v; else if (act === "daily-slot") st.daily.slot = v; else st.daily.weekend = v;
+    if (act === "daily-min") st.daily.min = +v; else if (act === "daily-buf") st.daily.buf = +v; else if (act === "daily-slot") st.daily.slot = v; else st.daily.weekend = v;
     st.daily = dailyNormalize(st.daily); commit(before); return;
   }
   if (act === "rp-open"){ rpOpen(el.getAttribute("data-date")); return; }

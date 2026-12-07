@@ -35,6 +35,7 @@ async function run(snapJson, token, secrets){
   ok(snap.quests.every(q => html.includes("<td>" + q.id + "</td>")), "全部任務都列出來（" + snap.quests.length + " 個）");
   ok(snap.milestones.every(m => html.includes(m.date)) && (snap.memory.weak || []).every(w => html.includes(w.id)), "每個公司驗收日期、每個知識弱點都在");
   ok(html.includes("planFormat") && (!snap.planSchema || html.includes("JSON Schema（planSchema）")), "有計畫匯入的範例和 JSON Schema");
+  if (snap.companyTraining || snap.calendar) ok((!snap.companyTraining || (html.includes("<h2>公司訓練的實際執行（A 軌）</h2>") && snap.companyTraining.items.every(x => html.includes(x.dueDate)))) && (!snap.calendar || html.includes("<h2>行事曆、時間預算與學習統計</h2>")) && (!snap.plan.revisions || html.includes("計畫修改紀錄")), "有公司訓練執行狀態、行事曆與學習統計、計畫修改紀錄");
   ok((secrets || []).every(s => !html.includes(s)) && !html.includes(token), "頁面不含不能外流的資料，也不含唯讀金鑰");
 
   /* 舊快照 */

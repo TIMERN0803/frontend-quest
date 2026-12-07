@@ -119,7 +119,8 @@ function renderMilestone(ms){
     var on = !!st.checks[it.id];
     var qs = (it.q || []).map(function(id){ return '<button class="linkbtn" data-act="quest" data-q="' + id + '">' + esc(QUEST_INDEX[id].q.t) + (st.done[id] ? " ✓" : "") + '</button>'; }).join("、");
     return '<li><label class="ck"><input type="checkbox" data-act="ms-check" data-c="' + it.id + '"' + (on ? " checked" : "") + '> <span>' + esc(it.t) + '</span></label>' +
-      (it.src === "company" ? '<span class="hint">教材由公司／Mentor 提供，網站不另外編內容；準備好了就自己打勾。</span>' : '<span class="hint">網站練習：' + qs + '</span>') + '</li>';
+      (it.src === "company" ? '<span class="hint">教材由公司／Mentor 提供，網站不另外編內容；準備好了就自己打勾。</span>' : '<span class="hint">網站練習：' + qs + '</span>') +
+      (typeof coTrainItemHTML === "function" ? coTrainItemHTML(ms, it) : "") + '</li>';
   }).join("");
   return '<article class="ms ' + cls + '"><div class="ms-date"><b>' + ymd(ms.date) + '</b><span>' + (acc ? "已驗收" : dueLabel(ms.date)) + '</span></div><div class="ms-body">' +
     '<h4>' + esc(ms.t) + '</h4>' +
@@ -167,8 +168,9 @@ function renderCompany(){
   document.getElementById("company-sub").textContent = next ? "下一個驗收：" + md(next.date) + "（" + dueLabel(next.date) + "）" : "所有驗收都記錄完了";
   el.innerHTML =
     '<div class="co-grid">' +
-    '<section class="card panel co-wide"><h3>公司驗收時程</h3><p class="hint">這裡的日期是公司正式驗收日；12/24 是網站建議的 PR 提前送審日，兩者分開看。網站任務完成、打勾，都只是「準備」，驗收結果要在每一項下面另外記錄。</p>' +
+    '<section class="card panel co-wide"><h3>公司驗收時程</h3><p class="hint">這裡的日期是公司原定的正式驗收日（不會因為實際執行順序改變）；12/24 是網站建議的 PR 提前送審日，兩者分開看。網站任務完成、打勾，都只是「準備」。每一項的「執行狀態」記錄 Mentor 實際安排的時間，正式驗收結果在每個驗收下面另外記錄。</p>' +
       '<div class="ms-list">' + MILESTONES.map(renderMilestone).join("") + '</div></section>' +
+    (typeof coTrainSection === "function" ? coTrainSection() : "") +
     (typeof gptCoSection === "function" ? gptCoSection() : "") +
     '<section class="card panel"><h3>公司實務支線</h3><p class="hint">這些任務不用先打敗 Lv0～Lv4 的 Boss，隨時都能做（' + coDone + ' / ' + co.length + ' 完成）。真實環境的任務要在自己的電腦上做，把真實的輸出貼回來。</p>' + questTable(co, true) + '</section>' +
     '<section class="card panel"><h3>正式 PR 進度</h3><p class="hint">手動記錄，不會連到公司的 Git 平台。每一步都記上日期，Mentor 審核和合併要寫是誰確認的。</p>' + renderPrFlow() + '</section>' +

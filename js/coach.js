@@ -32,6 +32,7 @@ function coachPlanSchema(){
               id:{type:"string", description:"quests 裡存在的任務 id；複習、錯題、休息類項目用空字串"},
               t:{type:"string", minLength:1, maxLength:80, description:"項目名稱；已完成的任務要複習時寫上「複習」"},
               min:{type:"integer", minimum:0, maximum:240, description:"分鐘"},
+              k:{type:"string", enum:["new", "review", "practice"], description:"類型（選填）：new 新知識、review 複習、practice 實作，網站用來統計時間分布"},
               why:{type:"string", maxLength:120, description:"為什麼排這個"}}}}}}}}};
 }
 
@@ -52,8 +53,18 @@ function coachQuests(){
   }); });
   return out;
 }
+function coachPlanItem(it){
+  var x = {t:coachText(it.t, 80) || "（項目）", min:it.min, s:it.s, k:planKind(it)}; if (it.id) x.id = it.id;
+  if (it.act != null) x.act = it.act;
+  ["t0", "t1", "dif", "quiz", "work", "sr", "moved", "from", "m0"].forEach(function(k){ if (it[k] != null && it[k] !== "") x[k] = it[k]; });
+  ["res", "memo"].forEach(function(k){ var t = coachText(it[k]); if (t) x[k] = t; });
+  return x;
+}
 function coachPlanDay(d){
-  var o = {date:d.date, items:d.items.map(function(it){ var x = {t:coachText(it.t, 80) || "（項目）", min:it.min, s:it.s}; if (it.id) x.id = it.id; return x; })};
+  var o = {date:d.date, items:d.items.map(coachPlanItem)};
+  var b = dailyBudget(st.daily, d.date); o.budget = {min:b.min, buf:b.buf, plan:b.plan, slot:b.slot, free:b.free ? 1 : 0}; if (b.time) o.budget.time = b.time;
+  var ia = planItemsActual(d); if (ia != null) o.itemsActual = ia;
+  if (d.orig && JSON.stringify(planOrigOf(d.items)) !== JSON.stringify(d.orig)) o.orig = d.orig.map(function(x){ var y = {t:coachText(x.t, 80) || "（項目）", min:x.min}; if (x.id) y.id = x.id; return y; });
   if (d.focus) o.focus = coachText(d.focus, 60);
   if (d.rest) o.rest = true;
   if (d.actual != null) o.actual = d.actual;
@@ -76,13 +87,28 @@ function coachSnapshot(opt){
   var reviewDays = Object.keys(m.days || {}).filter(function(d){ return d >= memAdd(now, -30) && m.days[d] && m.days[d].n > 0; }).sort();
   var snap = {
     app:"frontend-quest-coach", schema:COACH_SCHEMA, generatedAt:new Date().toISOString(), today:now, weekday:gptWeekday(now),
+    roles:{coach:"前端學習教練（ChatGPT 專案）：負責規劃、教學和計畫調整，回覆 planFormat 的 JSON 由使用者貼回網站", dot:"Dot：負責追蹤、提醒和跨專案的時間協調；讀快照看進度、到期複習、公司訓練的 Mentor 安排與風險，不直接改學習計畫，需要調整時提醒使用者找前端學習教練"},
     about:"前端冒險地圖的唯讀學習快照。使用者是 UI/UX 設計師，正在公司新人訓練中學前端。A 軌＝公司新人訓練（上班時間，依公司驗收日和 Mentor 指示，不算個人學習時間）；B 軌＝個人前端學習（平日上班前為主，晚上留給健身與休息）。這份資料只能讀，計畫請用 planFormat 的 JSON 回覆，由使用者貼回網站。",
     planFormat:'{"mode":"day|week","note":"重點","days":[{"date":"YYYY-MM-DD","focus":"主題","rest":false,"co":["公司訓練提醒（選填）"],"items":[{"id":"任務id或空字串","t":"項目","min":30,"why":"理由"}]}]}',
     planSchema:coachPlanSchema(),
     rules:["公司驗收日期不能改，也不能降低驗收標準", "B 軌每天不超過 preferences 的可用分鐘；假日自由安排的日子只排選做", "先排到期複習，再排驗收相關的 P0 和還沒學的前置", "沒完成的項目重新評估優先順序，不要整批補做", "公司已做過的實作（evidence）只排知識驗收（小測驗＋用自己的話解釋），不重複練習", "只用 quests 裡存在的任務 id；複習、錯題、休息類項目 id 用空字串"],
-    preferences:{dailyMinutes:D.min, slot:DAILY_SLOTS[D.slot], weekend:D.weekend === "free" ? "自由安排（不強制）" : "照平日時間", reviewMode:{name:mode.n, reviewMinutes:mode.review, cap:memCap(m)},
-      next14:Array.apply(null, Array(14)).map(function(_, i){ var d = memAdd(now, i), b = dailyBudget(D, d); return {date:d, min:b.min, free:b.free ? 1 : 0}; }),
+    preferences:{dailyMinutes:D.min, slot:DAILY_SLOTS[D.slot], bufferMinutes:D.buf, weekend:D.weekend === "free" ? "自由安排（不強制）" : "照平日時間", reviewMode:{name:mode.n, reviewMinutes:mode.review, cap:memCap(m)},
+      next14:Array.apply(null, Array(14)).map(function(_, i){ var d = memAdd(now, i), b = dailyBudget(D, d), o = {date:d, min:b.min, free:b.free ? 1 : 0, buf:b.buf, plan:b.plan, slot:b.slot}; if (b.time) o.time = b.time; if (b.custom) o.custom = 1; return o; }),
       nextAvailable:dailyNextAvail(D, now)},
+    calendar:{weeks:[memAdd(memWeekKey(now), -7), memWeekKey(now), memAdd(memWeekKey(now), 7)].map(function(wk){ var W = planWeek(g, D, wk); delete W.days; return W; })},
+    learningStats:coachStats(now, g),
+    companyTraining:{note:"A 軌公司訓練的實際執行狀態，依 Mentor 安排調整順序。dueDate 是公司原定驗收日（不會改），status 是執行狀態，official 是公司正式驗收（只看 milestones.accepted）。等待 Mentor（wait）的實務任務不要排進 B 軌。",
+      statusLabels:CO_TRAIN_STATUS, blockedQuests:gptBlocked(),
+      items:gptCoTrainList(now).map(function(x){
+        var o = {ms:x.ms.id, id:x.it.id, t:x.it.t, dueDate:x.ms.date, status:x.r.s, official:x.acc ? 1 : 0};
+        if (x.r.plan) o.plannedDate = x.r.plan;
+        if (x.r.act) o.actualDate = x.r.act;
+        if (x.risk.length) o.risk = x.risk;
+        if (st.coach.co && x.r.note){ var t = coachText(x.r.note); if (t) o.mentorNote = t; }
+        else if (x.r.note) o.mentorNote = "（有備註，使用者選擇不放文字）";
+        return o;
+      }),
+      history:(st.coTrain.hist || []).slice(0, 20)},
     stats:{xp:s.xp, streak:s.streak, bestStreak:s.bestStreak, questsDone:done, questsTotal:total, area:STAGES[currentStage()].name, quizzes:s.quizCount, reviewDays30:reviewDays.length},
     areas:STAGES.map(function(sg, i){ return {i:i, name:sg.name, state:stageState(i), boss:st.bosses[sg.id] ? st.bosses[sg.id].date || 1 : 0}; }),
     milestones:MILESTONES.map(function(x){
@@ -96,10 +122,13 @@ function coachSnapshot(opt){
     quests:coachQuests(),
     plan:{weekDirection:g && g.week ? {start:g.week.start, note:coachText(g.week.note, 400)} : null, lastNote:g ? coachText(g.note, 400) : "",
       days:g ? g.days.filter(function(d){ return d.date >= memAdd(now, -days) && d.date <= memAdd(now, days); }).map(coachPlanDay) : [],
-      imports:g && g.hist ? g.hist.slice(0, 10).map(function(h){ return {at:h.at, mode:h.mode, from:h.from, to:h.to, n:h.n}; }) : []},
+      imports:g && g.hist ? g.hist.slice(0, 10).map(function(h){ return {at:h.at, mode:h.mode, from:h.from, to:h.to, n:h.n}; }) : [],
+      revisions:g && g.rev ? g.rev.slice(0, 30).map(function(r){ var o = {at:r.at, d:r.d, op:r.op, t:coachText(r.t, 160)}; if (r.to) o.to = r.to; if (r.n != null) o.n = r.n; if (r.from != null) o.from = r.from; return o; }) : [],
+      timer:st.tmr ? {date:st.tmr.date, t:coachText(st.tmr.t, 80), startedAt:new Date(st.tmr.start).toISOString()} : null},
     companyLog:Object.keys(st.coLog || {}).filter(function(d){ return d >= memAdd(now, -days); }).sort().map(function(d){
       var e = st.coLog[d], o = {date:d};
       if (e.ev.length) o.relatedTasks = e.ev;
+      if (e.min) o.minutes = e.min;
       if (st.coach.co){ ["did", "issue", "fb", "next"].forEach(function(k){ var t = coachText(e[k]); if (t) o[k] = t; }); }
       return o;
     }),
@@ -114,6 +143,33 @@ function coachSnapshot(opt){
     mistakes:{open:wrongOpen.length, dueToday:typeof dueReviews === "function" ? dueReviews().length : 0, total:wrongKeys.length, byLesson:byLesson}
   };
   return snap;
+}
+/* 學習統計（B 軌和 A 軌分開）：這週、上週、這個月、上個月 */
+function coachStats(now, g){
+  var mk = function(r){
+    var S = planStats(g, r.from, r.to, {today:now, area:gptArea}), A = coStats(st.coLog, r.from, r.to), M = memSnapDelta(st.mem && st.mem.snap, r.from, r.to);
+    return {from:r.from, to:r.to, B:{estMinutes:S.est, actualMinutes:S.act, items:S.items, done:S.done, completionRate:S.rate, restDays:S.rest, moved:S.moved, avgDifficulty:S.dif,
+      byArea:S.byArea, byKind:S.byKind, unfinishedReasons:S.open, stuckReasons:S.stuck, estimatedForMissingActual:S.estUsed},
+      A:{minutes:A.min, daysWithMinutes:A.days, logs:A.logs}, mastery:M ? {from:M.from, to:M.to, avg0:M.avg0, avg1:M.avg1, delta:M.delta} : null};
+  };
+  var lastWk = memAdd(memWeekKey(now), -7), lm = memParse(now.slice(0, 8) + "01"); lm.setMonth(lm.getMonth() - 1);
+  return {note:"B＝個人學習（實際分鐘優先用每日回報，沒有就用各項目記錄的實際時間）；A＝公司訓練（每日回報填的分鐘數），兩者分開統計", today:mk(statRange("day", now)),
+    thisWeek:mk(statRange("week", now)), lastWeek:mk(statRange("week", lastWk)), thisMonth:mk(statRange("month", now)), lastMonth:mk(statRange("month", dstr(lm)))};
+}
+/* 給 Dot（追蹤、提醒、跨專案時間協調）的指示：讀同一份快照，不負責排學習計畫 */
+function coachDotInstructions(){
+  var src = coachHtmlUrl() ? "用網頁瀏覽打開這個唯讀網頁：" + coachHtmlUrl() : (st.coach.on && st.coach.token ? "用 HTTPS GET 讀這個唯讀網址（fields.json.stringValue 是 JSON）：" + coachUrl() : "我會貼上網站產生的「學習進度快照」JSON，以我最近貼的為準");
+  return [
+    "你是 Dot，負責追蹤、提醒和跨專案的時間協調。我是 UI/UX 設計師，同時在跑公司新人訓練（A 軌，上班時間）和個人前端學習（B 軌，上班前為主），還有其他專案。",
+    "",
+    "學習進度的來源：" + src,
+    "- 分工：前端學習教練（另一個 ChatGPT 專案）負責規劃、教學和調整學習計畫；你不排學習計畫、不改 JSON，只追蹤和提醒。需要調整計畫時，提醒我把快照交給前端學習教練。",
+    "- 每天幫我看：今天 B 軌排了什麼、預計和實際時間（plan.days 的 min、act、itemsActual）、還沒完成或卡關的項目、到期複習數量（memory.dueToday）、計時器有沒有忘了停（plan.timer）。",
+    "- 公司訓練（companyTraining）：追蹤 Mentor 安排的預計執行日期、等待 Mentor 的項目和 risk；原定驗收日（dueDate）不能改，正式驗收只看 milestones.accepted。等待 Mentor 的實務不要建議我用個人時間補做。",
+    "- 時間協調：看 calendar（每週可用、已安排、剩餘時間）和 preferences.next14（每天可用時間、緩衝、時段），跟我其他專案的時間對照；B 軌時間不夠時，建議我縮減或延後，不要壓縮健身和休息。",
+    "- 每週提醒一次 learningStats（預計 vs 實際、完成率、未完成原因、A 軌和 B 軌分開的時間）。",
+    "- 快照的 generatedAt 超過 24 小時就提醒我更新。不要要求同步代碼、唯讀網址或公司內部資料。用繁體中文，簡短、先講結論。"
+  ].join("\n");
 }
 /* 轉成 JSON：太大就縮小計畫範圍；最後檢查有沒有漏出去的東西。回傳 {json, bytes, leaks} */
 function coachBuild(){
@@ -148,6 +204,8 @@ function coachInstructions(){
     "- 先看 generatedAt：超過 24 小時就提醒我打開網站更新快照，但仍然可以用舊資料回答。",
     "- 依快照的 rules、milestones（公司驗收）、preferences（每天可用時間、假日、下一次可用時間）、plan（最近的計畫和狀態）、memory 和 mistakes（到期複習、弱點、錯題）、evidence（公司已做過的實作）規劃。",
     "- 公司驗收日期不能改，也不能降低任務或驗收標準。沒完成的項目重新評估，不要整批補做。",
+    "- 分工：你是前端學習教練，負責規劃、教學和計畫調整；Dot 負責追蹤、提醒和跨專案時間協調（快照的 roles）。",
+    "- 參考 calendar（每週時間預算）、preferences.next14 的緩衝（排課控制在 plan 分鐘內）、learningStats（預計 vs 實際、完成率、未完成原因）和 plan.days 的實際學習紀錄調整份量；companyTraining 裡等待 Mentor（wait）的實務任務不要排進 B 軌。",
     "- 要給我新的計畫時，最後附上一段 ```json 區塊，格式照快照的 planFormat，只用 quests 裡存在的任務 id。我會把整段回覆貼回網站匯入。",
     "- 這個介面只能讀，你沒辦法改我的存檔；不要叫我提供同步代碼或公司內部資料。",
     "- 用繁體中文回答，簡潔、具體，先講結論。"
@@ -216,6 +274,8 @@ function coachProjectInstructions(){
     "我會貼上「學習進度快照」（網站產生的 JSON）。在這個專案裡，永遠以我最近一次貼的快照為準；我沒貼、或快照的 generatedAt 超過 24 小時，就提醒我到網站按「複製教練快照」再貼一次，但仍然可以先用舊資料回答。",
     "- 依快照的 rules、milestones（公司驗收）、preferences（每天可用時間、假日、下一次可用時間）、plan（最近的計畫和狀態）、memory 和 mistakes（到期複習、弱點、錯題）、evidence（公司已做過的實作）規劃。",
     "- 公司驗收日期不能改，也不能降低任務或驗收標準。沒完成的項目重新評估，不要整批補做。",
+    "- 分工：你是前端學習教練，負責規劃、教學和計畫調整；Dot 負責追蹤、提醒和跨專案時間協調（快照的 roles）。",
+    "- 參考 calendar（每週時間預算）、preferences.next14 的緩衝（排課控制在 plan 分鐘內）、learningStats（預計 vs 實際、完成率、未完成原因）和 plan.days 的實際學習紀錄調整份量；companyTraining 裡等待 Mentor（wait）的實務任務不要排進 B 軌。",
     "- 要給我新的計畫時，最後附上一段 ```json 區塊，格式照快照的 planFormat，只用 quests 裡存在的任務 id。我會把整段回覆貼回網站匯入。",
     "- 不要叫我提供同步代碼、唯讀網址或公司內部資料。",
     "- 用繁體中文回答，簡潔、具體，先講結論。"
@@ -234,6 +294,8 @@ function coachChatGptInstructions(){
     "- 這個網址只能讀，像密碼一樣：不要在回答裡重複網址，也不要叫我公開分享。",
     "- 依快照的 rules、milestones（公司驗收）、preferences（每天可用時間、假日、下一次可用時間）、plan（最近的計畫和狀態）、memory 和 mistakes（到期複習、弱點、錯題）、evidence（公司已做過的實作）規劃。",
     "- 公司驗收日期不能改，也不能降低任務或驗收標準。沒完成的項目重新評估，不要整批補做。",
+    "- 分工：你是前端學習教練，負責規劃、教學和計畫調整；Dot 負責追蹤、提醒和跨專案時間協調（快照的 roles）。",
+    "- 參考 calendar（每週時間預算）、preferences.next14 的緩衝（排課控制在 plan 分鐘內）、learningStats（預計 vs 實際、完成率、未完成原因）和 plan.days 的實際學習紀錄調整份量；companyTraining 裡等待 Mentor（wait）的實務任務不要排進 B 軌。",
     "- 要給我新的計畫時，最後附上一段 ```json 區塊，格式照網頁的 planFormat 與 planSchema，只用 quests 裡存在的任務 id。我會把整段回覆貼回網站匯入。",
     "- 不要叫我提供同步代碼或公司內部資料。用繁體中文回答，簡潔、具體，先講結論。"
   ].join("\n");
@@ -250,6 +312,8 @@ function coachCodexInstructions(){
     "- 先看 generatedAt：超過 24 小時就提醒我打開網站更新快照，但仍然可以用舊資料回答。",
     "- 依快照的 rules、milestones（公司驗收）、preferences（每天可用時間、假日、下一次可用時間）、plan（最近的計畫和狀態）、memory 和 mistakes（到期複習、弱點、錯題）、evidence（公司已做過的實作）規劃。",
     "- 公司驗收日期不能改，也不能降低任務或驗收標準。沒完成的項目重新評估，不要整批補做。",
+    "- 分工：你是前端學習教練，負責規劃、教學和計畫調整；Dot 負責追蹤、提醒和跨專案時間協調（快照的 roles）。",
+    "- 參考 calendar（每週時間預算）、preferences.next14 的緩衝（排課控制在 plan 分鐘內）、learningStats（預計 vs 實際、完成率、未完成原因）和 plan.days 的實際學習紀錄調整份量；companyTraining 裡等待 Mentor（wait）的實務任務不要排進 B 軌。",
     "- 要給我新的計畫時，最後附上一段 ```json 區塊，格式照快照的 planFormat，只用 quests 裡存在的任務 id。我會把整段回覆貼回網站匯入。",
     "- 不要叫我提供同步代碼或公司內部資料。用繁體中文回答，簡潔、具體，先講結論。"
   ].join("\n");
@@ -262,10 +326,11 @@ function renderCoachCard(){
   var html = '<p class="hint">把最新的學習進度交給 ChatGPT，不用每天複製提示詞。快照只放學習資料：真實 PR 連結、Mentor 名字、程式碼、筆記全文一律不放，公司工作紀錄的文字預設不放。</p>' +
     '<h4 class="gpt-h">複製給 ChatGPT 專案</h4>' +
     '<p class="hint">第一次：在 ChatGPT 建立一個「專案」，把「專案指示」貼進專案的指示。之後想問進度或排計畫時，按「複製教練快照」貼進那個專案就好。</p>' +
-    '<div class="row"><button class="btn small" data-act="coach-paste">複製教練快照</button><button class="btn ghost small" data-act="coach-proj" aria-pressed="' + coachUI.proj + '">專案指示</button><button class="btn ghost small" data-act="coach-preview" aria-pressed="' + coachUI.preview + '">預覽快照</button></div>' +
+    '<div class="row"><button class="btn small" data-act="coach-paste">複製教練快照</button><button class="btn ghost small" data-act="coach-proj" aria-pressed="' + coachUI.proj + '">專案指示</button><button class="btn ghost small" data-act="coach-preview" aria-pressed="' + coachUI.preview + '">預覽快照</button><button class="btn ghost small" data-act="coach-dot" aria-pressed="' + !!coachUI.dot + '">Dot 指示</button></div>' +
     '<label class="ck"><input type="checkbox" id="coach-co"' + (C.co ? " checked" : "") + '> <span>包含公司工作紀錄的文字（進度、問題、Mentor 回饋、下一步）。關掉時只放日期和相關任務 id</span></label>' +
     (coachUI.pasted ? '<textarea class="gpt-ta" id="coach-paste-ta" readonly aria-label="教練快照">' + esc(coachUI.pasted) + '</textarea>' : "") +
     (coachUI.proj ? '<textarea class="gpt-ta" id="coach-proj-ta" readonly aria-label="專案指示">' + esc(coachProjectInstructions()) + '</textarea><div class="row"><button class="btn ghost small" data-act="coach-copy" data-t="coach-proj-ta">複製專案指示</button></div>' : "") +
+    (coachUI.dot ? '<p class="hint">Dot 負責追蹤、提醒和跨專案時間協調，讀同一份快照，但不排學習計畫（那是前端學習教練的工作）。</p><textarea class="gpt-ta" id="coach-dot-ta" readonly aria-label="Dot 指示">' + esc(coachDotInstructions()) + '</textarea><div class="row"><button class="btn ghost small" data-act="coach-copy" data-t="coach-dot-ta">複製 Dot 指示</button></div>' : "") +
     (coachUI.preview ? '<textarea class="gpt-ta" id="coach-json" readonly aria-label="快照內容">' + esc(JSON.stringify(JSON.parse(coachBuild().json), null, 1)) + '</textarea>' : "");
   /* 進階：唯讀網址（給能讀網址的工具；ChatGPT Plus 的瀏覽目前讀不到） */
   html += '<details class="lv-more"' + (U || C.on || (coachUI.err && coachUI.adv) ? " open" : "") + '><summary>進階：唯讀網址（需要 Google 登入）</summary>' +
@@ -328,6 +393,7 @@ document.addEventListener("click", function(e){
     return;
   }
   if (act === "coach-proj"){ coachUI.proj = !coachUI.proj; renderCoachCard(); return; }
+  if (act === "coach-dot"){ coachUI.dot = !coachUI.dot; renderCoachCard(); return; }
   if (act === "coach-paste"){
     var r = coachPasteText();
     if (r.err){ coachUI.err = r.err; coachUI.pasted = ""; renderCoachCard(); return; }

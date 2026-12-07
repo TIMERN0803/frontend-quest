@@ -48,12 +48,17 @@ var BADGES = [
    v4（雙軌學習與滾動式排程）：多了 daily（B 軌每天可用時間）、coLog（A 軌每日工作紀錄），
      gpt 從「整份取代」改成 v2（保留過去、按日期更新），結構見 daily-core.js。舊的 gpt 會直接轉換，日期和完成狀態都保留。
      之後新增 coach（AI 教練唯讀同步的開關和唯讀金鑰，結構見 coach-core.js）；沒有這個欄位的存檔就是「關閉」，不用升級版本。
+   v5（行事曆與學習紀錄）：多了 coTrain（A 軌公司訓練的執行狀態、Mentor 安排、預計／實際執行日期）和 tmr（進行中的學習計時器）；
+     daily 多了緩衝和每天的時段、開始時間；計畫項目多了實際學習紀錄、原計畫（orig）和修改紀錄（rev）；coLog 多了公司訓練分鐘數。
+     全部都是「新增」欄位，舊資料一筆都不刪；升級前一樣會自動備份。結構見 daily-core.js。
    存檔 key 不變（frontend-quest-log-v1），不認得的欄位也會原樣保留，舊版網站讀到新存檔不會壞。 */
 var LS_KEY = "frontend-quest-log-v1";
-var SAVE_VER = 4;
+var SAVE_VER = 5;
 var OBJ_FIELDS = ["done","bosses","mini","quiz","chest","work","guide","pr","skip","level","explain","accept","checks","wrong"];
-function blank(){ var b = {v:SAVE_VER, updatedAt:0, prFlow:null, plan3:"", mem:memBlank(), daily:dailyBlank(), coLog:{}, gpt:null, coach:coachBlank()}; OBJ_FIELDS.forEach(function(k){ b[k] = {}; }); return b; }
+function blank(){ var b = {v:SAVE_VER, updatedAt:0, prFlow:null, plan3:"", mem:memBlank(), daily:dailyBlank(), coLog:{}, gpt:null, coach:coachBlank(), coTrain:coTrainBlank(), tmr:null}; OBJ_FIELDS.forEach(function(k){ b[k] = {}; }); return b; }
 function isObj(x){ return !!x && typeof x === "object" && !Array.isArray(x); }
+/* 學習計時器：{date, i, t（項目名稱，核對用）, start（毫秒）} */
+function tmrNormalize(x){ return isObj(x) && memIsDate(x.date) && typeof x.i === "number" && typeof x.start === "number" && isFinite(x.start) ? {date:x.date, i:x.i, t:typeof x.t === "string" ? x.t.slice(0, 80) : "", start:x.start} : null; }
 function normalize(x){
   var b = blank();
   if (!isObj(x)) return b;
@@ -67,6 +72,8 @@ function normalize(x){
   b.coLog = coLogNormalize(x.coLog);
   b.gpt = planNormalize(x.gpt);         // 舊版（整份取代）的計畫轉成 v2，日期和完成狀態都保留
   b.coach = coachNormalize(x.coach);    // AI 教練唯讀同步（沒有就是關閉），結構見 coach-core.js
+  b.coTrain = coTrainNormalize(x.coTrain);   // v4 以前沒有：公司訓練全部是「尚未安排」，原定驗收日不變
+  b.tmr = tmrNormalize(x.tmr);
   migrate(b, typeof x.v === "number" ? x.v : 1);
   b.v = SAVE_VER;
   return b;
@@ -106,7 +113,7 @@ function backupRaw(raw, note){
   } catch(e){}
 }
 function saveLocal(){ try { localStorage.setItem(LS_KEY, JSON.stringify(st)); } catch(e){} }
-function hasProgress(x){ return OBJ_FIELDS.some(function(k){ return x[k] && Object.keys(x[k]).length > 0; }) || !!x.prFlow || !!x.plan3 || memHasData(x.mem) || (isObj(x.coLog) && Object.keys(x.coLog).length > 0) || (isObj(x.gpt) && Array.isArray(x.gpt.days) && x.gpt.days.length > 0); }
+function hasProgress(x){ return OBJ_FIELDS.some(function(k){ return x[k] && Object.keys(x[k]).length > 0; }) || !!x.prFlow || !!x.plan3 || memHasData(x.mem) || (isObj(x.coLog) && Object.keys(x.coLog).length > 0) || (isObj(x.gpt) && Array.isArray(x.gpt.days) && x.gpt.days.length > 0) || (isObj(x.coTrain) && isObj(x.coTrain.items) && Object.keys(x.coTrain.items).length > 0); }
 
 var st = loadLocal();
 var selected = null;

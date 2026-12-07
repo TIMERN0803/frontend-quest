@@ -1,3 +1,31 @@
+# 行事曆、學習紀錄與公司訓練彈性管理（存檔 v5）
+
+## 1. 需求與做法
+
+| 需求 | 做法（延伸既有功能） |
+|---|---|
+| A 軌公司訓練改為彈性管理 | `st.coTrain`：每個驗收項目的執行狀態（尚未安排、等待 Mentor、已安排、進行中、待驗收、已驗收）、預計執行日期、實際執行日期、Mentor 安排備註和狀態歷史。原定驗收日（`MILESTONES`）和正式驗收（`st.accept`）不動 |
+| 等待 Mentor 的實務不轉入 B 軌 | `coTrainBlocked()`：狀態是「等待 Mentor」的項目，它對應的公司實務支線任務從提示詞的任務清單拿掉、提示詞另外說明、匯入檢查會提醒 |
+| 驗收日已過但未安排 | `coTrainRisk()`：保留原定日期，提示確認時程與驗收風險；預計日晚於驗收日、一週內未安排也提醒 |
+| B 軌學習行事曆 | `st.daily` 多了 `buf`、`slotOver`、`bufOver`、`timeOver`；`dailyBudget()` 多回傳時段、開始時間、緩衝和可排分鐘；`planWeek()` 算每週時間預算。畫面在 `calendar.js`（日／週／月） |
+| 滾動式調整、保留原計畫 | 計畫的每一天多了 `orig`（第一次排進來的原計畫），計畫多了 `rev`（修改紀錄）；`planMove`、`planAddItem`、`planDelItem`、`planEditMin`；`planMerge` 重新匯入時保留有實際時間或已移走的項目，換掉的未開始項目記進 `rev` |
+| 實際學習時間紀錄 | 計畫項目多了 `k`、`act`、`t0`、`t1`、`dif`、`quiz`、`work`、`res`、`sr`、`memo`、`moved`、`m0`、`add`；選用的計時器 `st.tmr` |
+| 學習統計 | `planStats()`（B 軌）、`coStats()`（A 軌，`coLog[日期].min`）、`memSnapDelta()`（熟練度變化）、`statRange()`（日／週／月） |
+| AI 教練與 Dot | 快照多了 `roles`、`calendar`、`learningStats`、`companyTraining`、`plan.revisions`、`plan.timer`，項目和日子帶實際學習紀錄與原計畫；教練指示寫明分工，另有 Dot 指示 |
+
+## 2. 相容性
+
+- 存檔 key 不變，版本 4 → 5，升級前自動備份。全部是新增欄位：v4 的計畫、狀態、實際時間、心得、匯入紀錄、公司紀錄都原樣保留（`tests/calendar.cjs` 用 v4 存檔驗證）。
+- 計畫匯入的 JSON：舊格式（只有 `note`、`days`、`items` 的 `id`／`t`／`min`）照樣能讀；唯一新增的選填欄位是 `k`。
+- 教練快照的 `schema` 維持 1（只新增欄位）。HTML 快照頁（Worker）新增「公司訓練的實際執行」「行事曆、時間預算與學習統計」兩個區塊和計畫修改紀錄，欄位不齊全的舊快照照樣能顯示。
+
+## 3. 驗證
+
+- `node tests/daily-unit.cjs`：104 項（新增行事曆、學習紀錄、滾動式調整、統計、公司訓練共 50 項）
+- `node tests/verify.cjs`：全部通過（新增 `tests/calendar.cjs`：行事曆三種檢視、單日設定、手動補登、移到別天、計時器、統計、A 軌分鐘數、公司訓練彈性管理、快照與 Dot 指示、v4 升級）
+
+---
+
 # Frontend Quest 學習路線圖（第三階段：記憶殿堂）
 
 > 更新日期：2026/12/03　·　目標：讀懂、修改、驗證公司既有 Design System 元件，並完成正式 PR；學過的知識要能長期保留、獨立應用。
