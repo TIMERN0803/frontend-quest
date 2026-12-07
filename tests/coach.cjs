@@ -52,13 +52,23 @@ module.exports = async () => {
   const card = document.getElementById("coachsync");
   ok(card && card.querySelector('[data-act="coach-login"]') && !card.querySelector("#coach-url"), "沒登入時只顯示 Google 登入");
   ok(await coachPublish(true) === false, "沒登入不會發布");
+  ok(card.querySelector('[data-act="coach-paste"]') && card.querySelector('[data-act="coach-proj"]'), "不用登入就能複製教練快照和專案指示");
+  const pt = coachPasteText();
+  ok(pt.text && /```json\n\{/.test(pt.text) && JSON.parse(pt.text.split("```json\n")[1].split("\n```")[0]).app === "frontend-quest-coach" && SECRET.every(x => !pt.text.includes(x)) && !pt.text.includes(tok), "複製的快照是完整 JSON，一樣不含敏感資料和金鑰");
+  card.querySelector('[data-act="coach-paste"]').click();
+  ok(document.getElementById("coach-paste-ta") && document.getElementById("coach-paste-ta").value.includes('"app":"frontend-quest-coach"') && /專案指示/.test(document.getElementById("coach-paste-ta").value), "按「複製教練快照」會顯示可以手動複製的文字");
+  card.querySelector('[data-act="coach-proj"]').click();
+  ok(/學習進度快照/.test(document.getElementById("coach-proj-ta").value) && !/getLearningSnapshot/.test(coachProjectInstructions()), "專案指示說明怎麼用貼上的快照（不靠動作）");
+  coachUI.pasted = ""; coachUI.proj = false;
   coachUI.user = {uid:"UID_TEST", email:""}; renderCoachCard();
   ok(card.querySelector("#coach-url").value === coachUrl() && card.querySelector("#coach-rules").value.includes("UID_TEST"), "登入後顯示唯讀網址和填好 UID 的規則");
+  card.querySelector('[data-act="coach-codex"]').click();
+  ok(document.getElementById("coach-codex-ta").value.includes(coachUrl()) && /只能讀/.test(coachCodexInstructions()), "Codex 指示帶唯讀網址，說明只能讀");
   card.querySelector('[data-act="coach-gpt"]').click();
   ok(document.getElementById("coach-schema").value === coachOpenApi() && document.getElementById("coach-inst"), "可以複製自訂 GPT 的指示和 Schema");
   card.querySelector('[data-act="coach-preview"]').click();
   ok(JSON.parse(document.getElementById("coach-json").value).app === "frontend-quest-coach", "可以預覽快照");
-  coachUI.user = null; coachUI.preview = coachUI.gpt = false;
+  coachUI.user = null; coachUI.preview = coachUI.gpt = coachUI.codex = false;
 
   /* 存檔 */
   const n = normalize(JSON.parse(JSON.stringify(st)));
