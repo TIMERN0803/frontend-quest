@@ -5,7 +5,7 @@
    4. 舊版存檔載入後，進度不會遺失
    5. 記憶殿堂的介面與流程（單元測試另外執行：node tests/memory-unit.cjs）
    6. 一步步學：每個關卡都有，而且每一套都能從頭走到尾（tests/guides.cjs）
-   7. 上線成網站：PWA 檔案、GPT 學習規劃、同步代碼卡片（tests/gpt.cjs）、AI 教練唯讀同步（tests/coach.cjs）、Google 帳號同步（tests/account.cjs）
+   7. 上線成網站：PWA 檔案、GPT 學習規劃、同步代碼卡片（tests/gpt.cjs）、AI 教練唯讀同步（tests/coach.cjs）、給 ChatGPT 讀的 HTML 快照頁（tests/coach-html.cjs）、Google 帳號同步（tests/account.cjs）
    只跑舊存檔、介面和記憶殿堂：ONLY=memory node tests/verify.cjs
    只跑一步步學：ONLY=guides node tests/verify.cjs */
 const { chromium } = require("playwright");
@@ -98,6 +98,9 @@ const OLD_SAVE = fs.existsSync(path.join(__dirname, "old-save.json")) ? fs.readF
     console.log("\n[7b] AI 教練唯讀同步");
     const res2 = await page.evaluate(require("./coach.cjs"));
     res2.forEach(([ok, msg]) => report(ok, msg));
+    console.log("\n[7b-2] 給 ChatGPT 讀的 HTML 快照頁（worker/coach-html.js，用網站真的產生的快照）");
+    const hc = await page.evaluate(() => window.__coachHtmlCase);
+    (await require("./coach-html.cjs")(hc.json, hc.token, hc.secrets)).forEach(([ok, msg]) => report(ok, msg));
     console.log("\n[7c] Google 帳號同步");
     const res3 = await page.evaluate(require("./account.cjs"));
     res3.forEach(([ok, msg]) => report(ok, msg));

@@ -24,6 +24,10 @@ module.exports = async () => {
   ok(SECRET.every(s => !b.json.includes(s)) && !b.json.includes(tok), "PR 連結、Mentor 名字、程式碼、筆記和解釋全文、工作紀錄文字、同步代碼、金鑰都不在快照裡");
   ok(b.bytes <= COACH_MAX_BYTES, "快照大小 " + b.bytes + " bytes，在 " + COACH_MAX_BYTES + " 以內");
   ok(snap.schema === 1 && snap.today === t && snap.generatedAt && snap.about && snap.planFormat && snap.rules.length, "有版本、日期、說明、規則和計畫格式");
+  const ps = snap.planSchema, its = ps && ps.properties.days.items.properties.items;
+  ok(ps && ps.type === "object" && ps.required[0] === "days" && its.maxItems === PLAN_DAY_ITEMS && its.items.properties.min.maximum === 240 && !("$schema" in ps), "快照附上計畫匯入的 JSON Schema（跟匯入規則一致，不含網址）");
+  const ex = JSON.parse(snap.planFormat.replace("day|week", "day")), parsed = gptParse("```json\n" + JSON.stringify(Object.assign(ex, {days:[Object.assign(ex.days[0], {date:t})]})) + "\n```");
+  ok(parsed.plan && parsed.plan.days.length === 1, "照 planFormat 寫的計畫可以匯入");
   ok(snap.quests.length === Object.keys(QUEST_INDEX).length && snap.quests.find(q => q.id === "d1").explained && snap.quests.find(q => q.id === "h6").level === 5, "任務進度：全部任務、學習狀態，只標示「有寫解釋」");
   ok(snap.milestones.length === MILESTONES.length && snap.milestones.every(m => "daysLeft" in m && "remainingMinutes" in m) && snap.milestones[0].accepted === t, "公司驗收：倒數、剩餘時間、是否驗收（不含 Mentor 名字）");
   ok(snap.prStage === PR_STEPS[3].n, "正式 PR 只給階段，不給連結");
@@ -64,15 +68,28 @@ module.exports = async () => {
   ok(card.querySelector("#coach-url").value === coachUrl() && card.querySelector("#coach-rules").value.includes("UID_TEST"), "登入後顯示唯讀網址和填好 UID 的規則");
   card.querySelector('[data-act="coach-codex"]').click();
   ok(document.getElementById("coach-codex-ta").value.includes(coachUrl()) && /只能讀/.test(coachCodexInstructions()), "Codex 指示帶唯讀網址，說明只能讀");
+  ok(card.querySelector("#coach-html-base") && !card.querySelector("#coach-html-url") && coachHtmlUrl() === "", "還沒填服務網址時，只顯示填網址的欄位");
+  card.querySelector("#coach-html-base").value = "http://bad.example";
+  card.querySelector('[data-act="coach-html-save"]').click();
+  ok(st.coach.html === "" && /https/.test(coachUI.err), "服務網址不是 https 會擋下來");
+  card.querySelector("#coach-html-base").value = "https://fq-coach.test.workers.dev/";
+  card.querySelector('[data-act="coach-html-save"]').click();
+  ok(st.coach.html === "https://fq-coach.test.workers.dev" && coachHtmlUrl() === "https://fq-coach.test.workers.dev/s/" + tok && card.querySelector("#coach-html-url").value === coachHtmlUrl() && !coachUI.err, "儲存服務網址後顯示 ChatGPT 讀的網址（同一把唯讀金鑰）");
+  card.querySelector('[data-act="coach-chatgpt"]').click();
+  const cgi = document.getElementById("coach-chatgpt-ta").value;
+  ok(cgi.includes(coachHtmlUrl()) && /網頁瀏覽/.test(cgi) && /最後同步時間/.test(cgi) && /複製教練快照/.test(cgi) && /planSchema/.test(cgi), "ChatGPT 專案指示：用網頁瀏覽讀網址、看同步時間、讀不到時改貼快照");
+  ok(!coachBuild().json.includes("workers.dev") && !coachLeaks(coachBuild().json, [st.coach.token]).length, "服務網址不會進到快照裡");
   card.querySelector('[data-act="coach-gpt"]').click();
   ok(document.getElementById("coach-schema").value === coachOpenApi() && document.getElementById("coach-inst"), "可以複製自訂 GPT 的指示和 Schema");
   card.querySelector('[data-act="coach-preview"]').click();
   ok(JSON.parse(document.getElementById("coach-json").value).app === "frontend-quest-coach", "可以預覽快照");
-  coachUI.user = null; coachUI.preview = coachUI.gpt = coachUI.codex = false;
+  coachUI.user = null; coachUI.preview = coachUI.gpt = coachUI.codex = coachUI.chatgpt = false;
+  /* 給 tests/coach-html.cjs 測 Worker 用：含一堆不能外流資料的真實快照 */
+  window.__coachHtmlCase = {json:coachBuild().json, token:tok, secrets:SECRET};
 
   /* 存檔 */
   const n = normalize(JSON.parse(JSON.stringify(st)));
-  ok(n.coach.on && n.coach.token === tok && !n.coach.co, "教練設定跟著存檔（同步到其他裝置）");
+  ok(n.coach.on && n.coach.token === tok && !n.coach.co && n.coach.html === "https://fq-coach.test.workers.dev", "教練設定（含 HTML 快照頁服務網址）跟著存檔（同步到其他裝置）");
   ok(!normalize({coach:{on:true, token:"short"}}).coach.on && !normalize({}).coach.on, "金鑰格式不對或沒有設定時是關閉");
   ok(st.v === SAVE_VER && typeof JSON.parse(localStorage.getItem("frontend-quest-log-v1")).quest === "undefined", "原本的存檔格式和同步不受影響");
 

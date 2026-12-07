@@ -1,0 +1,9 @@
+# 給 ChatGPT 讀的 HTML 快照頁（Cloudflare Workers 免費方案）。部署：在 worker/ 資料夾執行 npx wrangler deploy
+# 部署好的網址是 https://<name>.<你的帳號>.workers.dev，填到網站「AI 教練 → 給 ChatGPT 讀的 HTML 快照頁」
+name = "fq-coach"
+main = "coach-html.js"
+compatibility_date = "2026-12-01"
+workers_dev = true
+
+[vars]
+PROJECT_ID = "nagoya-trip-4cdde"   # Firebase 專案 id（跟 js/cloud-firebase.js 的 FB_CONFIG.projectId 相同）
