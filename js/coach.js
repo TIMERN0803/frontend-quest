@@ -11,7 +11,7 @@
 "use strict";
 
 var COACH_MIN_GAP = 60000;   // 兩次發布至少隔 1 分鐘
-var coachUI = {user:null, err:"", busy:false, preview:false, gpt:false, proj:false, pasted:"", adv:false, codex:false, last:"", lastAt:0, timer:null, mods:null, uidNeeded:false};
+var coachUI = {user:null, err:"", busy:false, preview:false, gpt:false, proj:false, pasted:"", adv:false, codex:false, last:"", lastAt:0, timer:null, uidNeeded:false};
 
 /* ---------- 快照內容 ---------- */
 function coachQuests(){
@@ -130,18 +130,9 @@ function coachInstructions(){
 }
 
 /* ---------- Firebase：登入、發布、刪除 ---------- */
-function coachLoad(){
-  if (coachUI.mods) return coachUI.mods;
-  coachUI.mods = fbLoad().then(function(m){
-    return import("https://www.gstatic.com/firebasejs/" + FB_V + "/firebase-auth.js").then(function(A){
-      var auth = A.getAuth(m.app);
-      A.onAuthStateChanged(auth, function(u){ coachUI.user = u ? {uid:u.uid, email:u.email || ""} : null; renderCoachCard(); if (u) coachSchedule(); });
-      return {F:m.F, db:m.db, A:A, auth:auth};
-    });
-  });
-  coachUI.mods.catch(function(){ coachUI.mods = null; });
-  return coachUI.mods;
-}
+/* 登入跟「跨裝置同步」共用（cloud-firebase.js 的 fbAuth） */
+function coachLoad(){ return fbAuth(); }
+fbOnAuth(function(u){ coachUI.user = u; renderCoachCard(); if (u) coachSchedule(); });
 function coachErr(e){
   var c = e && e.code || "";
   if (c === "permission-denied") return "Firestore 規則還沒加，或 UID 不對（看下面的「Firestore 規則」）。";
@@ -152,7 +143,7 @@ function coachErr(e){
 }
 function coachSignIn(){
   coachUI.err = ""; coachUI.busy = true; renderCoachCard();
-  return coachLoad().then(function(M){ return M.A.signInWithPopup(M.auth, new M.A.GoogleAuthProvider()); })
+  return fbSignIn("coach")
     .then(function(){ coachUI.busy = false; renderCoachCard(); }, function(e){ coachUI.busy = false; coachUI.err = coachErr(e); renderCoachCard(); });
 }
 function coachSignOut(){ coachLoad().then(function(M){ return M.A.signOut(M.auth); }); }

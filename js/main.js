@@ -221,14 +221,16 @@ document.addEventListener("click", function(e){
 });
 
 /* ---------- Cloud save (per-viewer, private) ---------- */
-var docRef = null, writing = false, pending = false, writeTimer = null, slowTimer = null;
+var docRef = null, docState = "cloud", writing = false, pending = false, writeTimer = null, slowTimer = null;
 function setSync(s){
   var el = document.getElementById("sync");
   el.setAttribute("data-s", s);
   document.getElementById("sync-text").textContent = {
     local:"進度存在這個瀏覽器", connecting:"正在連線到你的帳號…", cloud:"進度已同步到你的帳號",
     slow:"暫時連不上雲端，進度先存在這個瀏覽器", error:"雲端存檔失敗，進度先存在這個瀏覽器",
-    code:"進度已用同步代碼同步", badcode:"同步代碼沒有權限（請確認代碼或 Firebase 規則），進度先存在這個瀏覽器"
+    code:"進度已用同步代碼同步", badcode:"同步代碼沒有權限（請確認代碼或 Firebase 規則），進度先存在這個瀏覽器",
+    google:"進度已同步到你的 Google 帳號", signedout:"Google 帳號沒有登入，進度先存在這個瀏覽器",
+    badgoogle:"Google 帳號沒有寫入權限（請在 Firebase 加上 users 規則），進度先存在這個瀏覽器"
   }[s] || "";
 }
 function scheduleRemote(){
@@ -240,12 +242,12 @@ function flush(){
   if (!docRef) return;
   if (writing){ pending = true; return; }
   writing = true;
-  var okState = onClaude() ? "cloud" : "code";
+  var okState = docState;
   docRef.set({state: JSON.parse(JSON.stringify(st))}).then(function(){
     setSync(okState);
   }, function(err){
     if (err && err.code === "invalid_argument"){ docRef = null; setSync("local"); }
-    else if (err && err.code === "permission-denied"){ docRef = null; setSync("badcode"); }
+    else if (err && err.code === "permission-denied"){ docRef = null; setSync(okState === "google" ? "badgoogle" : "badcode"); }
     else setSync("error");
   }).then(function(){
     writing = false;
@@ -254,9 +256,23 @@ function flush(){
 }
 function initCloud(){
   if (onClaude()){ initClaudeCloud(); return; }
-  var code = fbCode(); if (!code || docRef) return;
+  if (docRef) return;
+  if (fbReturn || fbMode() === "google"){ initGoogleCloud(); return; }
+  var code = fbCode(); if (!code) return;
   setSync("connecting");
   fbDocRef(code).then(function(ref){ attachCloud(ref, "code"); }, function(){ setSync("slow"); });
+}
+/* Google 帳號同步：先處理跳轉回來的登入，等登入狀態確定，再接上 users/{uid} */
+function initGoogleCloud(){
+  setSync("connecting");
+  fbFinishReturn().then(function(){
+    if (fbMode() !== "google"){ renderCloudCard(); initCloud(); return; }   // 登入失敗或只是 AI 教練登入：照原本的方式
+    return fbAuth().then(function(M){ return M.ready; }).then(function(u){
+      renderCloudCard();
+      if (!u){ setSync("signedout"); return; }
+      return fbMergeCode().then(function(){ return fbDocRef(u.uid, "users"); }).then(function(ref){ if (!docRef) attachCloud(ref, "google"); });
+    });
+  }).catch(function(){ setSync("slow"); });
 }
 function initClaudeCloud(){
   setSync("connecting");
@@ -273,7 +289,7 @@ function initClaudeCloud(){
 }
 /* 接上雲端文件（claude.ai 帳號或 Firebase 同步代碼都走這裡）：比 updatedAt，新的贏 */
 function attachCloud(ref, okState){
-  docRef = ref;
+  docRef = ref; docState = okState;
   slowTimer = setTimeout(function(){ setSync("slow"); }, 10000);
   var first = true;
   docRef.onSnapshot(function(snap){
@@ -288,7 +304,7 @@ function attachCloud(ref, okState){
     if (!snap.metadata.fromCache){ first = false; setSync(okState); }
   }, function(err){
     clearTimeout(slowTimer); docRef = null;
-    setSync(err && err.code === "permission-denied" ? "badcode" : "local");
+    setSync(err && err.code === "permission-denied" ? (okState === "google" ? "badgoogle" : "badcode") : "local");
   });
 }
 
