@@ -270,7 +270,7 @@ function initGoogleCloud(){
     return fbAuth().then(function(M){ return M.ready; }).then(function(u){
       renderCloudCard();
       if (!u){ setSync("signedout"); return; }
-      return fbMergeCode().then(function(){ return fbDocRef(u.uid, "users"); }).then(function(ref){ if (!docRef) attachCloud(ref, "google"); });
+      return fbMergeFirst(u.uid).then(function(){ return fbDocRef(u.uid, "users"); }).then(function(ref){ if (!docRef) attachCloud(ref, "google"); });
     });
   }).catch(function(){ setSync("slow"); });
 }

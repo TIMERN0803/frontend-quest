@@ -24,6 +24,27 @@ module.exports = async () => {
   ok(typeof fbUseRedirect() === "boolean" && !fbUseRedirect(), "電腦上用彈出視窗，不跳轉");
   ok(/request\.auth\.uid == uid/.test(fbUserRules("U1")) && /uid == "U1"/.test(fbUserRules("U1")) && !/if true/.test(fbUserRules("U1")), "規則：只有自己的 UID 能讀寫 users/自己");
 
+  /* 第一次接上 Google：進度多的贏，不是單看時間 */
+  const rich = normalize({done:{h1:"2026-01-01", h2:"2026-01-02", h3:"2026-01-03"}, quiz:{h1:"2026-01-01"}}); rich.updatedAt = 100;
+  const empty = normalize({mini:{"2026-12-07":true}}); empty.updatedAt = 999;
+  ok(fbPick([empty, null, rich]) === 2 && fbPick([rich, null, empty]) === 0, "進度多的那份贏，即使另一份比較新");
+  const rich2 = normalize(JSON.parse(JSON.stringify(rich))); rich2.updatedAt = 200;
+  ok(fbPick([rich, rich2, null]) === 1, "進度一樣多時，新的贏");
+  ok(fbPick([empty, null, null]) === 0 && fbScore(null) < 0, "只有這台的時候用這台的");
+  /* 模擬：手機（進度多、比較舊）第一次接上，Google 帳號裡是電腦那份（幾乎沒進度、比較新） */
+  const realRead = fbReadOnce;
+  fbReadOnce = (id, col) => Promise.resolve(col === "users" ? JSON.parse(JSON.stringify(empty)) : null);
+  st = normalize(JSON.parse(JSON.stringify(rich))); localStorage.setItem("fq:sync-merge", "1");
+  const t0 = Date.now(); await fbMergeFirst("U1");
+  ok(Object.keys(st.done).length === 3 && st.updatedAt >= t0 && !localStorage.getItem("fq:sync-merge"), "手機的進度保留，並標成最新（接上後會寫回 Google 帳號）");
+  ok(/Google 帳號/.test(listBackups()[0].note) && JSON.parse(listBackups()[0].raw).mini["2026-12-07"], "Google 帳號原本那份存成備份");
+  fbReadOnce = () => Promise.resolve(JSON.parse(JSON.stringify(rich)));
+  st = normalize(JSON.parse(JSON.stringify(empty))); localStorage.setItem("fq:sync-merge", "1");
+  await fbMergeFirst("U1");
+  ok(Object.keys(st.done).length === 3, "反過來：電腦第一次接上時，拿 Google 帳號裡比較多的進度");
+  await fbMergeFirst("U1");
+  fbReadOnce = realRead;
+
   /* 切換到 Google：先備份、記得要比對同步代碼那份、同步代碼保留 */
   fbSetCode("mycode1234"); fbSetMode("");
   localStorage.removeItem("fq:sync-merge");
