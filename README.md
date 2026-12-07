@@ -83,7 +83,7 @@ frontend-quest/
     ├── coach-core.js AI 教練唯讀同步的規則：唯讀金鑰、設定正規化、外流檢查（state.js 之前載入）
     ├── gpt-plan.js   請 GPT 排學習計畫：產生提示詞、檢查並合併 GPT 的 JSON、首頁的「今日學習計畫」卡片、每日回報、本週／歷史／設定
     ├── coach.js      AI 教練：產生教練快照、複製給 ChatGPT 專案；進階的唯讀網址（Google 登入、發布到 Firestore coach/{金鑰}）
-    ├── cloud-firebase.js  一般網站上的跨裝置同步（Firebase + 同步代碼）
+    ├── cloud-firebase.js  一般網站上的跨裝置同步（Firebase：Google 帳號或同步代碼）、Google 登入
     ├── audio.js      音效與背景音樂（Web Audio 即時合成）
     └── main.js       按鈕事件、雲端存檔、啟動遊戲（最後載入）
 ```
@@ -178,6 +178,32 @@ match /quest/{code} {
 
 按「發布」後，在每台裝置的「選單 → 跨裝置同步」輸入同一組代碼。代碼就像密碼：只有知道代碼的人能讀寫。選單顯示「同步代碼沒有權限」時，代表規則還沒加或代碼打錯。
 
+### 用 Google 帳號同步（建議）
+
+不用記同步代碼：每台裝置登入同一個 Google 帳號，進度存在 Firestore 的 `users/{你的 UID}`，只有你自己的帳號能讀寫。登入後，這台裝置的同步代碼會自動暫停（不會刪掉，卡片上可以「改回同步代碼」）。切換前會先自動備份，再把「這台的進度」「同步代碼那份」「Google 帳號那份」比較最後更新時間，新的那份贏。
+
+- **電腦（Chrome）**：跳出 Google 登入視窗。
+- **iPhone 主畫面 App**：主畫面 App 打不開登入視窗，而且跟 Safari 的資料是分開的，**要在主畫面 App 裡面登入**（在 Safari 登入不會帶過去）。按下去會整頁跳到 Google 登入，選好帳號會自動回到網站。
+
+設定（只要做一次；AI 教練已經做過 1、2 的話跳過）：
+
+1. Firebase 主控台 → **Authentication** → 登入方式 → 啟用 **Google**。
+2. Authentication → 設定 → **授權網域** → 新增 `timern0803.github.io`。
+3. iPhone 用的跳轉登入：到 [Google Cloud 主控台](https://console.cloud.google.com/apis/credentials)（選同一個專案）→ **API 和服務 → 憑證** → OAuth 2.0 用戶端 ID 裡的 **Web client (auto created by Google Service)** → **已授權的重新導向 URI** → 新增 `https://timern0803.github.io/frontend-quest/`（最後的 `/` 要有）→ 儲存。幾分鐘後生效。
+4. 電腦的網站 → 選單 →「跨裝置同步」→ **用 Google 帳號同步**。登入後卡片會顯示你的 UID 和一段規則。
+5. Firebase 主控台 → Firestore → **規則**，加在 `match /databases/{database}/documents {` 裡面（`quest`、`coach` 規則保留），按「發布」：
+
+   ```
+   match /users/{uid} {
+     allow read, write: if request.auth != null && request.auth.uid == uid
+       && uid == "你的 UID";
+   }
+   ```
+
+6. iPhone 主畫面 App → 選單 →「跨裝置同步」→ **用 Google 帳號同步**，登入同一個帳號。
+
+選單顯示「Google 帳號沒有寫入權限」代表第 5 步的規則還沒加。iPhone 跳到 Google 後出現 `redirect_uri_mismatch`，代表第 3 步的網址還沒加或打錯。
+
 ### AI 教練（把進度交給 ChatGPT）
 
 網站把學習進度整理成一份「教練快照」（JSON，約 15–20 KB）：任務進度、公司驗收倒數、每日計畫與狀態、匯入紀錄、記憶殿堂摘要、錯題、學習偏好。真實 PR 連結、Mentor 名字、練功場程式碼、筆記和解釋全文、同步代碼都不放；公司工作紀錄預設只放日期和相關任務 id（卡片可以打開文字）。產生時會再檢查一次，出現網址、Email 或密鑰就不提供。
@@ -201,7 +227,7 @@ match /quest/{code} {
 
 1. Firebase 主控台 → **安全性 → Authentication** → 開始使用 → 登入方式 → 新增提供者 → 啟用 **Google** → 儲存。
 2. Authentication → 設定 → **授權網域** → 新增 `timern0803.github.io`。
-3. GitHub Pages 版網站 → 選單 →「AI 教練（ChatGPT）」→ 展開「進階：唯讀網址」→ **用 Google 登入**。卡片會顯示你的 UID 和一段 Firestore 規則。
+3. GitHub Pages 版網站 → 選單 →「AI 教練（ChatGPT）」→ 展開「進階：唯讀網址」→ **用 Google 登入**（跟「用 Google 帳號同步」是同一個登入，iPhone 主畫面 App 要先做上面的第 3 步）。卡片會顯示你的 UID 和一段 Firestore 規則。
 4. Firebase 主控台 → Firestore → **規則**，把那段規則加在 `match /databases/{database}/documents {` 裡面（原本的 `quest` 規則保留），按「發布」。規則長這樣：
 
    ```
