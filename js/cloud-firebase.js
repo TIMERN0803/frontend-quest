@@ -8,7 +8,7 @@
    - 電腦用彈出視窗登入。iPhone 主畫面 App 打不開彈出視窗，Firebase 的 signInWithRedirect
      在 GitHub Pages 上又會被 Safari 擋第三方儲存，所以改成整頁跳到 Google 登入，
      拿到 id_token 回來後用 signInWithCredential 登入 Firebase（Firebase 文件的「自行處理供應商登入」）。
-   - 切換前先自動備份，再把同步代碼那份、這台的、Google 帳號那份比 updatedAt，新的贏。 */
+   - 切換前先自動備份；第一次連線時，這台的、同步代碼那份、Google 帳號那份，進度多的贏（之後才是新的贏）。 */
 "use strict";
 
 var FB_V = "10.12.2";
@@ -22,7 +22,7 @@ var FB_CONFIG = {
 };
 var FB_CODE_KEY = "fq:sync-code";
 var FB_MODE_KEY = "fq:sync-mode";        // "google"：用 Google 帳號同步（同步代碼暫停）
-var FB_MERGE_KEY = "fq:sync-merge";      // 剛切換到 Google：先把同步代碼那份拉回來比一次
+var FB_MERGE_KEY = "fq:sync-merge";      // 剛切換到 Google：第一次連線先比較各份進度
 var FB_OAUTH_KEY = "fq:oauth";           // 跳轉登入前存的 {state, nonce, intent, at}
 /* Firebase 專案的 Google 網頁用戶端 ID（公開資訊，不是密碼）。iPhone 的跳轉登入要用，
    而且要在 Google Cloud 主控台把網站網址加進這個用戶端的「已授權的重新導向 URI」 */
@@ -172,22 +172,43 @@ function fbFinishReturn(){
 /* 改成用 Google 帳號同步：先備份，之後第一次連線時把同步代碼那份拉回來比較。reload：重新整理讓同步改走 Google */
 function fbSwitchToGoogle(reload){
   backupRaw(JSON.stringify(st), "改用 Google 帳號同步之前的自動備份");
-  if (fbCode()) fbLS(FB_MERGE_KEY, "1");
+  fbLS(FB_MERGE_KEY, "1");
   fbSetMode("google");
   if (reload) location.reload();
 }
-/* Google 同步的第一次連線：同步代碼那份比這台新，就先拿來用（這台的先備份） */
-function fbMergeCode(){
+/* 進度多寡：有完成、通過、紀錄的項目數（第一次接上 Google 時用來選哪一份） */
+function fbScore(x){
+  if (!x) return -1;
+  var n = 0;
+  OBJ_FIELDS.forEach(function(k){ if (x[k] && typeof x[k] === "object") n += Object.keys(x[k]).length; });
+  if (x.coLog && typeof x.coLog === "object") n += Object.keys(x.coLog).length;
+  if (x.gpt && Array.isArray(x.gpt.days)) n += x.gpt.days.length;
+  if (x.mem && x.mem.items && typeof x.mem.items === "object") n += Object.keys(x.mem.items).length;
+  return n;
+}
+/* 從幾份存檔裡選一份：進度多的贏，一樣多再比 updatedAt。回傳 index（純函式，測試會直接呼叫） */
+function fbPick(list){
+  var best = -1;
+  list.forEach(function(x, i){
+    if (!x) return;
+    if (best < 0 || fbScore(x) > fbScore(list[best]) || (fbScore(x) === fbScore(list[best]) && (x.updatedAt || 0) > (list[best].updatedAt || 0))) best = i;
+  });
+  return best;
+}
+/* 這台第一次接上 Google 帳號：這台的、同步代碼那份、Google 帳號那份，進度多的贏（不是單看時間，
+   避免沒什麼進度但比較新的裝置蓋掉別台）。沒選上的先存成備份；選上的標成最新，接上後會寫回 Google 帳號 */
+function fbMergeFirst(uid){
+  if (fbLS(FB_MERGE_KEY) !== "1") return Promise.resolve();
   var code = fbCode();
-  if (fbLS(FB_MERGE_KEY) !== "1" || !code) return Promise.resolve();
-  return fbReadOnce(code).then(function(raw){
+  return Promise.all([code ? fbReadOnce(code).catch(function(){ return null; }) : null, fbReadOnce(uid, "users")]).then(function(r){
+    var list = [st, r[0] ? normalize(r[0]) : null, r[1] ? normalize(r[1]) : null], names = ["這台裝置", "同步代碼", "Google 帳號"];
+    var w = fbPick(list);
+    list.forEach(function(x, i){ if (x && i !== w && hasProgress(x)) backupRaw(JSON.stringify(x), "第一次 Google 同步時沒選上的進度（" + names[i] + "）"); });
+    if (w > 0){ st = list[w]; memSync(st, today()); }
+    st.updatedAt = Date.now(); saveLocal(); render();
     fbLS(FB_MERGE_KEY, "");
-    var remote = raw ? normalize(raw) : null;
-    if (remote && remote.updatedAt > st.updatedAt){
-      backupRaw(JSON.stringify(st), "套用同步代碼那份進度之前的自動備份");
-      st = remote; memSync(st, today()); saveLocal(); render();
-    }
-  }, function(){ fbLS(FB_MERGE_KEY, ""); });
+    if (w !== 2 && list[2] && hasProgress(list[2])) toast("已用" + names[w] + "的進度（比較多）；Google 帳號原本那份已存成備份");
+  });
 }
 function fbUserRules(uid){
   return "match /users/{uid} {\n  allow read, write: if request.auth != null && request.auth.uid == uid\n    && uid == \"" + uid + "\";\n}";
