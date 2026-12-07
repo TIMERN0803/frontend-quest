@@ -267,7 +267,7 @@ function initGoogleCloud(){
   setSync("connecting");
   fbFinishReturn().then(function(){
     if (fbMode() !== "google"){ renderCloudCard(); initCloud(); return; }   // 登入失敗或只是 AI 教練登入：照原本的方式
-    return fbAuth().then(function(M){ return M.ready; }).then(function(u){
+    return fbAuth().then(function(M){ return M.ready.then(function(){ return fbUser; }); }).then(function(u){
       renderCloudCard();
       if (!u){ setSync("signedout"); return; }
       return fbMergeFirst(u.uid).then(function(){ return fbDocRef(u.uid, "users"); }).then(function(ref){ if (!docRef) attachCloud(ref, "google"); });

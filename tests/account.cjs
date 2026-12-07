@@ -45,6 +45,19 @@ module.exports = async () => {
   await fbMergeFirst("U1");
   fbReadOnce = realRead;
 
+  /* iPhone 跳轉回來：Firebase 一開始回報「沒登入」，之後才用 id_token 登入，要以登入後的狀態為準 */
+  const real = {fbFinishReturn, fbAuth, fbMergeFirst, fbDocRef}, savedMode2 = fbMode();
+  let attached = null;
+  fbFinishReturn = () => { fbUser = {uid:"U_RET", email:""}; return Promise.resolve(fbUser); };
+  fbAuth = () => Promise.resolve({ready:Promise.resolve(null)});
+  fbMergeFirst = () => Promise.resolve();
+  fbDocRef = (id, col) => { attached = col + "/" + id; return Promise.resolve({set:() => Promise.resolve(), onSnapshot:() => () => {}}); };
+  fbSetMode("google"); docRef = null;
+  initGoogleCloud(); await new Promise(r => setTimeout(r, 50));
+  ok(attached === "users/U_RET" && docState === "google", "跳轉登入回來後直接接上 Google 帳號（不會顯示「沒有登入」）");
+  clearTimeout(slowTimer); docRef = null; setSync("local");
+  fbFinishReturn = real.fbFinishReturn; fbAuth = real.fbAuth; fbMergeFirst = real.fbMergeFirst; fbDocRef = real.fbDocRef; fbSetMode(savedMode2); fbUser = savedUser;
+
   /* 切換到 Google：先備份、記得要比對同步代碼那份、同步代碼保留 */
   fbSetCode("mycode1234"); fbSetMode("");
   localStorage.removeItem("fq:sync-merge");
