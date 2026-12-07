@@ -122,6 +122,9 @@ console.log("\n[6] AI 教練唯讀同步");
   ok(C.coachNormalize({on:true, token:tk, co:true}).on && !C.coachNormalize({on:true, token:"abc"}).on && !C.coachNormalize(null).on && !C.coachNormalize({token:tk}).on, "沒有合格金鑰或沒打開就是關閉");
   ok(!C.coachNormalize({on:true, token:tk}).co, "工作紀錄文字預設不放");
   ok(C.coachText("看 https://x.example/pr/1") === "" && C.coachText("v-model 還不熟") === "v-model 還不熟" && C.coachText("x".repeat(300)).length === 200, "自由文字：有網址整段拿掉，太長截斷");
+  ok(C.coachHtmlBase("https://fq-coach.me.workers.dev/") === "https://fq-coach.me.workers.dev" && C.coachHtmlBase("https://FQ.me.workers.dev/s/" + tk) === "https://fq.me.workers.dev" && C.coachHtmlBase(" https://a.b.dev?x=1 ") === "https://a.b.dev", "HTML 快照頁服務網址：去掉結尾、金鑰和查詢字串，只留網域");
+  ok(["http://a.b.dev", "javascript:alert(1)", "https://localhost", "https://a.b.dev/x/y", "https://a\"b.dev", "", null].every(x => C.coachHtmlBase(x) === ""), "服務網址只接受 https 網域");
+  ok(C.coachNormalize({on:true, token:tk, html:"https://x.workers.dev/"}).html === "https://x.workers.dev" && C.coachNormalize({on:true, token:tk, html:"http://x"}).html === "" && C.coachNormalize(null).html === "", "教練設定保存服務網址（不合格就清掉）");
   ok(C.coachLeaks('{"a":"https://x"}').length && C.coachLeaks('{"a":"me@x.com"}').length && C.coachLeaks('{"a":"mysecretcode"}', ["mysecretcode"]).length && !C.coachLeaks('{"a":"ok"}', ["mysecretcode", "abc"]).length, "外流檢查：網址、Email、密鑰");
 }
 

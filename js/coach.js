@@ -7,11 +7,33 @@
    - 快照只放白名單裡的欄位：真實 PR 連結、Mentor 名字、程式碼、筆記和解釋全文、同步代碼都不會出現；
      公司工作紀錄的文字預設不放（st.coach.co 打開才放，而且一樣過隱私檢查）。
    - 撤銷：刪掉舊的快照文件，換一把新金鑰重新發布，舊網址立刻失效。
+   - 給 ChatGPT 讀的 HTML 快照頁：自己部署的 Cloudflare Worker（worker/coach-html.js）用同一把唯讀金鑰，
+     伺服器端讀 coach/{金鑰} 後直接回傳整頁 HTML（{服務網址}/s/{金鑰}）。撤銷方式相同：換金鑰或停用，舊網址就 404。
    要在 gpt-plan.js 之後、main.js 之前載入。 */
 "use strict";
 
 var COACH_MIN_GAP = 60000;   // 兩次發布至少隔 1 分鐘
-var coachUI = {user:null, err:"", busy:false, preview:false, gpt:false, proj:false, pasted:"", adv:false, codex:false, last:"", lastAt:0, timer:null, uidNeeded:false};
+var coachUI = {user:null, err:"", busy:false, preview:false, gpt:false, proj:false, pasted:"", adv:false, codex:false, chatgpt:false, last:"", lastAt:0, timer:null, uidNeeded:false};
+
+/* 計畫匯入的 JSON Schema（跟 gpt-plan.js 的 gptParse 的規則一致）。快照的字串不能有網址，所以不寫 $schema */
+function coachPlanSchema(){
+  return {title:"前端冒險地圖的學習計畫（匯入用）", type:"object", required:["days"],
+    properties:{
+      mode:{type:"string", enum:["day", "week"], description:"day＝單日滾動規劃；week＝一週方向（7 天）"},
+      note:{type:"string", maxLength:400, description:"這次規劃的重點；week 時是這週的方向"},
+      days:{type:"array", minItems:1, maxItems:14, description:"每天一筆，日期不能重複；今天以前的日子不會被覆蓋", items:{type:"object", required:["date", "items"],
+        properties:{
+          date:{type:"string", pattern:"^[0-9]{4}-[0-9]{2}-[0-9]{2}$", description:"YYYY-MM-DD"},
+          focus:{type:"string", maxLength:60, description:"這天的主題"},
+          rest:{type:"boolean", description:"true＝休息日"},
+          co:{type:"array", maxItems:6, items:{type:"string", maxLength:80}, description:"A 軌公司訓練提醒（選填，不算個人學習時間）"},
+          items:{type:"array", maxItems:PLAN_DAY_ITEMS, description:"B 軌個人學習項目，總分鐘不超過這天的可用分鐘", items:{type:"object", required:["id", "t", "min"],
+            properties:{
+              id:{type:"string", description:"quests 裡存在的任務 id；複習、錯題、休息類項目用空字串"},
+              t:{type:"string", minLength:1, maxLength:80, description:"項目名稱；已完成的任務要複習時寫上「複習」"},
+              min:{type:"integer", minimum:0, maximum:240, description:"分鐘"},
+              why:{type:"string", maxLength:120, description:"為什麼排這個"}}}}}}}}};
+}
 
 /* ---------- 快照內容 ---------- */
 function coachQuests(){
@@ -56,6 +78,7 @@ function coachSnapshot(opt){
     app:"frontend-quest-coach", schema:COACH_SCHEMA, generatedAt:new Date().toISOString(), today:now, weekday:gptWeekday(now),
     about:"前端冒險地圖的唯讀學習快照。使用者是 UI/UX 設計師，正在公司新人訓練中學前端。A 軌＝公司新人訓練（上班時間，依公司驗收日和 Mentor 指示，不算個人學習時間）；B 軌＝個人前端學習（平日上班前為主，晚上留給健身與休息）。這份資料只能讀，計畫請用 planFormat 的 JSON 回覆，由使用者貼回網站。",
     planFormat:'{"mode":"day|week","note":"重點","days":[{"date":"YYYY-MM-DD","focus":"主題","rest":false,"co":["公司訓練提醒（選填）"],"items":[{"id":"任務id或空字串","t":"項目","min":30,"why":"理由"}]}]}',
+    planSchema:coachPlanSchema(),
     rules:["公司驗收日期不能改，也不能降低驗收標準", "B 軌每天不超過 preferences 的可用分鐘；假日自由安排的日子只排選做", "先排到期複習，再排驗收相關的 P0 和還沒學的前置", "沒完成的項目重新評估優先順序，不要整批補做", "公司已做過的實作（evidence）只排知識驗收（小測驗＋用自己的話解釋），不重複練習", "只用 quests 裡存在的任務 id；複習、錯題、休息類項目 id 用空字串"],
     preferences:{dailyMinutes:D.min, slot:DAILY_SLOTS[D.slot], weekend:D.weekend === "free" ? "自由安排（不強制）" : "照平日時間", reviewMode:{name:mode.n, reviewMinutes:mode.review, cap:memCap(m)},
       next14:Array.apply(null, Array(14)).map(function(_, i){ var d = memAdd(now, i), b = dailyBudget(D, d); return {date:d, min:b.min, free:b.free ? 1 : 0}; }),
@@ -102,6 +125,8 @@ function coachBuild(){
   }
   return {json:json, bytes:new Blob([json]).size, leaks:coachLeaks(json, [fbCode(), st.coach.token])};
 }
+/* 給 ChatGPT 讀的 HTML 快照頁（要先在選單填好服務網址） */
+function coachHtmlUrl(){ return st.coach.html && st.coach.token ? st.coach.html + "/s/" + st.coach.token : ""; }
 function coachUrl(t){ return "https://firestore.googleapis.com/v1/projects/" + FB_CONFIG.projectId + "/databases/(default)/documents/coach/" + (t || st.coach.token); }
 
 /* ---------- 給自訂 GPT 的設定 ---------- */
@@ -197,6 +222,23 @@ function coachProjectInstructions(){
   ].join("\n");
 }
 
+/* 給 ChatGPT 專案：指示裡直接帶 HTML 快照頁的網址，請 ChatGPT 用網頁瀏覽打開（手動貼快照照樣可以用） */
+function coachChatGptInstructions(){
+  return [
+    "你是我的長期前端學習教練。我是 UI/UX 設計師，正在公司新人訓練（A 軌，上班時間）中，並在上班前自學前端（B 軌）。",
+    "",
+    "每次我問到學習進度、今天或明天要學什麼、排計畫、複習或驗收準備時，先用網頁瀏覽打開這個唯讀網頁，讀最新的學習快照：",
+    coachHtmlUrl(),
+    "- 這一頁是伺服器直接產生的 HTML，內容包含最後同步時間、學習進度、公司驗收日期、到期複習、知識弱點、每日計畫、計畫匯入的 JSON 格式與 JSON Schema，最後是完整的快照 JSON（數值以那份 JSON 為準）。",
+    "- 先看「最後同步時間」：超過 24 小時就提醒我打開網站更新，但仍然可以用舊資料回答。網頁打不開時，請我到網站按「複製教練快照」貼給你；同一個對話裡我貼的快照比較新時，以貼的為準。",
+    "- 這個網址只能讀，像密碼一樣：不要在回答裡重複網址，也不要叫我公開分享。",
+    "- 依快照的 rules、milestones（公司驗收）、preferences（每天可用時間、假日、下一次可用時間）、plan（最近的計畫和狀態）、memory 和 mistakes（到期複習、弱點、錯題）、evidence（公司已做過的實作）規劃。",
+    "- 公司驗收日期不能改，也不能降低任務或驗收標準。沒完成的項目重新評估，不要整批補做。",
+    "- 要給我新的計畫時，最後附上一段 ```json 區塊，格式照網頁的 planFormat 與 planSchema，只用 quests 裡存在的任務 id。我會把整段回覆貼回網站匯入。",
+    "- 不要叫我提供同步代碼或公司內部資料。用繁體中文回答，簡潔、具體，先講結論。"
+  ].join("\n");
+}
+
 /* 給 Codex 這類能發 HTTPS 請求的工具：指示裡直接帶唯讀網址 */
 function coachCodexInstructions(){
   return [
@@ -244,12 +286,25 @@ function renderCoachCard(){
         (coachUI.gpt ? '<p class="hint">給支援 OpenAPI 動作的工具用（驗證選「無」）。Schema 裡有唯讀金鑰，只能設定成自己用。</p>' +
           '<label class="hint" for="coach-inst">指示</label><textarea class="gpt-ta" id="coach-inst" readonly>' + esc(coachInstructions()) + '</textarea><div class="row"><button class="btn ghost small" data-act="coach-copy" data-t="coach-inst">複製指示</button></div>' +
           '<label class="hint" for="coach-schema">Schema（OpenAPI）</label><textarea class="gpt-ta" id="coach-schema" readonly>' + esc(coachOpenApi()) + '</textarea><div class="row"><button class="btn ghost small" data-act="coach-copy" data-t="coach-schema">複製 Schema</button></div>' : "") +
+        coachHtmlCard(C) +
         '<div class="row"><button class="linkbtn" data-act="coach-rotate">重新產生網址（舊網址立刻失效）</button><button class="linkbtn" data-act="coach-off">停用並刪除快照</button></div>';
     }
   }
   html += '</details>';
   if (coachUI.err) html += '<p class="hint gpt-err" role="alert">' + esc(coachUI.err) + '</p>';
   el.innerHTML = html;
+}
+/* 給 ChatGPT 讀的 HTML 快照頁：填服務網址 → 顯示網址和 ChatGPT 指示 */
+function coachHtmlCard(C){
+  var url = coachHtmlUrl();
+  return '<h4 class="gpt-h">給 ChatGPT 讀的 HTML 快照頁</h4>' +
+    '<p class="hint">ChatGPT 的網頁瀏覽讀不到上面的 API 網址，但可以讀一般網頁。照 README「給 ChatGPT 讀的 HTML 快照頁」部署一次免費的 Cloudflare Worker，把它的網址填在這裡。網頁用同一把唯讀金鑰，重新產生網址或停用時一起失效。</p>' +
+    '<label class="hint" for="coach-html-base">HTML 快照頁服務網址（例如 https://fq-coach.你的帳號.workers.dev）</label>' +
+    '<input class="mem-text" id="coach-html-base" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://….workers.dev" value="' + esc(C.html) + '">' +
+    '<div class="row"><button class="btn ghost small" data-act="coach-html-save">' + (C.html ? "更新服務網址" : "儲存服務網址") + '</button>' + (C.html ? '<button class="linkbtn" data-act="coach-html-clear">不用 HTML 快照頁</button>' : "") + '</div>' +
+    (url ? '<label class="hint" for="coach-html-url">ChatGPT 讀的網址（像密碼一樣保管，不要公開）</label><input class="mem-text" id="coach-html-url" readonly value="' + esc(url) + '">' +
+      '<div class="row"><button class="btn ghost small" data-act="coach-copy" data-t="coach-html-url">複製網址</button><button class="btn ghost small" data-act="coach-chatgpt" aria-pressed="' + coachUI.chatgpt + '">ChatGPT 專案指示（自動讀網頁）</button></div>' +
+      (coachUI.chatgpt ? '<p class="hint">放進 ChatGPT 專案的「指示」（取代上面那份也可以）。之後在專案裡問進度，ChatGPT 會自己打開網頁讀最新快照；讀不到時照樣可以手動貼快照。裡面有網址，不要分享這個專案。</p><textarea class="gpt-ta" id="coach-chatgpt-ta" readonly aria-label="ChatGPT 專案指示">' + esc(coachChatGptInstructions()) + '</textarea><div class="row"><button class="btn ghost small" data-act="coach-copy" data-t="coach-chatgpt-ta">複製 ChatGPT 指示</button></div>' : "") : "");
 }
 function coachRules(uid){
   return "match /coach/{token} {\n  allow get: if token.size() >= 32;\n  allow list: if false;\n  allow create, update: if request.auth != null && request.auth.uid == \"" + uid + "\"\n    && request.resource.data.json is string && request.resource.data.json.size() < 200000;\n  allow delete: if request.auth != null && request.auth.uid == \"" + uid + "\";\n}";
@@ -264,6 +319,14 @@ document.addEventListener("click", function(e){
   var act = el.getAttribute("data-act"), before;
   if (act === "coach-login"){ coachUI.adv = true; coachSignIn(); return; }
   if (act === "coach-codex"){ coachUI.codex = !coachUI.codex; renderCoachCard(); return; }
+  if (act === "coach-chatgpt"){ coachUI.chatgpt = !coachUI.chatgpt; renderCoachCard(); return; }
+  if (act === "coach-html-save" || act === "coach-html-clear"){
+    var inp = document.getElementById("coach-html-base"), raw = act === "coach-html-clear" ? "" : (inp ? inp.value : ""), base = coachHtmlBase(raw);
+    if (raw.trim() && !base){ coachUI.err = "服務網址要是 https:// 開頭的網域，例如 https://fq-coach.你的帳號.workers.dev"; renderCoachCard(); return; }
+    before = stats(); st.coach.html = base; coachUI.err = ""; if (!base) coachUI.chatgpt = false; commit(before); renderCoachCard();
+    toast(base ? "已儲存，打開「ChatGPT 讀的網址」確認看得到快照" : "已移除 HTML 快照頁的服務網址");
+    return;
+  }
   if (act === "coach-proj"){ coachUI.proj = !coachUI.proj; renderCoachCard(); return; }
   if (act === "coach-paste"){
     var r = coachPasteText();
@@ -293,9 +356,9 @@ document.addEventListener("click", function(e){
     coachUI.busy = true; renderCoachCard();
     (old ? coachDelete(old) : Promise.resolve()).then(function(){
       before = stats(); coachUI.last = ""; coachUI.busy = false; coachUI.err = "";
-      if (act === "coach-off"){ st.coach = coachBlank(); commit(before); toast("已停用，快照已刪除"); return; }
+      if (act === "coach-off"){ var keepHtml = st.coach.html; st.coach = coachBlank(); st.coach.html = keepHtml; commit(before); toast("已停用，快照已刪除"); return; }
       st.coach.token = coachNewToken(); st.coach.at = ""; commit(before);
-      return coachPublish(true).then(function(ok){ toast(ok ? "已換成新網址，記得更新自訂 GPT 的 Schema" : "舊網址已失效，新網址還沒發布成功"); });
+      return coachPublish(true).then(function(ok){ toast(ok ? "已換成新網址，記得更新 ChatGPT／Codex 指示裡的網址" : "舊網址已失效，新網址還沒發布成功"); });
     }, function(err){ coachUI.busy = false; coachUI.err = "舊的快照刪不掉，網址沒有換：" + coachErr(err); renderCoachCard(); });
     return;
   }

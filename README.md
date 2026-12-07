@@ -82,10 +82,13 @@ frontend-quest/
     ├── daily-core.js 雙軌學習與滾動式排程的規則：B 軌每日時間、計畫格式與遷移、匯入前檢查、按日期合併、隱私檢查（不碰畫面，state.js 之前載入）
     ├── coach-core.js AI 教練唯讀同步的規則：唯讀金鑰、設定正規化、外流檢查（state.js 之前載入）
     ├── gpt-plan.js   請 GPT 排學習計畫：產生提示詞、檢查並合併 GPT 的 JSON、首頁的「今日學習計畫」卡片、每日回報、本週／歷史／設定
-    ├── coach.js      AI 教練：產生教練快照、複製給 ChatGPT 專案；進階的唯讀網址（Google 登入、發布到 Firestore coach/{金鑰}）
+    ├── coach.js      AI 教練：產生教練快照、複製給 ChatGPT 專案；進階的唯讀網址（Google 登入、發布到 Firestore coach/{金鑰}）、HTML 快照頁網址與 ChatGPT 指示
     ├── cloud-firebase.js  一般網站上的跨裝置同步（Firebase：Google 帳號或同步代碼）、Google 登入
     ├── audio.js      音效與背景音樂（Web Audio 即時合成）
     └── main.js       按鈕事件、雲端存檔、啟動遊戲（最後載入）
+worker/               不是網站的一部分：另外部署到 Cloudflare Workers
+    ├── coach-html.js 給 ChatGPT 讀的唯讀 HTML 快照頁（伺服器端讀 Firestore coach/{金鑰}，直接回傳整頁 HTML）
+    └── wrangler.toml 部署設定
 ```
 
 **為什麼要照順序載入？** 這些檔案都是一般的 `<script>`，會共用同一個全域範圍。後面的檔案會用到前面檔案定義的資料，例如 `ui.js` 會讀 `curriculum.js` 的 `STAGES`。`main.js` 會呼叫所有東西，所以要放在最後。
@@ -113,10 +116,11 @@ frontend-quest/
 node tests/verify.cjs
 node tests/memory-unit.cjs              # 記憶殿堂的單元測試（不需要瀏覽器）
 node tests/daily-unit.cjs               # 雙軌學習、滾動式排程、AI 教練的單元測試（不需要瀏覽器）
+node tests/coach-html.cjs               # 給 ChatGPT 讀的 HTML 快照頁（不需要瀏覽器、不連網路）
 ONLY=memory node tests/verify.cjs       # 只跑舊存檔、介面、記憶殿堂
 ```
 
-它會檢查：所有起始程式碼都不能直接通關、正確答案會通過、錯誤答案不會被誤判、`tests/old-save.json`（v1 舊存檔）載入後進度不會遺失、主要介面操作、記憶殿堂的流程、一步步學、PWA 檔案與 GPT 學習規劃、每日回報（`tests/gpt.cjs`）、AI 教練快照不外流（`tests/coach.cjs`），以及沒有 JavaScript 錯誤。
+它會檢查：所有起始程式碼都不能直接通關、正確答案會通過、錯誤答案不會被誤判、`tests/old-save.json`（v1 舊存檔）載入後進度不會遺失、主要介面操作、記憶殿堂的流程、一步步學、PWA 檔案與 GPT 學習規劃、每日回報（`tests/gpt.cjs`）、AI 教練快照不外流（`tests/coach.cjs`）、HTML 快照頁用網站真的產生的快照也不外流（`tests/coach-html.cjs`），以及沒有 JavaScript 錯誤。
 
 ## 雙軌學習與滾動式排程
 
@@ -217,7 +221,7 @@ match /quest/{code} {
 
 **讓 Codex 自己讀**：實測 Codex 可以直接讀下面的唯讀網址。設定好唯讀網址後按「Codex 指示」，複製到 Codex 的自訂指示（或對話第一則），之後在 Codex 問進度它會自己讀最新快照。
 
-**為什麼 ChatGPT 不能自己讀？** 實測 ChatGPT Plus 的網頁瀏覽打不開 API 網址；自訂 GPT 的「動作」可以讀，但 GPT 在 2026/12/11 停用，移轉成外掛程式時動作不會跟著移轉；外掛程式要連外部資料需要自訂 MCP 伺服器，Plus 目前不能用。等 ChatGPT 開放後，可以改用下面的唯讀網址。
+**為什麼 ChatGPT 讀不到 API 網址？** 實測 ChatGPT Plus 的網頁瀏覽打不開 Firestore 的 API 網址；自訂 GPT 的「動作」可以讀，但 GPT 在 2026/12/11 停用，移轉成外掛程式時動作不會跟著移轉；外掛程式要連外部資料需要自訂 MCP 伺服器，Plus 目前不能用。所以另外提供一個一般的 HTML 網頁給 ChatGPT 讀（見下面的「給 ChatGPT 讀的 HTML 快照頁」）。
 
 **進階：唯讀網址**（給能用 HTTPS 讀取的工具）
 
@@ -241,6 +245,30 @@ match /quest/{code} {
    ```
 
 5. 回到網站按「開啟並產生唯讀網址」，貼到瀏覽器確認讀得到。給 Codex 用時按「Codex 指示」；給支援 OpenAPI 動作的工具用時，按「OpenAPI 設定」複製指示和 Schema（驗證選「無」，只能設定成自己用，因為 Schema 裡有唯讀金鑰）。
+
+### 給 ChatGPT 讀的 HTML 快照頁（Cloudflare Worker）
+
+ChatGPT 的網頁瀏覽可以讀一般網頁。`worker/coach-html.js` 是一個很小的 Cloudflare Worker：ChatGPT 打開 `https://<服務網址>/s/{唯讀金鑰}` 時，伺服器當下去讀 Firestore 的 `coach/{唯讀金鑰}`，把快照排成一整頁 HTML 回傳（沒有 JavaScript，內容全在 HTML 裡）。頁面有：最後同步時間（超過 24 小時會提醒）、學習進度（全部任務）、公司驗收日期、到期複習、知識弱點、每日計畫、計畫匯入的 JSON 範例與 JSON Schema，最後是完整的快照 JSON。
+
+- **金鑰和撤銷都跟唯讀網址共用**：Worker 不存任何資料，「重新產生網址」「停用並刪除快照」之後舊網址立刻變 404。Worker 只會讀 `coach/{金鑰}` 這一種文件，金鑰格式不對直接 404。
+- **不公開**：回應帶 `X-Robots-Tag: noindex`、不快取、不送 Referer；`robots.txt` 只讓 ChatGPT 的瀏覽（`ChatGPT-User`）讀 `/s/`。網址本身就是密碼，只放在自己的 ChatGPT 專案指示裡，不要分享那個專案。
+- **原本的方式都保留**：Codex 照樣讀 Firestore API 網址；「複製教練快照」手動貼給 ChatGPT 也照樣能用（網頁讀不到時的備案）。
+- **費用**：Workers 免費方案（每天 10 萬次請求、不用綁信用卡）。Firebase 維持免費的 Spark 方案，不需要 Cloud Functions。
+
+設定（只要做一次，前提是上面的「進階：唯讀網址」已經開好）：
+
+1. 註冊 [Cloudflare](https://dash.cloudflare.com/sign-up)（免費）。
+2. 部署 Worker，二選一：
+   - **用網頁**：Cloudflare 主控台 → **Workers & Pages** → 建立 → 建立 Worker（Hello World）→ 名稱填 `fq-coach` → 部署 → **編輯程式碼**，把 `worker/coach-html.js` 整份貼上取代原本的內容 → 部署。
+   - **用指令**：在 `worker/` 資料夾執行 `npx wrangler login`，再執行 `npx wrangler deploy`。
+3. 記下網址，長得像 `https://fq-coach.<你的帳號>.workers.dev`。打開它應該看到「這裡沒有公開內容」。
+4. 網站 → 選單 →「AI 教練（ChatGPT）」→「進階：唯讀網址」→ **給 ChatGPT 讀的 HTML 快照頁** → 貼上第 3 步的網址 → 儲存服務網址。
+5. 按「複製網址」貼到瀏覽器，確認看得到快照和最後同步時間。
+6. 按「ChatGPT 專案指示（自動讀網頁）」→ 複製 → 貼進 ChatGPT 專案的「指示」。之後在專案裡問進度，ChatGPT 會自己打開網頁。
+
+**實測提醒**：ChatGPT 讀不讀得到，最後要在 ChatGPT 裡實際問一次確認（例如「打開指示裡的網址，告訴我最後同步時間」）。讀不到時：先確認網址在一般瀏覽器打得開；Cloudflare 主控台 → 安全性設定如果有開「封鎖 AI 機器人」或 Bot Fight Mode，`workers.dev` 網址要排除；還是不行就繼續用「複製教練快照」。
+
+Firebase 專案換了的話，改 `worker/wrangler.toml` 的 `PROJECT_ID`（或在 Cloudflare 主控台的 Worker 設定 → 變數加上 `PROJECT_ID`）。
 
 ### 請 GPT 排學習計畫
 
