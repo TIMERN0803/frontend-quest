@@ -1,6 +1,7 @@
 /* 雙軌學習與滾動式排程的單元測試（不需要瀏覽器）：node tests/daily-unit.cjs
    測試：B 軌每日可用時間（平日、假日、單日調整）、下一次可用時間、舊版計畫遷移、匯入前檢查、
-   按日期合併（保留過去與有進度的項目）、公司紀錄正規化、隱私檢查。 */
+   按日期合併（保留過去與有進度的項目）、公司紀錄正規化、隱私檢查；
+   行事曆（每天的時段、緩衝、每週時間預算）、實際學習紀錄、滾動式調整與修改紀錄、學習統計、A 軌公司訓練的執行狀態。 */
 const fs = require("fs"), vm = require("vm"), path = require("path");
 const ROOT = path.resolve(__dirname, "..");
 const ctx = {console, Math, Date, JSON};
@@ -126,6 +127,110 @@ console.log("\n[6] AI 教練唯讀同步");
   ok(["http://a.b.dev", "javascript:alert(1)", "https://localhost", "https://a.b.dev/x/y", "https://a\"b.dev", "", null].every(x => C.coachHtmlBase(x) === ""), "服務網址只接受 https 網域");
   ok(C.coachNormalize({on:true, token:tk, html:"https://x.workers.dev/"}).html === "https://x.workers.dev" && C.coachNormalize({on:true, token:tk, html:"http://x"}).html === "" && C.coachNormalize(null).html === "", "教練設定保存服務網址（不合格就清掉）");
   ok(C.coachLeaks('{"a":"https://x"}').length && C.coachLeaks('{"a":"me@x.com"}').length && C.coachLeaks('{"a":"mysecretcode"}', ["mysecretcode"]).length && !C.coachLeaks('{"a":"ok"}', ["mysecretcode", "abc"]).length, "外流檢查：網址、Email、密鑰");
+}
+
+console.log("\n[7] 行事曆：每天的時段、緩衝與每週時間預算");
+{
+  const d = C.dailyBlank();
+  const b = C.dailyBudget(d, MON);
+  ok(b.min === 75 && b.buf === 10 && b.plan === 65 && b.slot === "am" && !b.custom, "平日預設 75 分鐘、緩衝 10 分鐘，可排 65 分鐘");
+  ok(C.dailyBudget(d, SAT).free && C.dailyBudget(d, SAT).buf === 0 && C.dailyBudget(d, SAT).plan === 0, "假日自由安排：沒有緩衝、不排必做");
+  const old = C.dailyNormalize({min:60, slot:"pm", weekend:"free", over:{[MON]:30}});
+  ok(old.min === 60 && old.slot === "pm" && old.over[MON] === 30 && old.buf === 10 && Object.keys(old.slotOver).length === 0, "舊存檔的設定照舊，補上預設緩衝");
+  const c = C.dailyNormalize({min:75, buf:15, slotOver:{[MON]:"pm", "2026-12-08":"xx"}, bufOver:{[MON]:5, "2026-12-08":7}, timeOver:{[MON]:"06:30", "2026-12-08":"25:00"}});
+  const bm = C.dailyBudget(c, MON);
+  ok(bm.slot === "pm" && bm.time === "06:30" && bm.buf === 5 && bm.plan === 70 && bm.custom, "單一天可以改時段、開始時間和緩衝");
+  ok(!c.slotOver["2026-12-08"] && !c.bufOver["2026-12-08"] && !c.timeOver["2026-12-08"] && C.dailyBudget(c, "2026-12-08").buf === 15, "不合法的單日設定不收，照平日設定");
+  ok(C.dailyBudget(C.dailyNormalize({over:{[MON]:0}}), MON).buf === 0, "可用 0 分鐘的日子，緩衝也是 0");
+  const p = C.planNormalize({v:2, days:[{date:MON, items:[item("a", "todo", "", 30), item("b", "done", "", 20)]}, {date:SAT, items:[item("選做", "todo", "", 40)]}, {date:"2026-12-09", rest:true, items:[]}]});
+  p.days[0].items[1].act = 25;
+  const W = C.planWeek(p, C.dailyBlank(), MON);
+  ok(W.budget === 375 && W.buf === 50 && W.plan === 325 && W.scheduled === 50 && W.optional === 40 && W.remaining === 275 && W.actual === 25, "每週時間預算：可用、緩衝、已安排、剩餘、假日選做、實際");
+  const r = C.planCheck({unknown:[], days:[{date:MON, co:[], items:[item("x", "todo", "", 75)]}]}, {today:MON, daily:C.dailyBlank(), done:() => false, ready:() => true, pre:() => [], title:id => id});
+  ok(r.warns.some(w => /沒有留下 10 分鐘的彈性緩衝/.test(w)) && !r.warns.some(w => /超過這天可用/.test(w)), "排滿到吃掉緩衝會提醒（還沒超過可用時間）");
+}
+
+console.log("\n[8] 實際學習紀錄與向下相容");
+{
+  const it = C.planItemNorm({id:"c1", t:"讀 c1", min:30, s:"done", k:"practice", act:42, t0:"07:00", t1:"07:42", dif:4, quiz:"pass", work:"partial", res:"做完練功場", sr:"concept", memo:"flex 還不熟", m0:20, moved:"壞日期", future:1});
+  ok(it.k === "practice" && it.act === 42 && it.t0 === "07:00" && it.t1 === "07:42" && it.dif === 4 && it.quiz === "pass" && it.work === "partial" && it.res && it.sr === "concept" && it.memo && it.m0 === 20, "項目保留預計／實際時間、開始結束、難度、成果、卡關原因和備註");
+  ok(!("moved" in it) && C.planItemNorm({t:"x", k:"亂寫", dif:9, act:"abc", t0:"7點"}).k === undefined, "不合法的紀錄值不收");
+  const old = C.planItemNorm({id:"c1", t:"x", min:10, done:true});
+  ok(old.s === "done" && !("act" in old) && !("k" in old), "舊格式項目照樣能讀，不會多出假的紀錄");
+  const d = C.planNormalize({v:2, days:[{date:MON, actual:40, items:[{t:"a", min:20, act:15}, {t:"b", min:20, act:10}]}]}).days[0];
+  ok(C.planItemsActual(d) === 25 && C.planDayActual(d) === 40, "每日回報填的實際分鐘優先，沒填才用各項目加總");
+  delete d.actual; ok(C.planDayActual(d) === 25, "沒有每日回報時用各項目的實際分鐘");
+  const p = C.planNormalize({v:2, rev:[{at:"2026-12-07 08:00", d:MON, op:"move", t:"a", to:"2026-12-08"}, {op:""}], days:[{date:MON, orig:[{t:"a", min:20}, {t:""}], items:[{t:"a"}]}]});
+  ok(p.rev.length === 1 && p.days[0].orig.length === 1, "修改紀錄和原計畫會正規化保存");
+  ok(JSON.stringify(C.planNormalize(J(p))) === JSON.stringify(p), "新格式再正規化一次不會變");
+}
+
+console.log("\n[9] 滾動式調整：保留原計畫和修改紀錄");
+{
+  const p = C.planMerge(null, {warns:[], days:[{date:MON, co:[], items:[item("a", "todo", "a1", 30), item("b", "todo", "", 20)]}]}, {mode:"day", note:"", ts:"2026-12-06 21:00"}, "2026-12-06");
+  ok(p.days[0].orig.map(o => o.t).join() === "a,b", "第一次匯入就記下原計畫");
+  ok(C.planMove(p, MON, 0, "2026-12-08", "t1") === "", "移到別天");
+  const md = C.planFind(p, MON), nd = C.planFind(p, "2026-12-08");
+  ok(md.items[0].moved === "2026-12-08" && md.items[0].s === "later" && nd.items[0].t === "a" && nd.items[0].from === MON && nd.items[0].s === "todo", "原本那筆留著（延後、註明移到哪天），新的那天多一筆");
+  ok(C.planDayMin(md) === 20 && C.planOpenBefore(p, MON, "2026-12-08").every(x => !x.it.moved), "移走的項目不算時間，也不會再被當成沒完成");
+  ok(p.rev[0].op === "move" && p.rev[0].to === "2026-12-08", "記下修改紀錄");
+  ok(C.planMove(p, MON, 0, "2026-12-09", "t") !== "" && C.planMove(p, MON, 1, MON, "t") !== "", "已經移過的、移到同一天的不行");
+  ok(C.planAddItem(p, MON, {t:"補複習", min:15, k:"review"}, "t2") === "" && md.items[2].add && md.items[2].k === "review", "手動新增項目");
+  ok(C.planDelItem(p, MON, 2, "t3") === "" && md.items.length === 2 && p.rev[0].op === "del", "刪除沒開始、沒紀錄的項目並留紀錄");
+  md.items[1].act = 5;
+  ok(C.planDelItem(p, MON, 1, "t") !== "", "有紀錄的項目不能刪");
+  C.planEditMin(p, MON, 1, 35, "t4");
+  ok(md.items[1].min === 35 && md.items[1].m0 === 20 && p.rev[0].op === "min" && p.rev[0].from === 20 && p.rev[0].n === 35, "改預計時間會留原本的分鐘數");
+  ok(md.orig.map(o => o.t + o.min).join() === "a30,b20", "原計畫不會被調整覆蓋");
+  const m2 = C.planMerge(p, {warns:[], days:[{date:MON, co:[], items:[item("c", "todo", "", 25)]}, {date:"2026-12-08", co:[], items:[item("d", "todo", "", 10)]}]}, {mode:"day", note:"", ts:"t5"}, MON);
+  const d2 = C.planFind(m2, MON), e2 = C.planFind(m2, "2026-12-08");
+  ok(d2.items.some(i => i.moved) && d2.items.some(i => i.t === "b" && i.act === 5) && d2.orig.map(o => o.t).join() === "a,b", "重新匯入時移走的、有實際時間的項目都保留，原計畫不變");
+  ok(!e2.items.some(i => i.t === "a") && m2.rev.some(r => r.op === "replace" && /a/.test(r.t)), "被換掉的未開始項目記在修改紀錄裡");
+}
+
+console.log("\n[10] 學習統計");
+{
+  const p = C.planNormalize({v:2, days:[
+    {date:MON, items:[{id:"c1", t:"讀 c1", min:30, s:"done", act:40}, {t:"到期複習", min:10, s:"done"}, {id:"h6", t:"Git 實作", min:20, s:"stuck", sr:"env", dif:5}]},
+    {date:"2026-12-08", items:[{t:"練功場", min:30, s:"todo"}, {t:"移走的", min:30, s:"later", moved:"2026-12-09"}]},
+    {date:"2026-12-09", rest:true, items:[]},
+    {date:"2026-12-20", items:[{t:"下週", min:30, s:"done", act:30}]}]});
+  const area = id => ({c1:"版面花園", h6:"協作王城"})[id] || "其他";
+  const S = C.planStats(p, MON, "2026-12-13", {today:"2026-12-10", area});
+  ok(S.est === 90 && S.act === 40 && S.items === 4 && S.done === 2 && S.rate === 50, "預計 vs 實際、完成率");
+  ok(S.byArea["版面花園"] === 40 && S.byArea["複習"] === 10 && !S.byArea["協作王城"], "各知識領域的時間（沒做的不算）");
+  ok(S.byKind.new === 40 && S.byKind.review === 10 && S.estUsed === 1 && S.timed === 1, "新知識／複習分布；沒記實際時間的完成項目用預計補");
+  ok(S.open["環境或工具問題"] === 1 && S.open["未開始（沒填原因）"] === 1 && S.openN === 2 && S.stuck.env === 1, "未完成原因（有填用原因，沒填用狀態）");
+  ok(S.rest === 1 && S.moved === 1 && S.dif === 5, "休息日、移走的項目、平均難度");
+  ok(C.planKind({t:"做練功場"}) === "practice" && C.planKind({t:"錯題複習"}) === "review" && C.planKind({id:"c1", t:"讀課程"}) === "new" && C.planKind({t:"讀課程", k:"practice"}) === "practice", "類型：有填用填的，沒填依名稱判斷");
+  const rg = C.statRange("month", "2026-02-14"), rw = C.statRange("week", "2026-12-10");
+  ok(rg.from === "2026-02-01" && rg.to === "2026-02-28" && rw.from === MON && rw.to === SUN && C.statRange("day", MON).to === MON, "日／週／月的日期範圍");
+  const M = C.memSnapDelta({"2026-12-01":{avg:1.5, n:10, dist:[]}, "2026-12-08":{avg:2, n:12, dist:[]}, "2026-12-20":{avg:3, n:14, dist:[]}}, MON, SUN);
+  ok(M.avg0 === 1.5 && M.avg1 === 2 && M.delta === 0.5 && C.memSnapDelta({}, MON, SUN) === null, "熟練度變化：期間前最後一筆 → 期間內最後一筆");
+  const A = C.coStats(C.coLogNormalize({[MON]:{did:"x", min:240}, "2026-12-08":{min:"abc", did:"y"}, "2026-12-20":{min:60}}), MON, SUN);
+  ok(A.min === 240 && A.days === 1 && A.logs === 2, "A 軌公司訓練時間分開統計");
+  ok(C.coLogNormalize({[MON]:{min:30}})[MON].min === 30 && C.coLogNormalize({[MON]:{min:9999}})[MON].min === 720, "只有分鐘數的公司紀錄也保留，最多 720 分鐘");
+}
+
+console.log("\n[11] A 軌公司訓練：彈性管理");
+{
+  const ct = C.coTrainNormalize({items:{"m1-git":{s:"wait", plan:"2026-12-20", note:"等 Mentor 排時間"}, "壞":{s:"ok"}, "m1-pr":{s:"亂寫"}}, hist:"x"});
+  ok(ct.items["m1-git"].s === "wait" && ct.items["m1-git"].plan === "2026-12-20" && !ct.items["壞"] && !ct.items["m1-pr"] && Array.isArray(ct.hist), "正規化：狀態、日期、備註；壞資料丟掉");
+  ok(C.coTrainRec(ct, "m1-env").s === "none" && C.coTrainNormalize(null).items && Object.keys(C.CO_TRAIN_STATUS).join() === "none,wait,set,doing,check,ok", "沒記錄就是「尚未安排」；六種狀態");
+  ok(C.coTrainSet(ct, "m1-env", {s:"set", plan:"2026-12-15"}, "2026-12-07 09:00") && ct.hist[0].id === "m1-env" && ct.hist[0].plan === "2026-12-15", "改狀態或日期會留歷史");
+  ok(!C.coTrainSet(ct, "m1-env", {note:"只改備註"}, "t") && ct.items["m1-env"].note === "只改備註" && ct.hist.length === 1, "只改備註不另外留歷史");
+  C.coTrainSet(ct, "m1-env", {s:"none", plan:"", note:""}, "t"); ok(!ct.items["m1-env"], "全部清掉就回到預設");
+  const risk = C.coTrainRisk("2026-12-03", {s:"none"}, false, MON);
+  ok(risk.length === 1 && /12\/03.*已過.*尚未安排.*原定日期保留/.test(risk[0]), "原定驗收日已過、還沒安排：保留原定日期並提醒確認時程與風險");
+  ok(/已過、還在執行/.test(C.coTrainRisk("2026-12-03", {s:"doing"}, false, MON)[0]) && !C.coTrainRisk("2026-12-03", {s:"check"}, false, MON).length, "已過但在執行中也提醒；待驗收不重複提醒");
+  ok(C.coTrainRisk("2026-12-14", {s:"set", plan:"2026-12-20"}, false, MON).some(t => /晚於原定驗收日/.test(t)), "預計執行日晚於原定驗收日會提醒");
+  ok(C.coTrainRisk("2026-12-10", {s:"wait"}, false, MON).some(t => /剩 3 天/.test(t)), "一週內要驗收但還沒安排會提醒");
+  ok(!C.coTrainRisk("2026-12-03", {s:"none"}, true, MON).length && !C.coTrainRisk("2026-12-03", {s:"ok"}, false, MON).length, "已經正式驗收或已驗收就不提醒");
+  const ms = [{id:"m1", date:"2026-12-03", items:[{id:"m1-git", q:["h6", "h7", "x1"]}, {id:"m1-pr", q:["g4"]}]}];
+  const blk = C.coTrainBlocked(ms, ct, id => id !== "x1");
+  ok(blk.h6 === "m1-git" && blk.h7 && !blk.x1 && !blk.g4, "等待 Mentor 的公司實務任務不會自動轉入 B 軌（只擋公司實務支線）");
+  const chk = C.planCheck({unknown:[], days:[{date:MON, co:[], items:[item("Git", "todo", "h6", 20)]}]}, {today:MON, daily:C.dailyBlank(), done:() => false, ready:() => true, pre:() => [], title:id => id, blocked:id => !!blk[id]});
+  ok(chk.warns.some(w => /等待 Mentor 安排的公司實務/.test(w)), "匯入時排到等待 Mentor 的公司實務會提醒");
 }
 
 console.log("\n" + n + " 項，" + (fails ? fails + " 項失敗" : "全部通過"));
