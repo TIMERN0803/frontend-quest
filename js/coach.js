@@ -1,5 +1,7 @@
-/* AI 教練唯讀同步：把學習進度整理成一份「教練快照」，發布到 Firestore 的 coach/{唯讀金鑰}，
-   讓 ChatGPT（自訂 GPT 的 Action）用 HTTPS 讀取。
+/* AI 教練：把學習進度整理成一份「教練快照」。
+   - 主要用法：按「複製教練快照」貼進 ChatGPT 專案（不用登入、不用網路）。
+     ChatGPT Plus 的網頁瀏覽打不開 API 網址，自訂 GPT 的動作也會在 2026/12/11 隨 GPT 停用。
+   - 進階：發布到 Firestore 的 coach/{唯讀金鑰}，給能用 HTTPS 讀取的工具用。
    - 跟原本的同步代碼完全分開：quest/{同步代碼} 照舊讀寫；coach/{金鑰} 任何人知道金鑰只能讀，
      只有登入的 Google 帳號（Firestore 規則寫死的 UID）能寫入或刪除。
    - 快照只放白名單裡的欄位：真實 PR 連結、Mentor 名字、程式碼、筆記和解釋全文、同步代碼都不會出現；
@@ -9,7 +11,7 @@
 "use strict";
 
 var COACH_MIN_GAP = 60000;   // 兩次發布至少隔 1 分鐘
-var coachUI = {user:null, err:"", busy:false, preview:false, gpt:false, last:"", lastAt:0, timer:null, mods:null, uidNeeded:false};
+var coachUI = {user:null, err:"", busy:false, preview:false, gpt:false, proj:false, pasted:"", adv:false, codex:false, last:"", lastAt:0, timer:null, mods:null, uidNeeded:false};
 
 /* ---------- 快照內容 ---------- */
 function coachQuests(){
@@ -183,32 +185,78 @@ function coachSchedule(){
 /* 開網站時：教練同步有開就載入登入狀態（已登入會自動發布一次） */
 function coachInit(){ if (!onClaude() && st.coach && st.coach.on) coachLoad().catch(function(){}); }
 
+/* ---------- 複製給 ChatGPT 專案（不用登入、不用網路） ----------
+   ChatGPT Plus 的網頁瀏覽打不開 API 網址，自訂 GPT 的「動作」也會在 12/11 隨 GPT 停用，
+   所以主要用法是：按一下複製快照，貼進同一個 ChatGPT 專案。 */
+function coachPasteText(){
+  var b = coachBuild(), snap = JSON.parse(b.json);
+  if (b.leaks.length) return {err:"快照裡出現了" + b.leaks.join("、") + "，為了安全不提供複製。請檢查計畫或紀錄的文字。"};
+  return {text:"這是我最新的學習進度快照（" + snap.today + " " + snap.generatedAt.slice(11, 16) + " UTC 產生）。請依照專案指示，先用 3 句話總結我的狀況，再回答我的問題；要排計畫時最後附上 planFormat 格式的 ```json 區塊。\n\n```json\n" + b.json + "\n```", bytes:b.bytes};
+}
+function coachProjectInstructions(){
+  return [
+    "你是我的長期前端學習教練。我是 UI/UX 設計師，正在公司新人訓練（A 軌，上班時間）中，並在上班前自學前端（B 軌）。",
+    "",
+    "我會貼上「學習進度快照」（網站產生的 JSON）。在這個專案裡，永遠以我最近一次貼的快照為準；我沒貼、或快照的 generatedAt 超過 24 小時，就提醒我到網站按「複製教練快照」再貼一次，但仍然可以先用舊資料回答。",
+    "- 依快照的 rules、milestones（公司驗收）、preferences（每天可用時間、假日、下一次可用時間）、plan（最近的計畫和狀態）、memory 和 mistakes（到期複習、弱點、錯題）、evidence（公司已做過的實作）規劃。",
+    "- 公司驗收日期不能改，也不能降低任務或驗收標準。沒完成的項目重新評估，不要整批補做。",
+    "- 要給我新的計畫時，最後附上一段 ```json 區塊，格式照快照的 planFormat，只用 quests 裡存在的任務 id。我會把整段回覆貼回網站匯入。",
+    "- 不要叫我提供同步代碼、唯讀網址或公司內部資料。",
+    "- 用繁體中文回答，簡潔、具體，先講結論。"
+  ].join("\n");
+}
+
+/* 給 Codex 這類能發 HTTPS 請求的工具：指示裡直接帶唯讀網址 */
+function coachCodexInstructions(){
+  return [
+    "你是我的長期前端學習教練。我是 UI/UX 設計師，正在公司新人訓練（A 軌，上班時間）中，並在上班前自學前端（B 軌）。",
+    "",
+    "每次我問到學習進度、今天或明天要學什麼、排計畫、複習或驗收準備時，先用 HTTPS GET 讀這個唯讀網址（不用驗證）：",
+    coachUrl(),
+    "回應是 Firestore 文件：把 fields.json.stringValue 當 JSON 解析，那就是我的學習進度快照。這個網址只能讀，不要嘗試寫入，也不要把網址貼到公開的地方或 commit 進任何 repo。",
+    "- 先看 generatedAt：超過 24 小時就提醒我打開網站更新快照，但仍然可以用舊資料回答。",
+    "- 依快照的 rules、milestones（公司驗收）、preferences（每天可用時間、假日、下一次可用時間）、plan（最近的計畫和狀態）、memory 和 mistakes（到期複習、弱點、錯題）、evidence（公司已做過的實作）規劃。",
+    "- 公司驗收日期不能改，也不能降低任務或驗收標準。沒完成的項目重新評估，不要整批補做。",
+    "- 要給我新的計畫時，最後附上一段 ```json 區塊，格式照快照的 planFormat，只用 quests 裡存在的任務 id。我會把整段回覆貼回網站匯入。",
+    "- 不要叫我提供同步代碼或公司內部資料。用繁體中文回答，簡潔、具體，先講結論。"
+  ].join("\n");
+}
+
 /* ---------- 選單卡片 ---------- */
 function renderCoachCard(){
   var el = document.getElementById("coachsync"); if (!el) return;
-  if (onClaude()){ el.innerHTML = '<p class="hint">AI 教練唯讀同步要在 GitHub Pages 版的網站設定（需要用 Google 登入）。</p>'; return; }
-  var C = st.coach, U = coachUI.user, html = '<p class="hint">讓 ChatGPT（自訂 GPT）用唯讀網址讀你最新的學習進度，不用每天複製提示詞。跟同步代碼分開：唯讀網址只能讀，改不了、也刪不掉你的存檔。公司工作紀錄的文字預設不放、真實 PR 連結、Mentor 名字、程式碼和筆記全文一律不放。</p>';
-  if (!U){
-    html += '<div class="row"><button class="btn small" data-act="coach-login"' + (coachUI.busy ? " disabled" : "") + '>用 Google 登入</button></div>' +
-      '<p class="hint">只有「發布快照」需要登入，同步和學習都不用。第一次使用要先在 Firebase 主控台設定（README「AI 教練唯讀同步」）。</p>';
+  var C = st.coach, U = coachUI.user, cloud = !onClaude();
+  var html = '<p class="hint">把最新的學習進度交給 ChatGPT，不用每天複製提示詞。快照只放學習資料：真實 PR 連結、Mentor 名字、程式碼、筆記全文一律不放，公司工作紀錄的文字預設不放。</p>' +
+    '<h4 class="gpt-h">複製給 ChatGPT 專案</h4>' +
+    '<p class="hint">第一次：在 ChatGPT 建立一個「專案」，把「專案指示」貼進專案的指示。之後想問進度或排計畫時，按「複製教練快照」貼進那個專案就好。</p>' +
+    '<div class="row"><button class="btn small" data-act="coach-paste">複製教練快照</button><button class="btn ghost small" data-act="coach-proj" aria-pressed="' + coachUI.proj + '">專案指示</button><button class="btn ghost small" data-act="coach-preview" aria-pressed="' + coachUI.preview + '">預覽快照</button></div>' +
+    '<label class="ck"><input type="checkbox" id="coach-co"' + (C.co ? " checked" : "") + '> <span>包含公司工作紀錄的文字（進度、問題、Mentor 回饋、下一步）。關掉時只放日期和相關任務 id</span></label>' +
+    (coachUI.pasted ? '<textarea class="gpt-ta" id="coach-paste-ta" readonly aria-label="教練快照">' + esc(coachUI.pasted) + '</textarea>' : "") +
+    (coachUI.proj ? '<textarea class="gpt-ta" id="coach-proj-ta" readonly aria-label="專案指示">' + esc(coachProjectInstructions()) + '</textarea><div class="row"><button class="btn ghost small" data-act="coach-copy" data-t="coach-proj-ta">複製專案指示</button></div>' : "") +
+    (coachUI.preview ? '<textarea class="gpt-ta" id="coach-json" readonly aria-label="快照內容">' + esc(JSON.stringify(JSON.parse(coachBuild().json), null, 1)) + '</textarea>' : "");
+  /* 進階：唯讀網址（給能讀網址的工具；ChatGPT Plus 的瀏覽目前讀不到） */
+  html += '<details class="lv-more"' + (U || C.on || (coachUI.err && coachUI.adv) ? " open" : "") + '><summary>進階：唯讀網址（需要 Google 登入）</summary>' +
+    '<p class="hint">把快照發布成一個只能讀的 HTTPS 網址，給能用 HTTPS 讀取的工具用（實測 Codex 可以）。ChatGPT 網頁版的瀏覽打不開這個網址，自訂 GPT 的「動作」也會在 12/11 停用，所以在 ChatGPT 裡用上面的複製。唯讀網址改不了、也刪不掉你的存檔。</p>';
+  if (!cloud) html += '<p class="hint">唯讀網址要在 GitHub Pages 版的網站設定。</p>';
+  else if (!U){
+    html += '<div class="row"><button class="btn ghost small" data-act="coach-login"' + (coachUI.busy ? " disabled" : "") + '>用 Google 登入</button></div>';
   } else {
     html += '<p class="hint">已登入：' + esc(U.email || "Google 帳號") + ' <button class="linkbtn" data-act="coach-logout">登出</button></p>' +
       '<details class="lv-more"' + (coachUI.err && /規則|UID/.test(coachUI.err) ? " open" : "") + '><summary>Firestore 規則（你的 UID：' + esc(U.uid) + '）</summary><p class="hint">加在 Firebase 主控台 → Firestore Database → 規則，原本的 quest 規則不要動：</p><textarea class="gpt-ta" id="coach-rules" readonly aria-label="Firestore 規則">' + esc(coachRules(U.uid)) + '</textarea><div class="row"><button class="btn ghost small" data-act="coach-copy" data-t="coach-rules">複製規則</button></div></details>';
     if (!C.on){
-      html += '<div class="row"><button class="btn small" data-act="coach-on"' + (coachUI.busy ? " disabled" : "") + '>開啟並產生唯讀網址</button></div>';
+      html += '<div class="row"><button class="btn ghost small" data-act="coach-on"' + (coachUI.busy ? " disabled" : "") + '>開啟並產生唯讀網址</button></div>';
     } else {
-      var b = coachBuild();
-      html += '<p class="hint">狀態：' + (coachUI.busy ? "發布中…" : C.at ? "最後發布 " + esc(C.at.replace("T", " ").slice(0, 16)) : "還沒發布") + ' · 快照 ' + Math.round(b.bytes / 1024) + ' KB</p>' +
+      html += '<p class="hint">狀態：' + (coachUI.busy ? "發布中…" : C.at ? "最後發布 " + esc(C.at.replace("T", " ").slice(0, 16)) : "還沒發布") + ' · 快照 ' + Math.round(coachBuild().bytes / 1024) + ' KB</p>' +
         '<label class="hint" for="coach-url">唯讀網址（像密碼一樣保管，不要公開）</label><input class="mem-text" id="coach-url" readonly value="' + esc(coachUrl()) + '">' +
-        '<div class="row"><button class="btn small" data-act="coach-push"' + (coachUI.busy ? " disabled" : "") + '>立即更新</button><button class="btn ghost small" data-act="coach-copy" data-t="coach-url">複製網址</button><button class="btn ghost small" data-act="coach-preview" aria-pressed="' + coachUI.preview + '">預覽快照</button><button class="btn ghost small" data-act="coach-gpt" aria-pressed="' + coachUI.gpt + '">自訂 GPT 設定</button></div>' +
-        '<label class="ck"><input type="checkbox" id="coach-co"' + (C.co ? " checked" : "") + '> <span>包含公司工作紀錄的文字（進度、問題、Mentor 回饋、下一步）。關掉時只放日期和相關任務 id</span></label>' +
-        (coachUI.preview ? '<textarea class="gpt-ta" id="coach-json" readonly aria-label="快照內容">' + esc(JSON.stringify(JSON.parse(b.json), null, 1)) + '</textarea>' : "") +
-        (coachUI.gpt ? '<p class="hint">ChatGPT → 我的 GPT → 建立 GPT → 設定：把「指示」貼進 Instructions；「新增動作」→ 驗證選「無」→ 把 Schema 貼進去。分享設定選「只有我」，因為 Schema 裡有唯讀金鑰。</p>' +
-          '<label class="hint" for="coach-inst">指示（Instructions）</label><textarea class="gpt-ta" id="coach-inst" readonly>' + esc(coachInstructions()) + '</textarea><div class="row"><button class="btn ghost small" data-act="coach-copy" data-t="coach-inst">複製指示</button></div>' +
-          '<label class="hint" for="coach-schema">動作的 Schema（OpenAPI）</label><textarea class="gpt-ta" id="coach-schema" readonly>' + esc(coachOpenApi()) + '</textarea><div class="row"><button class="btn ghost small" data-act="coach-copy" data-t="coach-schema">複製 Schema</button></div>' : "") +
+        '<div class="row"><button class="btn ghost small" data-act="coach-push"' + (coachUI.busy ? " disabled" : "") + '>立即更新</button><button class="btn ghost small" data-act="coach-copy" data-t="coach-url">複製網址</button><button class="btn ghost small" data-act="coach-codex" aria-pressed="' + coachUI.codex + '">Codex 指示</button><button class="btn ghost small" data-act="coach-gpt" aria-pressed="' + coachUI.gpt + '">OpenAPI 設定</button></div>' +
+        (coachUI.codex ? '<p class="hint">Codex 會自己用 HTTPS 讀這個網址。把下面的指示放進 Codex 的自訂指示，或貼在對話的第一則。裡面有唯讀網址，不要放進公開的 repo。</p><textarea class="gpt-ta" id="coach-codex-ta" readonly aria-label="Codex 指示">' + esc(coachCodexInstructions()) + '</textarea><div class="row"><button class="btn ghost small" data-act="coach-copy" data-t="coach-codex-ta">複製 Codex 指示</button></div>' : "") +
+        (coachUI.gpt ? '<p class="hint">給支援 OpenAPI 動作的工具用（驗證選「無」）。Schema 裡有唯讀金鑰，只能設定成自己用。</p>' +
+          '<label class="hint" for="coach-inst">指示</label><textarea class="gpt-ta" id="coach-inst" readonly>' + esc(coachInstructions()) + '</textarea><div class="row"><button class="btn ghost small" data-act="coach-copy" data-t="coach-inst">複製指示</button></div>' +
+          '<label class="hint" for="coach-schema">Schema（OpenAPI）</label><textarea class="gpt-ta" id="coach-schema" readonly>' + esc(coachOpenApi()) + '</textarea><div class="row"><button class="btn ghost small" data-act="coach-copy" data-t="coach-schema">複製 Schema</button></div>' : "") +
         '<div class="row"><button class="linkbtn" data-act="coach-rotate">重新產生網址（舊網址立刻失效）</button><button class="linkbtn" data-act="coach-off">停用並刪除快照</button></div>';
     }
   }
+  html += '</details>';
   if (coachUI.err) html += '<p class="hint gpt-err" role="alert">' + esc(coachUI.err) + '</p>';
   el.innerHTML = html;
 }
@@ -218,12 +266,23 @@ function coachRules(uid){
 
 /* ---------- 按鈕 ---------- */
 document.addEventListener("change", function(e){
-  if (e.target && e.target.id === "coach-co"){ var before = stats(); st.coach.co = e.target.checked; commit(before); coachPublish(true); }
+  if (e.target && e.target.id === "coach-co"){ var before = stats(); st.coach.co = e.target.checked; coachUI.pasted = ""; commit(before); coachPublish(true); }
 });
 document.addEventListener("click", function(e){
   var el = e.target.closest("[data-act]"); if (!el || el.disabled) return;
   var act = el.getAttribute("data-act"), before;
-  if (act === "coach-login"){ coachSignIn(); return; }
+  if (act === "coach-login"){ coachUI.adv = true; coachSignIn(); return; }
+  if (act === "coach-codex"){ coachUI.codex = !coachUI.codex; renderCoachCard(); return; }
+  if (act === "coach-proj"){ coachUI.proj = !coachUI.proj; renderCoachCard(); return; }
+  if (act === "coach-paste"){
+    var r = coachPasteText();
+    if (r.err){ coachUI.err = r.err; coachUI.pasted = ""; renderCoachCard(); return; }
+    coachUI.err = ""; coachUI.pasted = r.text; renderCoachCard();
+    var pt = document.getElementById("coach-paste-ta");
+    var manualP = function(){ if (pt){ pt.focus(); pt.select(); } toast("請按 Ctrl+C（Mac 按 Cmd+C）複製已選取的快照"); };
+    try { navigator.clipboard.writeText(r.text).then(function(){ toast("已複製教練快照（" + Math.round(r.bytes / 1024) + " KB），貼到 ChatGPT 專案吧"); }, manualP); } catch(err){ manualP(); }
+    return;
+  }
   if (act === "coach-logout"){ coachSignOut(); return; }
   if (act === "coach-preview"){ coachUI.preview = !coachUI.preview; renderCoachCard(); return; }
   if (act === "coach-gpt"){ coachUI.gpt = !coachUI.gpt; renderCoachCard(); return; }
