@@ -86,18 +86,38 @@ const wait = (ms) => new Promise(r => setTimeout(r, ms));
   await doTask(A, "c1"); await wait(30); await doTask(B, "c2"); await wait(100);
   report(await has(A, "c1") && await A.p.evaluate(k => JSON.parse(localStorage.getItem(k)).done.c1 !== undefined, LS), "P04 離線時照常學習，進度先存在這台裝置");
   await online(A, true); await wait(150); await online(B, true); await wait(300);
-  /* 同步規則是整份存檔、updatedAt 新的贏（使用者選 B：不改規則，偵測到會蓋掉本機紀錄時先備份＋提醒） */
+  /* D07 選項 A：學習紀錄取聯集、設定用比較新的；合併前自動備份＋提示（state.js mergeStates） */
   const d07 = await A.p.evaluate(() => {
-    const t = document.getElementById("toast"), b = listBackups()[0] || {};
+    const t = document.getElementById("toast"), b = listBackups().find(x => /合併另一台裝置的進度之前/.test(x.note || "")) || {};
     let inBk = false; try { inBk = !!JSON.parse(b.raw).done.c1; } catch(e){}
-    return {c1:!!st.done.c1, c2:!!st.done.c2, warn:t.classList.contains("show") && /另一台裝置的進度比較新/.test(t.textContent) && /存檔備份/.test(t.textContent), inBk, note:b.note || ""};
+    return {c1:!!st.done.c1, c2:!!st.done.c2, msg:/已合併另一台裝置的進度/.test(t.textContent) && /存檔備份/.test(t.textContent), inBk};
   });
-  report(d07.c2 && d07.warn && d07.inBk && /雲端較新的進度取代之前/.test(d07.note), "D07 兩台都離線各自學習、重連：改用比較新的那份時，先把這台的進度自動備份，並提醒到「設定 → 存檔備份」還原" +
-    (d07.warn && d07.inBk ? "" : "（提醒 " + d07.warn + "、備份裡有 c1 " + d07.inBk + "）"));
-  const back = await A.p.evaluate(() => { const b = listBackups().find(x => /雲端較新的進度取代之前/.test(x.note)); const m = memRestore(b.raw, "備份"); return m === "" && !!st.done.c1 && !!st.done.c2 === false; });
-  report(back, "D07 從那份自動備份還原，離線時學的 c1 回來了（還原前的進度也另存一份）");
-  const quiet = await B.p.evaluate(() => !/另一台裝置的進度比較新/.test(document.getElementById("toast").textContent) || !document.getElementById("toast").classList.contains("show"));
-  report(quiet, "D07 沒有紀錄會被蓋掉的那一台不會跳提醒（不製造假警報）");
+  const bBoth = await has(B, "c1") && await has(B, "c2");
+  report(d07.c1 && d07.c2 && bBoth, "D07 兩台都離線各自學習、重連：兩台離線時學的都保留，兩邊最後一樣");
+  report(d07.msg && d07.inBk, "D07 合併前自動備份這台的進度，並提示「已合併另一台裝置的進度」");
+  const xpA = await A.p.evaluate(() => stats().xp), xpB = await B.p.evaluate(() => stats().xp);
+  report(xpA === xpB, "D07 合併後兩台的 XP 一樣（不重複計算）");
+
+  /* 合併後想反悔：從「合併之前的備份」還原，兩台都回到合併前（另一台帶進來的紀錄當作取消） */
+  await A.p.evaluate(() => { const b = listBackups().find(x => /合併另一台裝置的進度之前/.test(x.note || "")); memRestore(b.raw, "合併前"); flush(); });
+  await wait(400);
+  const rvA = await A.p.evaluate(() => [!!st.done.c1, !!st.done.c2]), rvB = await B.p.evaluate(() => [!!st.done.c1, !!st.done.c2]);
+  report(rvA[0] && !rvA[1] && rvB[0] && !rvB[1], "D07 合併後從備份還原：兩台都回到合併前的狀態，不會被下一次同步又合併回來");
+
+  /* 取消完成也要同步：離線時一台取消、另一台學新的 */
+  await doTask(A, "c4"); await wait(300);
+  await online(A, false); await online(B, false);
+  await A.p.evaluate(() => { const b = stats(); delete st.done.c4; commit(b); flush(); }); await wait(30);
+  await doTask(B, "c5"); await wait(100);
+  await online(A, true); await wait(150); await online(B, true); await wait(400);
+  const cxA = await A.p.evaluate(() => [!!st.done.c4, !!st.done.c5]), cxB = await B.p.evaluate(() => [!!st.done.c4, !!st.done.c5]);
+  report(!cxA[0] && cxA[1] && !cxB[0] && cxB[1], "D07 離線時一台取消完成、另一台學新的：重連後取消照算，新學的也保留");
+
+  /* 重設進度：另一台舊的紀錄不會被合併回來 */
+  await A.p.evaluate(() => { backupRaw(JSON.stringify(st), "重設進度之前的自動備份"); st = blank(); st.updatedAt = Date.now(); st.resetAt = st.updatedAt; saveLocal(); flush(); render(); });
+  await wait(400);
+  const rz = await B.p.evaluate(() => Object.keys(st.done).length), rzA = await A.p.evaluate(() => Object.keys(st.done).length);
+  report(rz === 0 && rzA === 0, "D07 一台重設進度：另一台也跟著重設，舊的紀錄不會被合併回來");
 
   cloud.deny = true; await doTask(A, "c3"); await wait(300);
   const denied = await syncText(A);

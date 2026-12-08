@@ -357,6 +357,8 @@ function memRestore(raw, label){
   var next = normalize(x);
   backupRaw(JSON.stringify(st), "還原「" + label + "」之前的自動備份");
   unblockSave();   // 從備份還原：解除「存檔讀不出來」的暫停寫入
+  var keep = {}; mKeys(next).forEach(function(k){ keep[k] = 1; });   // 還原拿掉的紀錄記成「取消」，不然下次同步又會從另一台合併回來
+  mKeys(st).forEach(function(k){ if (!keep[k]){ if (!isObj(next.del)) next.del = {}; next.del[k] = Date.now(); } });
   var before = stats(); st = next; st.updatedAt = Date.now(); memSync(st, today()); selected = null;
   commit(before);
   return "";

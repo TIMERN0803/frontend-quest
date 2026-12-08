@@ -235,7 +235,7 @@ document.addEventListener("click", function(e){
   } else if (act === "reset-yes"){
     backupRaw(JSON.stringify(st), "重設進度之前的自動備份");
     unblockSave();   // 使用者明確選擇重新開始：讀不出來的原始存檔仍然留在 CORRUPT_KEY
-    resetArmed = false; st = blank(); st.updatedAt = Date.now(); selected = null;
+    resetArmed = false; st = blank(); st.updatedAt = Date.now(); st.resetAt = st.updatedAt; selected = null;   // resetAt：另一台裝置重設以前的紀錄不會被合併回來
     saveLocal(); scheduleRemote(); render(); toast("進度已清除，從第一個階段重新開始");
   }
 });
@@ -316,13 +316,23 @@ function attachCloud(ref, okState){
     if (!snap.metadata.fromCache){ clearTimeout(slowTimer); }
     if (snap.metadata.hasPendingWrites) return;
     var remote = snap.exists ? normalize((snap.data()||{}).state) : null;
-    if (remote && (remote.updatedAt > st.updatedAt || (saveBlocked && hasProgress(remote)))){
-      if (saveBlocked){ unblockSave(); toast("本機存檔讀不出來，已改用雲端的進度（原始內容另外保留）"); }
-      var lost = saveBlocked ? 0 : lostByRemote(st, remote);
-      if (lost) backupRaw(JSON.stringify(st), "雲端較新的進度取代之前的本機備份（這台有 " + lost + " 筆紀錄雲端沒有）");
+    if (remote && saveBlocked && hasProgress(remote)){
+      unblockSave(); toast("本機存檔讀不出來，已改用雲端的進度（原始內容另外保留）");
       st = remote; memSync(st, today()); saveLocal(); if (sweepAutoComplete()) scheduleRemote(); render();
-      if (lost) toast("另一台裝置的進度比較新，已改用雲端的進度。這台有 " + lost + " 筆紀錄雲端沒有（可能是離線時學的），已自動備份：到「設定 → 存檔備份」可以還原", 12000);
-    } else if (first && !snap.metadata.fromCache && hasProgress(st) && (!remote || remote.updatedAt < st.updatedAt)){
+    } else if (remote && !saveBlocked){
+      /* 跨裝置合併（D07 選項 A）：兩份不一樣時，學習紀錄取聯集、設定用比較新的；見 state.js mergeStates */
+      var M = mergeStates(st, remote), remoteNewer = remote.updatedAt > st.updatedAt;
+      if (!M.changed.remote){
+        if (remoteNewer){ st = remote; memSync(st, today()); saveLocal(); if (sweepAutoComplete()) scheduleRemote(); render(); }
+      } else if (!M.changed.local){
+        if (first || remoteNewer){ if (remoteNewer) st.updatedAt = Date.now(); saveLocal(); setTimeout(flush, 0); }   // 本機已經包含雲端的全部：把本機這份送上去
+      } else {
+        backupRaw(JSON.stringify(st), "合併另一台裝置的進度之前的本機備份");
+        var got = M.add.local, kept = lostByRemote(M.state, remote) ? M.add.remote : 0;
+        st = M.state; st.updatedAt = Date.now(); memSync(st, today()); saveLocal(); sweepAutoComplete(); setTimeout(flush, 0); render();   // 合併結果馬上送上去，另一台才拿得到
+        if (got || kept) toast("已合併另一台裝置的進度" + (got ? "：帶進 " + got + " 筆紀錄" : "") + (kept ? (got ? "，" : "：") + "保留這台的 " + kept + " 筆" : "") + "。合併前的進度已自動備份，到「設定 → 存檔備份」可以還原", 12000);
+      }
+    } else if (first && !snap.metadata.fromCache && hasProgress(st) && !remote){
       setTimeout(flush, 0);
     }
     if (!snap.metadata.fromCache){ first = false; setSync(okState); }
