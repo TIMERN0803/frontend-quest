@@ -1,6 +1,6 @@
-/* 2.0 專注學習（Gate 3）：把課程、一步步學、小測驗、程式實作、獨立挑戰串成一條流程，加上階段驗收的綜合挑戰。
-   規則在 fq2-flow.js（純函式）；這裡只負責畫面、打開原本的課程／程式實作面板，和把結果寫回存檔。
-   不另外發 XP、不另外記完成：每一步做完沒有，都看原本的資料（小測驗、一步步學、程式實作、學習狀態）。
+/* 2.0 專注學習（Gate 3）：把課程、一步步學、小測驗、練功場、獨立挑戰串成一條流程，加上階段驗收的綜合挑戰。
+   規則在 fq2-flow.js（純函式）；這裡只負責畫面、打開原本的課程／練功場面板，和把結果寫回存檔。
+   不另外發 XP、不另外記完成：每一步做完沒有，都看原本的資料（小測驗、一步步學、練功場、學習狀態）。
    外觀先沿用現在的樣式，Gate 4 再換成 V2.1 設計。要在 lesson.js、guide.js、workbench.js、company.js、memory.js 之後，main.js 之前載入。 */
 "use strict";
 
@@ -52,7 +52,7 @@ function closeFlow(){
   if (flowOpener && flowOpener.focus && document.body.contains(flowOpener)) flowOpener.focus();
   flowOpener = null;
 }
-/* 課程、一步步學、程式實作關掉之後回到流程：重新看真實資料決定下一步 */
+/* 課程、一步步學、練功場關掉之後回到流程：重新看真實資料決定下一步 */
 function flowAfterPanel(){
   if (!flowOpen) return;
   if (!document.getElementById("lesson").hidden || !document.getElementById("guide").hidden || !document.getElementById("work").hidden) return;
@@ -110,10 +110,10 @@ var FLOW_HOW = {
   learn:"先讀觀念說明和範例，在練習區試寫看看。",
   guide:"用白話和小練習一步步走一次（示範）。",
   quiz:"小測驗全部答對才算通過；答錯會說明原因，可以再選一次。",
-  practice:"在程式實作跟著提示做，檢查全部打勾就算完成（能跟著範例做出來）。",
+  practice:"在練功場跟著提示做，檢查全部打勾就算完成（能跟著範例做出來）。",
   indep:"從起始程式碼重新做，不顯示提示和步驟說明。卡住可以看提示，但這次就記成「輔助完成」，要隔天再挑戰一次才算能獨立實作。"
 };
-var FLOW_CTA = {learn:"開始上課", guide:"開始一步步學", quiz:"去做小測驗", practice:"打開程式實作", indep:"開始獨立挑戰"};
+var FLOW_CTA = {learn:"開始上課", guide:"開始一步步學", quiz:"去做小測驗", practice:"打開練功場", indep:"開始獨立挑戰"};
 function flowStepHTML(id, F){
   if (F.cur < 0){
     return '<section class="lsec flow-card"><b>這個任務的步驟都完成了。</b><p class="hint">之後記憶殿堂會在到期時找你複習。要往下走，回到「開始今日學習」看下一個建議。</p>' +
@@ -142,7 +142,7 @@ function flowDoneHTML(id, F){
     '<div class="flow-cta">' + (F.cur >= 0 ? '<button class="btn big green" data-act="flow-continue" id="flow-main">繼續：' + esc(F.steps[F.cur].t) + '</button><button class="btn ghost" data-act="flow-next">看下一個建議</button>'
       : '<button class="btn big green" data-act="flow-next" id="flow-main">看下一個建議</button>') + '<button class="btn ghost" data-act="flow-close">今天先到這裡</button></div></section>';
 }
-/* 階段能力驗收：狀態、缺口和綜合挑戰（現有階段挑戰不看提示重做） */
+/* 階段能力驗收：狀態、缺口和綜合挑戰（現有 Boss 不看提示重做） */
 function flowCpHTML(){
   var cps = fq2Checkpoints(st, fq2LiveEnv());
   return '<div class="lesson-bar flow-bar"><span class="eyebrow">階段能力驗收</span><button class="btn ghost" data-act="flow-close" id="flow-close">關閉</button></div>' +
@@ -158,7 +158,7 @@ function flowCpHTML(){
         (c.deadline ? "目標日 " + esc(md(c.deadline)) + (c.deadlineKind === "soft" ? "（12/24 建議送審日的前一天）" : "") : "目標日還沒確認") + '</p>' +
         (c.reasons.length ? '<p class="hint">' + esc(c.reasons.join("；")) + '</p>' : "") +
         (gaps.length ? '<ul class="rules">' + gaps.map(function(g){ return '<li>' + esc(g) + '</li>'; }).join("") + '</ul>' : "") +
-        '<p><b>綜合挑戰</b>（不看提示重做階段挑戰，' + (c.challenge ? "已通過" : "還差 " + left.length + " 個") + '）</p><div class="flow-cta">' +
+        '<p><b>綜合挑戰</b>（不看提示重做 Boss，' + (c.challenge ? "已通過" : "還差 " + left.length + " 個") + '）</p><div class="flow-cta">' +
         boss.map(function(k){
           var ok = left.indexOf(k) < 0, I = fq2IndepState(st, k, today());
           return '<button class="btn ' + (ok ? "ghost" : "sky") + ' small" data-act="flow-boss" data-k="' + k + '">' + esc(workMeta(k).title) + (ok ? "（已通過）" : I.assisted ? "（今天用了提示，明天再挑戰）" : "") + '</button>';

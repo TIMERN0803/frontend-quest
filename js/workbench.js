@@ -1,4 +1,4 @@
-/* 程式實作：每個任務的自動檢查規則（WORK）、模擬 Git 終端機、請 Claude 導師給回饋。 */
+/* 練功場：每個任務的自動檢查規則（WORK）、模擬 Git 終端機、請 Claude 導師給回饋。 */
 "use strict";
 
 /* ---------- Workbench: do the task in-site, auto-check, optional Claude feedback ---------- */
@@ -38,7 +38,7 @@ var WORK = {
     {t:"寫了「卡住的地方」", ok:function(d, src){ return /卡住的地方[：:]\s*\S{2,}/.test(src); }, hint:"沒有卡住也可以寫「沒有，但 ___ 還不太熟」。"},
     {t:"寫了「下週想做」", ok:function(d, src){ return /下週想做[：:]\s*\S{2,}/.test(src); }, hint:"寫一個下週想完成的小目標。"}
   ]},
-  "boss-lv0":{ start:"<!-- 階段挑戰：不看教學，做出你的自我介紹頁 -->\n", checks:[
+  "boss-lv0":{ start:"<!-- Boss 戰：不看教學，做出你的自我介紹頁 -->\n", checks:[
     {t:"有標題 `<h1>`，而且有文字", ok:function(d){ return hasText(d.querySelector("h1")); }, hint:"頁面最上方放一個大標題。"},
     {t:"有一段自我介紹 `<p>`", ok:function(d){ return Array.prototype.some.call(d.querySelectorAll("p"), hasText); }, hint:"用段落介紹你自己。"},
     {t:"有一個清單（`<ul>` 或 `<ol>`），至少 2 項", ok:function(d){ return d.querySelectorAll("ul > li, ol > li").length >= 2; }, hint:"例如列出你的興趣。"},
@@ -223,7 +223,7 @@ WORK.h8 = { start:"<!-- 綜合練習：我的相簿頁 -->\n", checks:[
     var labeled = ins.length > 0 && Array.prototype.every.call(ins, function(inp){ if (inp.closest("label")) return true; var id = inp.getAttribute("id"); return !!id && Array.prototype.some.call(d.querySelectorAll("label[for]"), function(l){ return l.getAttribute("for") === id; }); });
     return labeled && !!f.querySelector('button, input[type="submit"]'); }, hint:"`<label for>` 對應 input 的 id，再加一個送出按鈕。"}
 ]};
-WORK["boss-lv1"] = { start:"<!-- 階段挑戰：不看教學，做出你最愛的食譜（或電影）介紹頁 -->\n", checks:[
+WORK["boss-lv1"] = { start:"<!-- Boss 戰：不看教學，做出你最愛的食譜（或電影）介紹頁 -->\n", checks:[
   {t:"用 `<header>`、`<main>`、`<footer>` 分出區塊", ok:function(d){ return !!d.querySelector("header") && d.querySelectorAll("main").length === 1 && !!d.querySelector("footer"); }, hint:"頁首、主要內容、頁尾。"},
   {t:"至少有一個 `<section>`", ok:function(d){ return !!d.querySelector("section"); }, hint:"例如「材料」、「步驟」各一個 section。"},
   {t:"有清單（ul 或 ol），至少 2 項", ok:function(d){ return d.querySelectorAll("ul > li, ol > li").length >= 2; }, hint:"材料清單或步驟清單。"},
@@ -364,16 +364,16 @@ function paintWork(src){
 function workMeta(key){
   if (key.indexOf("boss-") === 0){
     var idx = STAGES.map(function(s){ return s.id; }).indexOf(key.slice(5)), sg = STAGES[idx];
-    return {title:"階段挑戰：" + sg.boss.t, desc:sg.boss.d, cond:sg.boss.req.join("、"), stage:idx, label:"階段挑戰 · "+sg.name};
+    return {title:"Boss 戰：" + sg.boss.t, desc:sg.boss.d, cond:sg.boss.req.join("、"), stage:idx, label:"BOSS · LV "+idx};
   }
   var info = QUEST_INDEX[key], q = info.q;
-  return {title:q.t, desc:q.d, cond:q.c, stage:info.stage, label:(typeof flowUnitName === "function" && flowUnitName(key) ? flowUnitName(key) : STAGES[info.stage].name)+(q.day ? " · "+q.day : "")};
+  return {title:q.t, desc:q.d, cond:q.c, stage:info.stage, label:"LV "+info.stage+(q.day ? " · "+q.day : "")};
 }
 function openWork(key, opts){
   if (!WORK[key]) return;
   workIndep = !!(opts && opts.indep) && (key.indexOf("boss-") !== 0 || !!(opts && opts.cp));
-  /* 2.0：獨立挑戰開始（今天已開始的就接續同一次）；一般程式實作打開同一個任務＝這次挑戰用了輔助 */
-  if (typeof fq2IndepStart === "function"){ if (workIndep) flowIndepStart(key); else flowAssist(key, "一般程式實作"); }
+  /* 2.0：獨立挑戰開始（今天已開始的就接續同一次）；一般練功場打開同一個任務＝這次挑戰用了輔助 */
+  if (typeof fq2IndepStart === "function"){ if (workIndep) flowIndepStart(key); else flowAssist(key, "一般練功場"); }
   workOpen = key; workResults = null;
   var w = WORK[key], m = workMeta(key), mode = w.mode || "html";
   var panel = document.getElementById("work-panel"), editor;
@@ -401,7 +401,7 @@ function openWork(key, opts){
       '<div class="pv-host" id="work-pv" aria-label="預覽"></div></div></div>';
   }
   panel.innerHTML =
-    '<div class="lesson-bar"><span class="eyebrow">程式實作 · '+esc(m.label)+(workIndep ? " · 獨立挑戰" : "")+'</span><button class="btn ghost" data-act="close-work" id="work-close">關閉</button></div>'+
+    '<div class="lesson-bar"><span class="eyebrow">練功場 · '+esc(m.label)+(workIndep ? " · 獨立挑戰" : "")+'</span><button class="btn ghost" data-act="close-work" id="work-close">關閉</button></div>'+
     '<div class="lsec"><h2 id="work-title">'+esc(m.title)+'</h2><p class="intro">'+fmt(m.desc)+'</p><p class="hint">完成條件：'+fmt(m.cond)+'</p>'+
       (workIndep ? '<p class="indep-note" id="indep-note">' + indepNote(key) + '</p>' : "")+'</div>'+
     (workIndep ? "" : cheatHTML(key))+
@@ -430,7 +430,7 @@ function openWork(key, opts){
 function indepNote(key){
   var I = typeof fq2IndepState === "function" ? fq2IndepState(st, key, today()) : {assisted:false};
   var boss = key.indexOf("boss-") === 0;
-  if (I.assisted) return '<img class="note-art" src="img/retry.png" alt=""><b>這次用了輔助（' + esc(I.by || "提示") + '）：</b>通過也記成「輔助完成」，' + (boss ? "不算綜合挑戰" : "不會升到「能獨立實作」") + '。' + esc(md(I.retry)) + ' 起再從起始程式碼挑戰一次。';
+  if (I.assisted) return '<b>這次用了輔助（' + esc(I.by || "提示") + '）：</b>通過也記成「輔助完成」，' + (boss ? "不算綜合挑戰" : "不會升到「能獨立實作」") + '。' + esc(md(I.retry)) + ' 起再從起始程式碼挑戰一次。';
   return '<b>' + (boss ? "綜合挑戰" : "獨立挑戰") + '：</b>從起始程式碼重新開始，不顯示提示、步驟說明和小抄，也不能問 Claude 導師。通過就' + (boss ? "記為階段驗收的綜合挑戰" : "升到「能獨立實作」") + '。真的卡住可以看下面的提示，但這次就不算獨立。你之前的作答不會被覆蓋。';
 }
 function hintLadderHTML(key){
@@ -442,7 +442,7 @@ function hintLadderHTML(key){
     function(){ return '<p>先看完成條件，一次只改一項，改完看預覽確認。從第一個還沒打勾的開始：</p><ul class="rules">' + checks.map(function(t){ return '<li>' + fmt(t) + '</li>'; }).join("") + '</ul>'; },
     function(){ var c = cheatHTML(key); return c ? c.replace('<details class="cheat"', '<details class="cheat" open') : '<p class="hint">這一題沒有知識卡，回想一下任務說明裡提到的語法。</p>'; },
     function(){ var list = (fail.length ? fail : res.length ? [] : (WORK[key].checks || [])).filter(function(r){ return r.hint; }); return list.length ? '<ul class="rules">' + list.map(function(r){ return '<li>' + fmt(r.t) + '：' + fmt(r.hint) + '</li>'; }).join("") + '</ul>' : '<p class="hint">目前的檢查都通過了。</p>'; },
-    function(){ var w = WORK[key]; return (w.howto ? '<ol class="howto">' + w.howto.map(function(t){ return '<li>' + fmt(t) + '</li>'; }).join("") + '</ol>' : "") + (typeof GUIDES !== "undefined" && GUIDES[key] ? '<p>完整的步驟示範在「一步步學」：</p><button class="btn small" data-act="guide" data-q="' + key + '">打開一步步學</button>' : (w.howto ? "" : '<p class="hint">這一題沒有完整示範；先關掉回到一般程式實作或課程複習，明天再挑戰。</p>')); }
+    function(){ var w = WORK[key]; return (w.howto ? '<ol class="howto">' + w.howto.map(function(t){ return '<li>' + fmt(t) + '</li>'; }).join("") + '</ol>' : "") + (typeof GUIDES !== "undefined" && GUIDES[key] ? '<p>完整的步驟示範在「一步步學」：</p><button class="btn small" data-act="guide" data-q="' + key + '">打開一步步學</button>' : (w.howto ? "" : '<p class="hint">這一題沒有完整示範；先關掉回到一般練功場或課程複習，明天再挑戰。</p>')); }
   ];
   for (var i = 0; i < n && i < layers.length; i++) html += '<div class="hint-layer"><span class="px-label">提示 ' + (i + 1) + '：' + FQ2_HINT_LAYERS[i] + '</span>' + layers[i]() + '</div>';
   if (n < layers.length) html += '<button class="btn ghost small" data-act="work-hint">看提示 ' + (n + 1) + '：' + FQ2_HINT_LAYERS[n] + (n === 0 ? "（這次就記成輔助）" : "") + '</button>';
@@ -457,7 +457,7 @@ function showHintLayer(){
   var note = document.getElementById("indep-note"); if (note) note.innerHTML = indepNote(key);
   renderWorkResult();
 }
-/* 小抄：程式實作裡隨時可以打開這一課的知識卡，不用靠記憶 */
+/* 小抄：練功場裡隨時可以打開這一課的知識卡，不用靠記憶 */
 function cheatHTML(key){
   var cards = [];
   if (key.indexOf("boss-") === 0){
@@ -506,9 +506,9 @@ function recordWorkPass(key, code){
   if (workIndep && !earn){ sfx("correct"); toast("通過了！這次用了輔助，記成「輔助完成」；明天再從起始程式碼挑戰一次，才算" + (key.indexOf("boss-") === 0 ? "綜合挑戰" : "能獨立實作")); renderWorkResult(); return; }
   if (cpNote && autoB < 0){ sfx("quest"); toast(cpNote); renderWorkResult(); return; }
   if (indepUp && !autoQ && autoB < 0){ sfx("quest"); toast("獨立挑戰通過！學習狀態升到「能獨立實作」"); return; }
-  announceAuto(key, autoQ, autoB, fresh, first ? (key.indexOf("boss-") === 0 ? "作業合格！完成這一區的所有任務後，就會自動完成階段挑戰" : (needsQuiz(key) ? "作業合格！再通過課程測驗，任務就會自動完成" : (QUEST_INDEX[key].q.realPR && !st.pr[key] ? "模擬練習合格！到公司 repo 發 PR 後，把連結貼回任務視窗" : "作業合格！"))) : "");
+  announceAuto(key, autoQ, autoB, fresh, first ? (key.indexOf("boss-") === 0 ? "作業合格！完成這一區的所有任務後，就會自動打敗 Boss" : (needsQuiz(key) ? "作業合格！再通過課程測驗，任務就會自動完成" : (QUEST_INDEX[key].q.realPR && !st.pr[key] ? "模擬練習合格！到公司 repo 發 PR 後，把連結貼回任務視窗" : "作業合格！"))) : "");
 }
-/* 自動完成之後的提示：任務完成跳 XP，完成階段挑戰播放通關畫面 */
+/* 自動完成之後的提示：任務完成跳 XP，打敗 Boss 播放通關畫面 */
 function announceAuto(id, autoQ, autoB, fresh, fallback){
   var badge = fresh && fresh.length ? " · 獲得徽章「" + esc(fresh[0].n) + "」" : "";
   if (autoB >= 0){
@@ -516,12 +516,12 @@ function announceAuto(id, autoQ, autoB, fresh, fallback){
     if (workOpen) closeWork();
     if (lessonOpen) closeLesson();
     if (dlgState) closeDlg();
-    toast('<span class="x">+' + STAGES[autoB].boss.xp + ' XP</span> 自動完成階段挑戰「' + esc(REGIONS[autoB].boss) + '」' + badge);
+    toast('<span class="x">+' + STAGES[autoB].boss.xp + ' XP</span> 自動打敗 Boss「' + esc(REGIONS[autoB].boss) + '」' + badge);
     showClear(autoB);
   } else if (autoQ){
     var info = QUEST_INDEX[id], sg = STAGES[info.stage];
     sfx("quest");
-    toast('<span class="x">+' + info.q.xp + ' XP</span> 條件都達成了，任務自動完成：' + esc(info.q.t) + (info.q.gate !== false && stageReady(info.stage) && stageState(info.stage) === "open" ? " · 階段挑戰開放了！" : "") + badge);
+    toast('<span class="x">+' + info.q.xp + ' XP</span> 條件都達成了，任務自動完成：' + esc(info.q.t) + (info.q.gate !== false && stageReady(info.stage) && stageState(info.stage) === "open" ? " · Boss 出現了！" : "") + badge);
   } else if (fallback){
     sfx("correct"); toast(fallback + badge);
   }
@@ -559,7 +559,7 @@ function renderWorkResult(){
   if (allOk){
     var next = "";
     if (key.indexOf("boss-") === 0){
-      next = '<button class="btn red" data-act="close-work">回到階段挑戰</button>';
+      next = '<button class="btn red" data-act="close-work">回到 Boss 戰</button>';
     } else {
       var q = QUEST_INDEX[key].q;
       if (st.done[key]) next = '<span class="pass-tag">任務已完成</span>';
@@ -571,7 +571,7 @@ function renderWorkResult(){
     verdict = '<div class="verdict ok"><span class="px-label green">Pass</span><b>合格！所有條件都達成了。</b><div class="try-actions">'+next+'</div></div>';
   } else {
     var n = workResults.filter(function(r){ return !r.ok; }).length;
-    verdict = workIndep ? '<div class="try-nudge"><span class="px-label">還差 '+n+' 項</span><span>獨立挑戰不顯示提示。真的卡住，先關掉回到一般程式實作複習，再回來挑戰。</span></div>'
+    verdict = workIndep ? '<div class="try-nudge"><span class="px-label">還差 '+n+' 項</span><span>獨立挑戰不顯示提示。真的卡住，先關掉回到一般練功場複習，再回來挑戰。</span></div>'
       : n === 1
       ? '<div class="try-nudge close"><span class="px-label gold">就差一步！</span><span>'+fmt(workResults[nextIdx].hint)+'</span></div>'
       : '<div class="try-nudge"><span class="px-label">還差 '+n+' 項</span><span>先完成箭頭指的那一項，提示就在它下面。</span></div>';

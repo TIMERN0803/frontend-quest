@@ -61,7 +61,7 @@ var GUIDES = {
     { kind:"read", t:"整理一下：點名的符號表",
       say:"恭喜你走完了！把今天學的整理成一張表，之後忘記了回來看就好：",
       table:[["`p`","沒有符號：叫名字，同名的全部都會被選到"],["`.note`","點：用貼紙（class）點名"],["`#title`","井字號：用身分證（id）點名，一頁只有一個"],["`ul li`","空格：「裡面的」"],["`h1, .note`","逗號：「和」"],["`.note.important`","黏在一起：同時符合"]],
-      after:"**規則打架時：** 身分證 > 貼紙 > 名字；一樣具體的時候，寫在後面的贏。\n\n準備好了就去程式實作，用這些點名方式幫真正的網頁上色吧。" }
+      after:"**規則打架時：** 身分證 > 貼紙 > 名字；一樣具體的時候，寫在後面的贏。\n\n準備好了就去練功場，用這些點名方式幫真正的網頁上色吧。" }
   ]}
 };
 
@@ -174,7 +174,7 @@ function renderGuide(){
       '<div class="try-actions"><button class="btn ghost small" data-act="guide-hint">給我提示</button><span class="hint" id="g-hint"></span></div>';
   }
   html += '<div class="g-nav"><button class="btn ghost" data-act="guide-prev"' + (guideStep === 0 ? " disabled" : "") + '>上一步</button>' +
-    (last ? '<button class="btn green" data-act="guide-finish" id="g-next"' + (solved ? "" : " disabled") + '>' + (WORK[guideOpen] ? "完成，去程式實作" : "完成") + '</button>'
+    (last ? '<button class="btn green" data-act="guide-finish" id="g-next"' + (solved ? "" : " disabled") + '>' + (WORK[guideOpen] ? "完成，去練功場" : "完成") + '</button>'
           : '<button class="btn" data-act="guide-next" id="g-next"' + (solved ? "" : " disabled") + '>下一步</button>') + '</div>';
   var panel = document.getElementById("guide-panel");
   panel.innerHTML = html; panel.scrollTop = 0;

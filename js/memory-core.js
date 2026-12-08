@@ -1,4 +1,4 @@
-/* 記憶殿堂（核心）：間隔複習排程（SRS）、知識熟練度、每日上限、錯題練習、每週試煉選題、筆記匯出。
+/* 記憶殿堂（核心）：間隔複習排程（SRS）、知識熟練度、每日上限、錯題深淵、每週試煉選題、筆記匯出。
    這個檔案不碰畫面，要在 lessons*.js、plan.js 之後、state.js 之前載入（state.js 的存檔遷移會用到這裡的函式）。
    跟「今天」有關的函式都要傳入 now（YYYY-MM-DD），方便測試跨日情境。
 
@@ -22,7 +22,7 @@ var MASTERY = [
   {n:"尚未學習", how:"還沒通過這一課的小測驗"},
   {n:"有基本印象", how:"通過小測驗，已加入複習排程"},
   {n:"能主動回憶", how:"隔 1 天以上的複習中，不靠提示答對 1 次"},
-  {n:"能獨立實作", how:"再用 2 種程式碼題型（填空、結果預測、錯誤排查）獨立答對，或通過程式實作的獨立挑戰"},
+  {n:"能獨立實作", how:"再用 2 種程式碼題型（填空、結果預測、錯誤排查）獨立答對，或通過練功場的獨立挑戰"},
   {n:"能解釋、除錯與應用", how:"錯誤排查題和工作情境題都在間隔複習中獨立答對（至少 3 次有效複習）"},
   {n:"長期穩定", how:"到 Lv.4 之後，又在隔 14 天以上的複習中答對，而且連續答對 3 次以上（只算隔天以上的有效複習）"}
 ];
@@ -123,7 +123,7 @@ function memSeed(m, learned, now, priFn){
 /* ---------- 今天要複習哪些 ---------- */
 function memDue(m, now){ return Object.keys(m.items).filter(function(k){ return m.items[k].nextReviewAt <= now; }); }
 function memOpenAbyss(m, kid){ return Object.keys(m.abyss).filter(function(e){ var a = m.abyss[e]; return !a.solved && (!kid || a.kid === kid); }); }
-/* 排序分數：要重新學習 > 錯題練習 > 過期越久 > 熟練度越低 > 驗收直接用到（P0） */
+/* 排序分數：要重新學習 > 錯題深淵 > 過期越久 > 熟練度越低 > 驗收直接用到（P0） */
 function memPriority(m, kid, now, priFn){
   var it = m.items[kid], s = 0;
   if (it.relearn) s += 100;
@@ -198,7 +198,7 @@ function memRecompute(m, indepFn){
 }
 
 /* ---------- 記錄一次作答 ----------
-   res：{qid, t（題型）, r:"correct"|"wrong"|"assisted", self:"forgot"|"fuzzy"|"good", ans, rec（錯題練習要存的題目快照）}
+   res：{qid, t（題型）, r:"correct"|"wrong"|"assisted", self:"forgot"|"fuzzy"|"good", ans, rec（錯題深淵要存的題目快照）}
    ctx：review（到期複習，影響排程和熟練度）、trial（每週試煉）、practice（額外練習：不提升熟練度，答錯會提早複習） */
 function memApply(m, kid, res, now, ctx, indep, priFn){
   var it = m.items[kid]; if (!it) return null;
@@ -242,7 +242,7 @@ function memApply(m, kid, res, now, ctx, indep, priFn){
   if (ctx === "practice") day.p = (day.p || 0) + 1;
   else { day.n++; if (res.r === "correct") day.ok++; if (day.ks.indexOf(kid) < 0) day.ks.push(kid); }
 
-  /* 錯題練習 */
+  /* 錯題深淵 */
   if (res.rec && (res.r === "wrong" || res.abyss)) memAbyssAdd(m, kid, res.rec, now, res.ans);   // 答錯、看答案、自評忘記了
   memOpenAbyss(m, kid).forEach(function(e){
     var a = m.abyss[e]; a.due = it.nextReviewAt;
@@ -253,7 +253,7 @@ function memApply(m, kid, res, now, ctx, indep, priFn){
   return {before:before, after:it.masteryLevel, g:g, counted:counted, step:it.step, beforeStep:beforeStep, next:it.nextReviewAt, beforeNext:beforeNext};
 }
 
-/* ---------- 錯題練習 ----------
+/* ---------- 錯題深淵 ----------
    rec：{qid, t, q, code, opts, right, why, mix:[容易混淆的知識點], reason} */
 function memAbyssAdd(m, kid, rec, now, ans){
   var id = kid + "|" + (rec.qid || "?"), a = m.abyss[id], it = m.items[kid];
@@ -336,7 +336,7 @@ var MEM_NOTE_FIELDS = [
 function memNoteEmpty(n){ return !n || MEM_NOTE_FIELDS.every(function(f){ return !String(n[f.k] || "").trim(); }); }
 function memNotesMarkdown(m, titleOf, now){
   var ks = Object.keys(m.notes).filter(function(k){ return !memNoteEmpty(m.notes[k]); }).sort();
-  var md = "# 學習筆記（費曼學習法）\n\n> 匯出日期：" + now + "　·　共 " + ks.length + " 則\n";
+  var md = "# 冒險者筆記（費曼學習法）\n\n> 匯出日期：" + now + "　·　共 " + ks.length + " 則\n";
   ks.forEach(function(k){
     var n = m.notes[k], it = m.items[k];
     md += "\n## " + (titleOf ? titleOf(k) : k) + "\n\n";
@@ -346,7 +346,7 @@ function memNotesMarkdown(m, titleOf, now){
   return md;
 }
 
-/* ---------- 舊版錯題本 → 錯題練習 ---------- */
+/* ---------- 舊版錯題本 → 錯題深淵 ---------- */
 function memImportWrong(m, wrong, lessons){
   var n = 0;
   Object.keys(wrong || {}).forEach(function(key){
@@ -377,9 +377,9 @@ function memPriFn(now){
   };
 }
 /* ---------- 跟主存檔同步（啟動時、每次存檔前、雲端存檔載入時呼叫）----------
-   1. 第一次：把舊版錯題本（st.wrong）匯入錯題練習（st.wrong 原樣保留）
+   1. 第一次：把舊版錯題本（st.wrong）匯入錯題深淵（st.wrong 原樣保留）
    2. 通過小測驗、還沒排程的知識點 → 加入排程
-   3. 依最新的紀錄重算熟練度（程式實作的獨立挑戰也算「能獨立實作」的證據）
+   3. 依最新的紀錄重算熟練度（練功場的獨立挑戰也算「能獨立實作」的證據）
    4. 每天第一次：超過每日上限的到期複習，平均排到之後幾天 */
 function memSync(s, now){
   if (!memObj(s.mem)) s.mem = memBlank();

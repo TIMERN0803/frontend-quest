@@ -28,7 +28,7 @@ function commit(before){
 
 document.addEventListener("click", function(e){
   var el = e.target.closest("[data-act]");
-  // 點視窗外面的暗色區域不會關閉課程、程式實作和任務視窗，避免誤觸；要關閉請按「關閉」或 X（鍵盤可按 Esc）。
+  // 點視窗外面的暗色區域不會關閉課程、練功場和任務視窗，避免誤觸；要關閉請按「關閉」或 X（鍵盤可按 Esc）。
   if (!el){ if (e.target && e.target.id === "clear") hideClear(); return; }
   if (el.disabled) return;
   var act = el.getAttribute("data-act");
@@ -38,12 +38,12 @@ document.addEventListener("click", function(e){
     if (!info || !questOpen(id)) return;
     if (st.done[id]) { if (stageState(info.stage) !== "open" && !isCompany(id)) return; delete st.done[id]; commit(before); toast("已取消完成：" + esc(info.q.t)); return; }
     if (needsQuiz(id)) { if (lessonOpen !== id) openLesson(id); toast("先讀課程、通過小測驗，再回來完成任務"); return; }
-    if (WORK[id] && !st.work[id]) { if (workOpen !== id) openWork(id); toast("先在程式實作通過檢查，再完成任務"); return; }
+    if (WORK[id] && !st.work[id]) { if (workOpen !== id) openWork(id); toast("先在練功場通過檢查，再完成任務"); return; }
     st.done[id] = today();
     var fresh = commit(before);
     var msg = '<span class="x">+'+info.q.xp+' XP</span> '+esc(info.q.t);
     if (!before.todayActive) msg += " · 今天打卡成功";
-    if (info.q.gate !== false && stageReady(info.stage) && stageState(info.stage) === "open") msg += " · 階段挑戰開放了！";
+    if (info.q.gate !== false && stageReady(info.stage) && stageState(info.stage) === "open") msg += " · Boss 出現了！";
     if (fresh.length) msg += " · 獲得徽章「"+esc(fresh[0].n)+"」";
     sfx("quest");
     toast(msg);
@@ -56,7 +56,7 @@ document.addEventListener("click", function(e){
     st.bosses[sg.id] = {date: today(), link: link};
     if (i+1 < STAGES.length) selected = i+1;
     var fresh2 = commit(before);
-    var m = '<span class="x">+'+sg.boss.xp+' XP</span> 完成階段挑戰「'+esc(sg.boss.t)+'」';
+    var m = '<span class="x">+'+sg.boss.xp+' XP</span> 打敗 Boss「'+esc(sg.boss.t)+'」';
     m += (i+1 < STAGES.length) ? " · 解鎖 Lv"+(i+1)+" "+esc(STAGES[i+1].name) : " · 恭喜畢業！";
     if (fresh2.length) m += " · 獲得徽章「"+esc(fresh2[0].n)+"」";
     sfx("boss");
@@ -64,18 +64,11 @@ document.addEventListener("click", function(e){
     toast(m);
     showClear(i);
   } else if (act === "select" || act === "enter"){
-    selected = +el.getAttribute("data-s"); pathLevel = levelOfStage(selected); renderStages(); renderAdventure(); setView("adventure");
-  } else if (act === "level"){
-    pathLevel = Math.max(0, Math.min(FQ2_LEVELS.length-1, +el.getAttribute("data-l"))); renderStages(); renderAdventure();
-    var ph = document.getElementById("adv-head"); if (ph && ph.scrollIntoView) ph.scrollIntoView({block:"nearest"});
+    selected = +el.getAttribute("data-s"); renderAdventure(); setView("adventure");
   } else if (act === "region"){
-    pathLevel = Math.max(0, Math.min(FQ2_LEVELS.length-1, pathLevelIdx() + (+el.getAttribute("data-d")))); renderStages(); renderAdventure();
-    var rb = document.querySelector('#adv-head [data-d="'+el.getAttribute("data-d")+'"]'); if (rb && !rb.disabled) rb.focus();
-  } else if (act === "budget-jump"){
-    setView("menu");
-    var gs = document.querySelector('#budget-set [aria-pressed="true"]') || document.querySelector("#budget-set button"); if (gs) gs.focus();
+    selected = Math.max(0, Math.min(STAGES.length-1, selected + (+el.getAttribute("data-d")))); renderAdventure();
   } else if (act === "view"){
-    if (el.getAttribute("data-v") === "adventure" && view !== "adventure"){ pathLevel = null; renderStages(); renderAdventure(); }
+    if (el.getAttribute("data-v") === "adventure" && view !== "adventure"){ selected = currentStage(); renderAdventure(); }
     setView(el.getAttribute("data-v"));
   } else if (act === "quest"){
     var qid = el.getAttribute("data-q"); if (QUEST_INDEX[qid]) selected = QUEST_INDEX[qid].stage;
@@ -117,7 +110,7 @@ document.addEventListener("click", function(e){
     if (!st.guide[gid]){ st.guide[gid] = today(); commit(before); toast('<span class="x">+'+GUIDE_XP+' XP</span> 完成一步步學：'+esc(GUIDES[gid].title)); }
     closeGuide();
     if (lessonOpen) closeLesson();
-    if (WORK[gid] && questOpen(gid) && !workOpen && !(typeof flowOpen !== "undefined" && flowOpen)) openWork(gid);   // 從程式實作或專注學習打開的：回到原本的地方
+    if (WORK[gid] && questOpen(gid) && !workOpen && !(typeof flowOpen !== "undefined" && flowOpen)) openWork(gid);   // 從練功場或專注學習打開的：回到原本的地方
   } else if (act === "work"){
     openWork(el.getAttribute("data-k"));
   } else if (act === "close-work"){
@@ -141,7 +134,7 @@ document.addEventListener("click", function(e){
     if (pAuto && tryAutoBoss(psi)){ pBoss = psi; if (psi + 1 < STAGES.length) selected = psi + 1; }
     var pf = commit(before);
     if (pAuto || pBoss >= 0) announceAuto(pid, pAuto, pBoss, pf, "");
-    else { sfx("correct"); toast("PR 已提交！" + (!st.work[pid] ? "在程式實作完成模擬練習後，任務會自動完成" : (needsQuiz(pid) ? "通過課程測驗後，任務會自動完成" : ""))); }
+    else { sfx("correct"); toast("PR 已提交！" + (!st.work[pid] ? "在練功場完成模擬練習後，任務會自動完成" : (needsQuiz(pid) ? "通過課程測驗後，任務會自動完成" : ""))); }
   } else if (act === "copy-work"){
     var cw = workSource();
     var copied = function(){ toast("已複製，可以貼到留言裡問我"); };
@@ -171,7 +164,7 @@ document.addEventListener("click", function(e){
     renderDlg();
     var sfb = document.querySelectorAll("#dlg-box .qitem")[sqi]; if (sfb) { var nb = document.querySelectorAll("#dlg-box .qitem")[sqi+1] || document.querySelector("#dlg-box .skip-end"); if (nb) nb.scrollIntoView({block:"nearest"}); }
   } else if (act === "skip-go"){
-    closeDlg(); selected = +el.getAttribute("data-s"); pathLevel = levelOfStage(selected); renderStages(); renderAdventure(); setView("adventure");
+    closeDlg(); selected = +el.getAttribute("data-s"); renderAdventure(); setView("adventure");
   } else if (act === "close-dlg"){
     closeDlg();
   } else if (act === "chest"){
@@ -220,7 +213,7 @@ document.addEventListener("click", function(e){
         var fq = commit(before);
         var nc = (LESSONS[lid].cards||[]).length;
         if (qAuto || qBoss >= 0) announceAuto(lid, qAuto, qBoss, fq, "");
-        else toast('<span class="x">+'+QUIZ_XP+' XP</span> 測驗通過'+(nc ? "，收集到 "+nc+" 張知識卡" : "")+(WORK[lid] && !st.work[lid] ? " · 程式實作合格後，任務會自動完成" : "")+(before.todayActive ? "" : " · 今天打卡成功")+(fq.length ? " · 獲得徽章「"+esc(fq[0].n)+"」" : ""));
+        else toast('<span class="x">+'+QUIZ_XP+' XP</span> 測驗通過'+(nc ? "，收集到 "+nc+" 張知識卡" : "")+(WORK[lid] && !st.work[lid] ? " · 練功場合格後，任務會自動完成" : "")+(before.todayActive ? "" : " · 今天打卡成功")+(fq.length ? " · 獲得徽章「"+esc(fq[0].n)+"」" : ""));
       } else refreshLesson();
     } else {
       el.classList.add("bad"); el.disabled = true;
@@ -236,7 +229,7 @@ document.addEventListener("click", function(e){
     backupRaw(JSON.stringify(st), "重設進度之前的自動備份");
     unblockSave();   // 使用者明確選擇重新開始：讀不出來的原始存檔仍然留在 CORRUPT_KEY
     resetArmed = false; st = blank(); st.updatedAt = Date.now(); selected = null;
-    saveLocal(); scheduleRemote(); render(); toast("進度已清除，從第一個階段重新開始");
+    saveLocal(); scheduleRemote(); render(); toast("進度已清除，從新手村重新出發");
   }
 });
 
@@ -321,7 +314,7 @@ function attachCloud(ref, okState){
       var lost = saveBlocked ? 0 : lostByRemote(st, remote);
       if (lost) backupRaw(JSON.stringify(st), "雲端較新的進度取代之前的本機備份（這台有 " + lost + " 筆紀錄雲端沒有）");
       st = remote; memSync(st, today()); saveLocal(); if (sweepAutoComplete()) scheduleRemote(); render();
-      if (lost) toast("另一台裝置的進度比較新，已改用雲端的進度。這台有 " + lost + " 筆紀錄雲端沒有（可能是離線時學的），已自動備份：到「設定 → 存檔備份」可以還原", 12000);
+      if (lost) toast("另一台裝置的進度比較新，已改用雲端的進度。這台有 " + lost + " 筆紀錄雲端沒有（可能是離線時學的），已自動備份：到「選單 → 存檔備份」可以還原", 12000);
     } else if (first && !snap.metadata.fromCache && hasProgress(st) && (!remote || remote.updatedAt < st.updatedAt)){
       setTimeout(flush, 0);
     }
@@ -343,6 +336,7 @@ document.getElementById("music-vol").value = Math.round(musicVol * 100);
 document.getElementById("music-vol").addEventListener("input", function(e){ setMusicVol((+e.target.value) / 100); });
 renderMusicUI();
 armMusic();
+startMapAnim();
 initCloud();
 
 /* PWA：放在一般網站（https 或本機）時註冊離線快取；claude.ai 裡不註冊 */

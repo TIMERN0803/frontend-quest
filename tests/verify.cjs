@@ -8,8 +8,7 @@
    7. 上線成網站：PWA 檔案、GPT 學習規劃、同步代碼卡片（tests/gpt.cjs）、AI 教練唯讀同步（tests/coach.cjs）、給 ChatGPT 讀的 HTML 快照頁（tests/coach-html.cjs）、Google 帳號同步（tests/account.cjs）、
       行事曆／學習紀錄／統計／公司訓練彈性管理（tests/calendar.cjs）
    只跑舊存檔、介面和記憶殿堂：ONLY=memory node tests/verify.cjs
-   只跑一步步學：ONLY=guides node tests/verify.cjs
-   只跑 V2.1 介面：ONLY=ui node tests/verify.cjs */
+   只跑一步步學：ONLY=guides node tests/verify.cjs */
 const { chromium } = require("playwright");
 const http = require("http"), fs = require("fs"), path = require("path");
 const ROOT = path.resolve(__dirname, "..");
@@ -96,12 +95,6 @@ const OLD_SAVE = fs.existsSync(path.join(__dirname, "old-save.json")) ? fs.readF
     const scripts = [...html.matchAll(/<script src="(js\/[^"]+)"/g)].map(m => m[1]);
     const miss = scripts.concat(["css/style.css"]).filter(f => !sw.includes('"./' + f + '"'));
     report(!miss.length, "sw.js 的離線快取包含所有 js、css" + (miss.length ? "，缺少：" + miss.join(" ") : ""));
-    /* Gate 4：用到的圖都在 img/、都進離線快取；有問題的圖（裁切不完整、內容不符）不放進網站 */
-    const srcText = html + fs.readdirSync(path.join(ROOT, "js")).map(f => fs.readFileSync(path.join(ROOT, "js", f), "utf8")).join("\n");
-    const imgs = fs.readdirSync(path.join(ROOT, "img")), used = imgs.filter(f => srcText.includes(f) || (/^world\d\.png$/.test(f) && srcText.includes('"world" + L.world')));
-    report(imgs.length > 0 && used.length === imgs.length && imgs.every(f => sw.includes('"./img/' + f + '"')), "img/ 只放網站用到的圖（" + imgs.length + " 個），而且都在離線快取" + (used.length !== imgs.length ? "，沒用到：" + imgs.filter(f => used.indexOf(f) < 0).join(" ") : ""));
-    report(!["think.png", "task.png", "explore.png", "study.png", "world2.png", "reward.png"].some(f => imgs.includes(f) || srcText.includes('img/' + f)), "裁切不完整或內容不符的圖（think、task、explore、study、world2、reward）沒有放進網站");
-    report(!/Press\+Start|font-px:\s*"Press/.test(html + fs.readFileSync(path.join(ROOT, "css/style.css"), "utf8")) && !fs.readFileSync(path.join(ROOT, "js/ui.js"), "utf8").includes("<canvas"), "像素字體、像素地圖與貓頭鷹（canvas）都已移除");
     const res = await page.evaluate(require("./gpt.cjs"));
     res.forEach(([ok, msg]) => report(ok, msg));
     console.log("\n[7b] AI 教練唯讀同步");
@@ -202,28 +195,6 @@ const OLD_SAVE = fs.existsSync(path.join(__dirname, "old-save.json")) ? fs.readF
     };
     const resF = await page.evaluate(require("./flow.cjs"), {sol});
     resF.forEach(([ok, msg]) => report(ok, msg));
-  }
-  if (!ONLY || ONLY === "ui") {
-    console.log("\n[7h] 2.0 V2.1 介面：四個入口、七階段總覽、節點路徑、各尺寸、無障礙（Gate 4）");
-    (await page.evaluate(require("./ui-v21.cjs"))).forEach(([ok, msg]) => report(ok, msg));
-    const sizes = [1440, 1024, 768, 390, 320], over = [], navBad = [];
-    for (const w of sizes){
-      await page.setViewportSize({width:w, height:w < 600 ? 844 : 900});
-      for (const v of ["world", "company", "codex", "memory", "badges", "menu"]){
-        const r = await page.evaluate(v => { setView(v, true); const d = document.documentElement; return {sw:d.scrollWidth, iw:innerWidth, side:getComputedStyle(document.querySelector(".side")).display !== "none", tab:getComputedStyle(document.getElementById("nav-m")).display !== "none"}; }, v);
-        if (r.sw > r.iw + 1) over.push(w + "px " + v + "（" + r.sw + "）");
-        if (r.side !== (w > 850) || r.tab !== (w <= 850)) navBad.push(w + "px " + v);
-      }
-      const f = await page.evaluate(() => { openLesson("c2"); const a = document.getElementById("lesson-panel").scrollWidth <= document.getElementById("lesson-panel").clientWidth + 1; const tabCovered = (() => { const el = document.elementFromPoint(innerWidth / 2, innerHeight - 20); return !!el && !!el.closest("#nav-m"); })(); closeLesson(); return a && !tabCovered; });
-      if (!f) over.push(w + "px 課程專注頁");
-    }
-    report(!over.length, "1440／1024／768／390／320 寬度：四個入口、設定、課程專注頁都不會橫向捲動，專注頁不顯示底部 Tab" + (over.length ? "：" + over.join("、") : ""));
-    report(!navBad.length, "寬度 850 以上用左側導覽，850 以下換成底部四個 Tab" + (navBad.length ? "：" + navBad.join("、") : ""));
-    await page.emulateMedia({reducedMotion:"reduce"});
-    const rm = await page.evaluate(() => { setView("world", true); const b = document.querySelector("#npc .btn"); return getComputedStyle(b).transitionDuration.split(",").every(x => parseFloat(x) === 0); });
-    report(rm, "系統開啟「減少動態效果」時，按鈕與寶箱不播放動畫");
-    await page.emulateMedia({reducedMotion:null});
-    await page.setViewportSize({width:1280, height:720});
   }
   console.log("\n[8] JavaScript 錯誤");
   report(errors.length === 0, errors.length ? errors.join("\n         ") : "沒有錯誤");

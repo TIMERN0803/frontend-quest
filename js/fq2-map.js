@@ -2,11 +2,11 @@
    要在 curriculum.js、plan.js 之後、state.js 之前載入。
 
    原則（Gate 0 確認）：
-   - 只是「展示分組」：舊任務 id（d1、c2…）、階段挑戰 id（lv0–lv6）、存檔欄位一律不改。新 id 用 fq2- 開頭的獨立命名空間。
+   - 只是「展示分組」：舊任務 id（d1、c2…）、Boss id（lv0–lv6）、存檔欄位一律不改。新 id 用 fq2- 開頭的獨立命名空間。
    - 每個舊任務只屬於一個 Unit；新 Unit 可以關聯好幾個舊任務，完成與否仍然看各自的舊紀錄（st.done 等）。
-   - 解鎖：依前置任務（QUEST_META_RAW 的 pre）解鎖，不再要求先打敗前一關階段挑戰；原本就能做的任務不會被鎖起來。
+   - 解鎖：依前置任務（QUEST_META_RAW 的 pre）解鎖，不再要求先打敗前一關 Boss；原本就能做的任務不會被鎖起來。
    - alt（選修時改做哪一題）只有在「替代題的前置不包含原任務」時才有效；h4→b2、h5→b1 會繞回原題，所以 h4、h5 一律當必修前置。
-   - 舊階段挑戰保留，改稱「階段挑戰」，掛在它大部分主線任務所在的新階段，通關條件不變（coreQuests）。 */
+   - 舊 Boss 保留，改稱「階段挑戰」，掛在它大部分主線任務所在的新階段，通關條件不變（coreQuests）。 */
 "use strict";
 
 var FQ2_LEVELS = [
@@ -122,8 +122,8 @@ function fq2Needed(targets){
   return Object.keys(s).filter(function(id){ return !!QUEST_INDEX_FQ2()[id]; }).sort(function(a, b){ return (FQ2_Q[a] ? FQ2_Q[a].order : 999) - (FQ2_Q[b] ? FQ2_Q[b].order : 999); });
 }
 
-/* ---------- 階段挑戰（舊階段挑戰） ----------
-   每個舊階段挑戰掛在「它的主線任務（gate 不是 false）最多的新階段」，同票取較後面的階段。通關條件仍然是舊的 coreQuests。 */
+/* ---------- 階段挑戰（舊 Boss） ----------
+   每個舊 Boss 掛在「它的主線任務（gate 不是 false）最多的新階段」，同票取較後面的階段。通關條件仍然是舊的 coreQuests。 */
 function fq2BossLevels(){
   var o = {};
   STAGES.forEach(function(sg){

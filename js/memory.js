@@ -1,7 +1,7 @@
 /* 記憶殿堂 Memory Sanctuary：畫面與操作。
    排程和熟練度的規則在 memory-core.js，題庫在 memory-bank.js。這個檔案只負責：
-   今日複習入口、每日學習流程（30／60／90 分鐘、忙碌模式）、未來七天排程、熟練度總覽、錯題練習、
-   每週記憶試煉、知識卡挑戰、學習筆記（費曼學習法）、學習歷史與趨勢、存檔備份與還原。
+   今日複習入口、每日學習流程（30／60／90 分鐘、忙碌模式）、未來七天排程、熟練度總覽、錯題深淵、
+   每週記憶試煉、知識圖鑑挑戰、冒險者筆記（費曼學習法）、學習歷史與趨勢、存檔備份與還原。
    要在 company.js 之後、main.js 之前載入。 */
 "use strict";
 
@@ -42,8 +42,8 @@ function memSecToday(m, now, queue, due, pri){
   }
   if (M.build){
     var b = Object.keys(QUEST_INDEX).filter(function(id){ return WORK[id] && st.work[id] && levelOf(id) < 3 && questOpen(id); }).sort(function(a, c){ return (m.items[a] ? m.items[a].masteryLevel : 9) - (m.items[c] ? m.items[c].masteryLevel : 9); })[0];
-    rows.push('<li><b>獨立實作 · ' + M.build + ' 分鐘</b><span class="hint">不看提示，從起始程式碼重做一題做過的程式實作。</span>' +
-      (b ? '<button class="btn ghost small" data-act="work-indep" data-k="' + b + '">獨立挑戰：' + esc(memTitle(b)) + '</button>' : '<span class="hint">目前沒有可以獨立挑戰的題目（要先在程式實作合格過）。</span>') + '</li>');
+    rows.push('<li><b>獨立實作 · ' + M.build + ' 分鐘</b><span class="hint">不看提示，從起始程式碼重做一題做過的練功場。</span>' +
+      (b ? '<button class="btn ghost small" data-act="work-indep" data-k="' + b + '">獨立挑戰：' + esc(memTitle(b)) + '</button>' : '<span class="hint">目前沒有可以獨立挑戰的題目（要先在練功場合格過）。</span>') + '</li>');
   }
   if (M.note){
     var nk = Object.keys(m.items).filter(function(k){ return memNoteEmpty(m.notes[k]); }).sort(function(a, c){ return m.items[c].masteryLevel - m.items[a].masteryLevel; })[0];
@@ -90,7 +90,7 @@ function memSecMastery(m, now){
     '<p class="hint">熟練度只看複習表現：隔 1 天以上、不靠提示的答對才算數；同一天重複答題、閱讀次數、XP 都不會讓它上升，答錯最多降 1 級。任務完成是另一回事，分開顯示。</p>' +
     '<ul class="mem-dist">' + bars + '</ul>' +
     '<details class="lv-more"><summary>每一級怎麼達成</summary><ul class="rules">' + MASTERY.map(function(L, i){ return '<li><b>Lv.' + i + ' ' + esc(L.n) + '</b>' + esc(L.how) + '</li>'; }).join("") +
-    '<li><b>題型不足時</b>有些知識點的題庫只有觀念回憶題，熟練度最高估算到 Lv.2（通過程式實作獨立挑戰可到 Lv.3）。</li></ul></details>' + groups + '</section>';
+    '<li><b>題型不足時</b>有些知識點的題庫只有觀念回憶題，熟練度最高估算到 Lv.2（通過練功場獨立挑戰可到 Lv.3）。</li></ul></details>' + groups + '</section>';
 }
 
 function memSecAbyss(m, now){
@@ -103,7 +103,7 @@ function memSecAbyss(m, now){
       '<dt>錯誤原因</dt><dd><select data-abyss="' + esc(e) + '" aria-label="錯誤原因"><option value="">（選一個）</option>' + MEM_REASONS.map(function(r){ return '<option' + (a.reason === r ? " selected" : "") + '>' + esc(r) + '</option>'; }).join("") + '</select></dd>' +
       (a.mix && a.mix.length ? '<dt>容易混淆</dt><dd>' + a.mix.filter(function(k){ return QUEST_INDEX[k]; }).map(function(k){ return '<button class="linkbtn" data-act="lesson" data-q="' + k + '">' + esc(memTitle(k)) + '</button>'; }).join("、") + '</dd>' : "") + '</dl></li>';
   }).join("");
-  return '<section class="card panel mem-wide"><h3>錯題練習</h3>' +
+  return '<section class="card panel mem-wide"><h3>錯題深淵</h3>' +
     '<p class="hint">答錯、看了答案、或自評「忘記了」的題目會掉進這裡。再出現時會換成同一觀念的變化題；在到期複習中隔天以上連續答對 2 次，就會離開深淵。</p>' +
     '<p>深淵裡還有 <b>' + open.length + '</b> 題 · 已脫離 ' + solved + ' 題</p>' +
     (open.length ? '<div class="row"><button class="btn small" data-act="mem-abyss-start">練習變化題</button><span class="hint">到期的會算正式複習，沒到期的只算練習（不提升熟練度）。</span></div><ul class="abyss">' + list + '</ul>' +
@@ -126,12 +126,12 @@ function memTrialResult(T){
   var b = T.build, bq = b && b.id && QUEST_INDEX[b.id];
   return '<p><span class="pass-tag">本週試煉完成</span> ' + esc(T.end) + ' · 答對 ' + T.right + ' / ' + T.plan.length + ' · 用時約 ' + (T.min || "?") + ' 分鐘</p>' +
     '<ul class="rules">' + MEM_TYPE_ORDER.filter(function(t){ return by[t]; }).map(function(t){ return '<li>' + MEM_TYPES[t] + '：' + by[t][0] + ' / ' + by[t][1] + '</li>'; }).join("") + '</ul>' +
-    (bq ? (b.ok ? '<p class="pass-tag">綜合實作「' + esc(bq.q.t) + '」通過</p>' : '<p class="hint">綜合實作：在程式實作不看提示重做「' + esc(bq.q.t) + '」。</p><button class="btn ghost small" data-act="mem-trial-build">開始綜合實作</button>') : "");
+    (bq ? (b.ok ? '<p class="pass-tag">綜合實作「' + esc(bq.q.t) + '」通過</p>' : '<p class="hint">綜合實作：在練功場不看提示重做「' + esc(bq.q.t) + '」。</p><button class="btn ghost small" data-act="mem-trial-build">開始綜合實作</button>') : "");
 }
 
 function memSecCodex(m){
   var n = Object.keys(m.items).filter(function(k){ return (LESSONS[k].cards || []).length; }).length;
-  return '<section class="card panel"><h3>知識卡挑戰</h3><p class="hint">從你已收集的知識卡抽 6 題，不同階段交錯出題，先在心裡回答再看選項。到期的知識點算正式複習；沒到期的只算練習，不提升熟練度，答錯會提早複習。</p>' +
+  return '<section class="card panel"><h3>知識圖鑑挑戰</h3><p class="hint">從你已收集的知識卡抽 6 題，不同區域交錯出題，先在心裡回答再看選項。到期的知識點算正式複習；沒到期的只算練習，不提升熟練度，答錯會提早複習。</p>' +
     (n >= 3 ? '<button class="btn sky" data-act="mem-codex-start">開始圖鑑挑戰</button>' : '<p class="hint">先收集 3 課以上的知識卡。</p>') + '</section>';
 }
 
@@ -149,7 +149,7 @@ function memSecNotes(m){
     return '<li><div class="note-row"><b>' + esc(memTitle(k)) + '</b>' + (m.items[k] ? memLv(m.items[k].masteryLevel) : "") + '<button class="btn ghost small" data-act="mem-note-open" data-k="' + k + '">' + (has ? "編輯" : "寫筆記") + '</button></div>' +
       (has ? '<div class="note-view">' + MEM_NOTE_FIELDS.filter(function(f){ return String(n[f.k] || "").trim(); }).map(function(f){ return '<p><span class="hint">' + esc(f.t) + '</span><br>' + esc(n[f.k]) + '</p>'; }).join("") + '<span class="hint">更新：' + esc(n.updatedAt || "") + '</span></div>' : "") + '</li>';
   }).join("");
-  return '<section class="card panel mem-wide" id="mem-notes"><h3>學習筆記（費曼學習法）</h3>' +
+  return '<section class="card panel mem-wide" id="mem-notes"><h3>冒險者筆記（費曼學習法）</h3>' +
     '<p class="hint">選填：用自己的話回答四個問題——是什麼、為什麼需要、跟 Figma 或設計知識的關聯、工作上什麼時候用。寫不出來的地方，就是還沒真的懂的地方。不寫也不會扣分。</p>' +
     '<div class="row"><input type="search" id="mem-note-q" placeholder="搜尋知識點或筆記內容" value="' + esc(memUI.q) + '" aria-label="搜尋筆記"><button class="btn ghost small" data-act="mem-note-export"' + (count ? "" : " disabled") + '>匯出 Markdown（' + count + ' 則）</button></div>' +
     (rows ? '<ul class="notes">' + rows + '</ul>' : '<p class="hint">' + (q ? "找不到符合的筆記。" : "通過小測驗的知識點會出現在這裡。") + '</p>') +
@@ -204,12 +204,12 @@ function memOpenSession(kind){
   if (kind === "daily"){ list = memQueue(m, now, MEM_MODES[memMode()].items, pri).map(function(k){ return {kid:k}; }); ctx = "review"; title = "每日記憶複習"; }
   else if (kind === "abyss"){
     var seen = {}; memOpenAbyss(m).sort(function(a, b){ return m.abyss[b].last < m.abyss[a].last ? -1 : 1; }).forEach(function(e){ var k = m.abyss[e].kid; if (m.items[k] && !seen[k] && list.length < 8){ seen[k] = 1; list.push({kid:k}); } });
-    title = "錯題練習：變化題";
+    title = "錯題深淵：變化題";
   } else if (kind === "codex"){
     var ks = Object.keys(m.items).filter(function(k){ return (LESSONS[k].cards || []).length; }), rx = memRx(memHash(now + ":codex:" + Date.now()));
     var by = {}; rx.shuffle(ks).forEach(function(k){ var s = QUEST_INDEX[k].stage; (by[s] = by[s] || []).push(k); });
     var stages = Object.keys(by); for (var r = 0; list.length < 6 && r < 6; r++) stages.forEach(function(s){ if (by[s][r] && list.length < 6) list.push({kid:by[s][r], t:"recall", card:true}); });
-    title = "知識卡挑戰";
+    title = "知識圖鑑挑戰";
   } else if (kind === "trial"){
     var wk = memWeekKey(now), T = m.trials[wk];
     if (!T){
@@ -260,7 +260,7 @@ function renderMemDlg(box, closeBtn){
     body += '<div class="row">' + (S.hint ? '<span class="hint">提示：' + fmt(Q.hint || "回想「" + memTitle(Q.kid) + "」這一課。") + '（這題會記成「輔助完成」）</span>' : '<button class="linkbtn" data-act="mem-hint">給我一點提示</button>') +
       '<button class="linkbtn" data-act="mem-peek">我不會，直接看答案</button></div>';
   } else {
-    var lab = S.res === "correct" ? "答對了！" : S.res === "assisted" ? (S.peek ? "看了答案：記成「輔助完成」，會放進錯題練習。" : "答對了，但用了提示：記成「輔助完成」，不會提升熟練度。") : "答錯了，這題會放進錯題練習，明天換一題變化題。";
+    var lab = S.res === "correct" ? "答對了！" : S.res === "assisted" ? (S.peek ? "看了答案：記成「輔助完成」，會放進錯題深淵。" : "答對了，但用了提示：記成「輔助完成」，不會提升熟練度。") : "答錯了，這題會放進錯題深淵，明天換一題變化題。";
     body += '<div class="qfb ' + (S.res === "correct" ? "ok" : "bad") + '">' + lab + '</div>' +
       (Q.kind === "text" && S.res !== "correct" ? '<p>正確答案：' + fmt("`" + Q.show + "`") + '</p>' : "") +
       '<p class="hint">' + fmt(Q.why) + '</p>';
@@ -304,14 +304,14 @@ function memRate(self){
   S.i++; memResetQ();
   commit(before);
 }
-/* 綜合實作：試煉出題的知識點裡，有程式實作、而且合格過的任務，挑熟練度最低的一題做獨立挑戰 */
+/* 綜合實作：試煉出題的知識點裡，有練功場、而且合格過的任務，挑熟練度最低的一題做獨立挑戰 */
 function memTrialBuild(T){
   var ids = T.plan.map(function(p){ return p.kid; }).filter(function(k, i, a){ return a.indexOf(k) === i && WORK[k] && st.work[k] && questOpen(k); });
   if (!ids.length) ids = Object.keys(st.work).filter(function(k){ return QUEST_INDEX[k] && WORK[k] && questOpen(k); });
   ids.sort(function(a, b){ return (st.mem.items[a] ? st.mem.items[a].masteryLevel : 9) - (st.mem.items[b] ? st.mem.items[b].masteryLevel : 9); });
   return ids.length ? {id:ids[0], ok:false} : null;
 }
-/* 程式實作的獨立挑戰通過時（workbench.js 會呼叫） */
+/* 練功場的獨立挑戰通過時（workbench.js 會呼叫） */
 function memOnIndepPass(key){
   var T = st.mem && st.mem.trials[memWeekKey(today())];
   if (T && T.build && T.build.id === key && !T.build.ok){ T.build.ok = true; T.build.date = today(); }
@@ -339,7 +339,7 @@ function renderBackup(){
   var bk = listBackups(), bad = listCorrupt();
   el.innerHTML = (saveBlocked ? '<p class="hint" role="alert" id="save-blocked"><b>本機存檔讀不出來，已暫停存檔。</b>原始內容另外保留了，不會被覆蓋。請從下面的自動備份或備份檔還原；有開同步的話，雲端的進度載入後會自動恢復。也可以先下載原始內容留存。</p>' : "") +
     (bad.length ? '<div class="row"><button class="btn ghost small" data-act="backup-corrupt-dl">下載讀不出來的原始存檔（' + esc(bad[0].at.replace("T", " ").slice(0, 16)) + '）</button></div>' : "") +
-    '<p class="hint">把所有進度（任務、階段挑戰、學習狀態、正式 PR、記憶殿堂、筆記）下載成一個 JSON 檔，或複製成一段文字。換電腦、換網站或清除瀏覽器資料前，先備份一份。</p>' +
+    '<p class="hint">把所有進度（任務、Boss、學習狀態、正式 PR、記憶殿堂、筆記）下載成一個 JSON 檔，或複製成一段文字。換電腦、換網站或清除瀏覽器資料前，先備份一份。</p>' +
     '<div class="row"><button class="btn ghost small" data-act="backup-dl">下載備份</button><label class="btn ghost small file-btn">從備份檔還原<input type="file" id="backup-file" accept="application/json,.json"></label></div>' +
     '<div class="row"><button class="btn ghost small" data-act="backup-copy">複製備份文字</button><button class="btn ghost small" data-act="backup-paste">貼上備份文字還原</button></div>' +
     (backupUI.mode === "copy" ? '<p class="hint">在 claude.ai 上不能下載檔案時用這個：把下面整段文字複製起來（已經幫你全選，按 Ctrl+C／Cmd+C），到另一個網站按「貼上備份文字還原」貼上。</p><textarea class="gpt-ta" id="backup-text" readonly aria-label="備份文字">' + esc(backupText()) + '</textarea>'
@@ -445,7 +445,7 @@ document.addEventListener("change", function(e){
   }
 });
 
-/* 課程小測驗答錯（main.js 會呼叫）：原本的錯題本照舊，另外放進錯題練習；已經在排程裡的知識點提早到明天複習 */
+/* 課程小測驗答錯（main.js 會呼叫）：原本的錯題本照舊，另外放進錯題深淵；已經在排程裡的知識點提早到明天複習 */
 function memNoteQuizWrong(lid, qi, oi){
   var L = LESSONS[lid], q = L && L.quiz[qi]; if (!q || !st.mem) return;
   var now = today(), m = st.mem;

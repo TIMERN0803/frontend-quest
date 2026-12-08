@@ -1,4 +1,4 @@
-/* Vue 執行器：讓程式實作可以直接跑 Vue 單檔元件（.vue），而且用的是跟公司一樣的
+/* Vue 執行器：讓練功場可以直接跑 Vue 單檔元件（.vue），而且用的是跟公司一樣的
    Composition API + <script setup> 寫法。Vue 和 .vue 的編譯器只有在打開 Vue 題目時才下載。
    另外內建：
    - 迷你 cva（跟 class-variance-authority 的用法一樣）

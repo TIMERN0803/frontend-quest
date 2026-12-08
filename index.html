@@ -3,99 +3,80 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Frontend Quest</title>
-<meta name="description" content="遊戲化的前端學習網站：照七個能力階段一步步學習 HTML、CSS、Tailwind、Vue 元件、Git 與設計系統實戰。">
+<title>前端冒險地圖</title>
+<meta name="description" content="遊戲化的前端學習網站：在像素世界地圖上一區一區解鎖 HTML、CSS、Tailwind、Vue 元件、Git 與設計系統實戰。">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Noto+Sans+TC:wght@400;500;700;900&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Noto+Sans+TC:wght@400;500;700;900&family=Press+Start+2P&display=swap">
 <link rel="stylesheet" href="css/style.css">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<meta name="theme-color" content="#FFFFFF">
+<meta name="theme-color" content="#0E1326">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="前端冒險">
-<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 </head>
 <body>
-<a class="skip-link" href="#main">跳到主要內容</a>
 <div class="app">
-  <aside class="side" aria-label="主選單">
-    <div class="brand"><span class="brandmark" aria-hidden="true">&lt;/&gt;</span><span>frontend<br>quest</span></div>
-    <nav class="nav" id="nav" aria-label="主要入口"></nav>
-    <div class="sidebottom">
-      <img src="img/welcome.png" alt="" width="98" height="83">
-      <p class="small">每天進步一點點。</p>
-      <button class="navbtn" data-act="view" data-v="menu" id="side-settings"><span class="navart ico-gear" aria-hidden="true"></span>設定</button>
-    </div>
-  </aside>
-  <div class="body">
-  <header class="top" id="hud"></header>
+  <header class="hud" id="hud"></header>
 
-  <main class="main" id="main" tabindex="-1">
+  <nav class="nav" aria-label="主選單" id="nav"></nav>
+
+  <main class="main" id="main">
     <section class="view" id="view-world" aria-labelledby="world-h">
-      <div class="heading"><div><span class="eyebrow">你的每日學習</span><h1 id="world-h">今天也向前一步！</h1><p>從上次的進度接續，慢慢累積前端能力。</p></div><span id="budget-pill"></span></div>
-      <div class="cols">
-        <div class="stack learn-main">
-          <div class="hero" id="npc"></div>
-          <button class="mobilecheckpoint" id="mobile-cp" data-act="view" data-v="company"></button>
-          <section aria-labelledby="stages-h"><div class="sectiontitle"><h2 id="stages-h">七個能力階段</h2><span class="small" id="stages-sub"></span></div><div class="stages" id="stages"></div></section>
-          <section class="path-sec" id="view-adventure" aria-labelledby="adv-h">
-            <div class="worldheader" id="adv-head"></div>
-            <div id="adv-notes"></div>
-            <div class="path" id="path"></div>
-          </section>
+      <div class="view-head"><div><span class="px-label">World</span><h2 id="world-h">世界地圖</h2></div><span class="meta">點地圖上的區域，進入那一區的冒險路線</span></div>
+      <div class="world">
+        <div class="world-main">
+          <div class="npc panel" id="npc"></div>
+          <div class="map-scroll" id="map-scroll"><div class="map-frame"><canvas id="map" width="320" height="144" role="img" aria-label="世界地圖：七個區域從新手村一路通往部署之塔"></canvas><div id="pins"></div></div></div>
         </div>
-        <div class="rightcol stack">
-          <div class="card" id="streak-card"></div>
-          <div class="card" id="cp-card"></div>
-          <div class="card" id="cotrain-card"></div>
-          <div class="card" id="daily"></div>
-          <div class="card" id="gptplan"></div>
+        <div class="world-side">
+          <div class="card panel" id="daily"></div>
+          <div class="card panel" id="gptplan"></div>
+          <div class="card panel region-card" id="region-card"></div>
         </div>
       </div>
     </section>
 
+    <section class="view" id="view-adventure" hidden aria-labelledby="adv-h">
+      <div class="adv-head panel" id="adv-head"></div>
+      <div id="adv-notes"></div>
+      <div class="path" id="path"></div>
+    </section>
+
+    <section class="view" id="view-memory" hidden aria-labelledby="memory-h">
+      <div class="view-head"><div><span class="px-label">Memory Sanctuary</span><h2 id="memory-h">記憶殿堂</h2></div><span class="meta" id="memory-sub"></span></div>
+      <p class="meta">學過的知識會依「第 1、3、7、14、30、60、90 天」的間隔回來找你。主動回想、換題型、換情境，讓知識留得久、用得出來。複習不會擋住主線和支線任務。</p>
+      <div id="memory"></div>
+    </section>
+
     <section class="view" id="view-company" hidden aria-labelledby="company-h">
-      <div class="heading"><div><span class="eyebrow">驗收</span><h1 id="company-h">驗收與公司實務</h1><p id="company-sub"></p></div></div>
-      <p class="muted">這裡分兩種：<b>階段能力驗收</b>是自己的能力檢核（只看證據、不看 XP）；<b>公司驗收</b>是工作進度（時程、正式 PR、Mentor 確認）。學習進度不等於正式驗收。</p>
-      <div class="card" id="cp-list"></div>
+      <div class="view-head"><div><span class="px-label">Company</span><h2 id="company-h">公司實務與驗收</h2></div><span class="meta" id="company-sub"></span></div>
+      <p class="meta">遊戲裡的任務、XP、Boss 是「練習」；這一頁記錄的是「工作」：公司驗收時程、隨時能做的實務支線、正式 PR 進度和 Mentor 確認。兩邊分開看，遊戲通關不等於正式驗收。</p>
       <div id="company"></div>
     </section>
 
     <section class="view" id="view-codex" hidden aria-labelledby="codex-h">
-      <div class="heading"><div><span class="eyebrow">知識庫</span><h1 id="codex-h">知識庫</h1><p id="codex-sub"></p></div></div>
-      <div class="subnav" role="group" aria-label="知識庫分類"><button class="chip active" data-act="view" data-v="codex" aria-current="page">知識卡</button><button class="chip" data-act="view" data-v="memory">複習、錯題練習與筆記</button></div>
-      <p class="muted">通過課程小測驗，就能收集那一課的知識卡。忘記的時候回來這裡查，點卡片可以回到課程複習。</p>
-      <div class="searchrow"><label class="label" for="codex-q">搜尋知識卡</label><input class="field" id="codex-q" type="search" placeholder="例如 flex、props、git" autocomplete="off"><span class="small" id="codex-q-n" aria-live="polite"></span></div>
+      <div class="view-head"><div><span class="px-label">Inventory</span><h2 id="codex-h">知識圖鑑</h2></div><span class="meta" id="codex-sub"></span></div>
+      <p class="meta">通過課程小測驗，就能收集那一課的知識卡。忘記的時候回來這裡查，點卡片可以回到課程複習。</p>
       <div id="codex"></div>
     </section>
 
-    <section class="view" id="view-memory" hidden aria-labelledby="memory-h">
-      <div class="heading"><div><span class="eyebrow">知識庫</span><h1 id="memory-h">複習、錯題練習與筆記</h1><p id="memory-sub"></p></div></div>
-      <div class="subnav" role="group" aria-label="知識庫分類"><button class="chip" data-act="view" data-v="codex">知識卡</button><button class="chip active" data-act="view" data-v="memory" aria-current="page">複習、錯題練習與筆記</button></div>
-      <p class="muted">學過的知識會依「第 1、3、7、14、30、60、90 天」的間隔回來找你。主動回想、換題型、換情境，讓知識留得久、用得出來。複習不會擋住主線和支線任務。</p>
-      <div id="memory"></div>
-    </section>
-
     <section class="view" id="view-badges" hidden aria-labelledby="badge-h">
-      <div class="heading"><div><span class="eyebrow">我的成長</span><h1 id="badge-h">我的成長</h1><p id="badge-sub"></p></div></div>
-      <div id="growth"></div>
-      <div class="sectiontitle"><h2>成就徽章</h2></div>
+      <div class="view-head"><div><span class="px-label">Achievements</span><h2 id="badge-h">成就</h2></div><span class="meta" id="badge-sub"></span></div>
       <div class="badges" id="badges"></div>
     </section>
 
     <section class="view" id="view-menu" hidden aria-labelledby="menu-h">
-      <div class="heading"><div><span class="eyebrow">設定</span><h1 id="menu-h">設定</h1><p>每日時間、音效與動態、同步、AI 教練與備份。</p></div></div>
+      <div class="view-head"><div><span class="px-label">Menu</span><h2 id="menu-h">選單</h2></div></div>
       <div class="menu-grid">
-        <div class="card panel menu-wide" id="budget-set"></div>
         <div class="card panel">
-          <h3>音效與動態</h3>
-          <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center"><button class="btn ghost small" id="sound-btn" data-act="sound" aria-pressed="false">音效：關</button><span class="hint">完成任務、答題、通過階段挑戰時播放 8-bit 音效（預設關閉）</span></div>
+          <h3>遊戲設定</h3>
+          <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center"><button class="btn ghost small" id="sound-btn" data-act="sound" aria-pressed="false">音效：關</button><span class="hint">完成任務、答題、打 Boss 時播放 8-bit 音效</span></div>
           <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center"><button class="btn ghost small" id="music-btn" data-act="music" aria-pressed="false">背景音樂：關</button><span class="hint" id="music-now"></span></div>
           <label class="vol" for="music-vol">音樂音量<input id="music-vol" type="range" min="0" max="100" step="5" value="50"></label>
-          <p class="hint">動畫會跟著系統的「減少動態效果」設定：系統開啟時，網站不播放動畫。</p>
           <div class="reset" id="reset"></div>
         </div>
         <div class="card panel">
@@ -112,18 +93,18 @@
           <div id="backup"></div>
         </div>
         <div class="card panel">
-          <h3>學習規則</h3>
+          <h3>冒險規則</h3>
           <ul class="rules">
             <li><b>先學再做</b>每個任務先讀課程、在練習區試寫、通過小測驗（+10 XP，收集知識卡），才能完成任務。</li>
             <li><b>每日任務</b>每天完成三個每日目標，就能打開寶箱，拿到額外的 XP。</li>
             <li><b>連續天數</b>每天做 1 件事就算打卡。真的很累，做迷你任務也算。</li>
-            <li><b>專注學習</b>按「開始今日學習」，網站會帶你走完一個任務：課程 → 一步步學 → 小測驗 → 程式實作 → 獨立挑戰。學過的可以先考小測驗，過了就直接動手做。前置任務都完成就能開始，不一定要先做階段挑戰。</li>
+            <li><b>專注學習</b>按「開始今日學習」，網站會帶你走完一個任務：課程 → 一步步學 → 小測驗 → 練功場 → 獨立挑戰。學過的可以先考小測驗，過了就直接動手做。前置任務都完成就能開始，不一定要先打 Boss。</li>
             <li><b>獨立挑戰</b>從起始程式碼、不看提示做出來，才算「能獨立實作」。卡住可以看提示（策略 → 觀念 → 步驟 → 完整示範），或回去看課程，但這一次就記成「輔助完成」，隔天再挑戰一次。重新整理或換裝置都不會洗掉。</li>
-            <li><b>階段挑戰</b>一個階段的主線任務都完成後，就能做階段挑戰。請不看教學自己完成，在程式實作通過檢查就算通過。</li>
+            <li><b>Boss 戰</b>區域裡的任務全部完成後，Boss 才會現身。請不看教學自己完成挑戰，在練功場通過檢查就能打敗它。</li>
             <li><b>卡住時</b>卡住超過 20 分鐘就先停，把問題寫下來，隔天再看或去問人。</li>
-            <li><b>實戰任務</b>DS 實戰區先在程式實作用 Mini DS 模擬，最後的「正式 PR」要到公司 repo 發 PR（網站建議 12/24 前送 review；公司驗收日是 12/29），把 PR 連結貼回任務視窗，遊戲任務就算完成。</li>
-            <li><b>學習完成 ≠ 正式驗收</b>PR 連結、任務完成、階段挑戰通過都只是練習進度。Review、Mentor 審核、合併和公司驗收，請在「驗收」頁手動記錄，Mentor 確認的才算正式實務驗收。</li>
-            <li><b>公司實務支線</b>Git、PR 說明、Storybook 閱讀、Mentor 結對、本機環境建置這些任務不用先做階段挑戰，隨時都能做。</li>
+            <li><b>實戰任務</b>DS 實戰區先在練功場用 Mini DS 模擬，最後的「正式 PR」要到公司 repo 發 PR（網站建議 12/24 前送 review；公司驗收日是 12/29），把 PR 連結貼回任務視窗，遊戲任務就算完成。</li>
+            <li><b>遊戲通關 ≠ 正式驗收</b>PR 連結、任務完成、Boss 打敗都只是練習進度。Review、Mentor 審核、合併和公司驗收，請在「實務」頁手動記錄，Mentor 確認的才算正式實務驗收。</li>
+            <li><b>公司實務支線</b>Git、PR 說明、Storybook 閱讀、Mentor 結對、本機環境建置這些任務不用先打 Boss，隨時都能做。</li>
             <li><b>錯題本</b>小測驗答錯的題目會自動收藏，隔天和一週後各複習一次。</li>
             <li><b>記憶殿堂</b>通過小測驗的知識點會加入間隔複習（第 1、3、7、14、30、60、90 天），每天有上限，跳過一天不會扣分。熟練度 Lv.0–5 是根據複習表現估算的，跟任務完成、XP 分開計算。</li>
             <li><b>用 AI 的規則</b>先請 AI 解釋，再請它修改；發 PR 前，要能逐行說明自己的 diff。</li>
@@ -144,8 +125,6 @@
       </div>
     </section>
   </main>
-  </div>
-  <nav class="nav-mobile" id="nav-m" aria-label="主要入口"></nav>
 </div>
 
 <div class="dlg" id="dlg" hidden role="dialog" aria-modal="true" aria-labelledby="dlg-title">

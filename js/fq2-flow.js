@@ -2,18 +2,18 @@
    要在 fq2-map.js、fq2-state.js、fq2-sched.js 之後、state.js 之前載入。畫面在 flow.js。
 
    Gate 3 確認的規則：
-   - 一個任務的流程＝課程（觀念與示範）→ 一步步學（有的話）→ 小測驗 → 程式實作（跟範例完成，Lv2）→ 獨立挑戰（不看提示，Lv3）。
+   - 一個任務的流程＝課程（觀念與示範）→ 一步步學（有的話）→ 小測驗 → 練功場（跟範例完成，Lv2）→ 獨立挑戰（不看提示，Lv3）。
      每一步完成與否只看真實資料（st.quiz、st.guide、st.work、學習狀態），流程本身不另外發 XP、不另外記完成。
    - 診斷：學過的可以先考小測驗；通過就略過課程與一步步學，直接動手做。不會自動完成任務、不會自動升 Lv3、不碰正式驗收。
-   - 獨立挑戰：開始後到通過之前，只要看了提示，或打開同一個任務的課程／一步步學／一般程式實作，這一次就記成「輔助」，
-     通過也不升 Lv3；程式實作沒有變化題，所以要「隔天」再從起始程式碼重新挑戰一次。重新整理、換頁、換裝置都洗不掉（記在 learningV2.indep，會同步）。
-   - 提示四層：策略 → 觀念 → 步驟 → 完整示範（程式實作不放完整解答，改成指向一步步學）。用了任何一層就是輔助。
-   - 階段能力驗收的綜合挑戰＝現有階段挑戰用不看提示的方式重做：CSS＝lv2＋lv3、Vue＝lv4、DS＝lv6。
+   - 獨立挑戰：開始後到通過之前，只要看了提示，或打開同一個任務的課程／一步步學／一般練功場，這一次就記成「輔助」，
+     通過也不升 Lv3；練功場沒有變化題，所以要「隔天」再從起始程式碼重新挑戰一次。重新整理、換頁、換裝置都洗不掉（記在 learningV2.indep，會同步）。
+   - 提示四層：策略 → 觀念 → 步驟 → 完整示範（練功場不放完整解答，改成指向一步步學）。用了任何一層就是輔助。
+   - 階段能力驗收的綜合挑戰＝現有 Boss 用不看提示的方式重做：CSS＝lv2＋lv3、Vue＝lv4、DS＝lv6。
      全部通過（都沒有用提示）才記 learningV2.checkpoints[id].challenge。
    - 接續：任務、步驟、嘗試次數、提示層數存在 learningV2.resume（同步）；程式草稿只存在這台裝置。 */
 "use strict";
 
-var FQ2_FLOW_KINDS = {learn:"課程：觀念與示範", guide:"一步步學", quiz:"小測驗", practice:"程式實作：跟著做", indep:"獨立挑戰：不看提示"};
+var FQ2_FLOW_KINDS = {learn:"課程：觀念與示範", guide:"一步步學", quiz:"小測驗", practice:"練功場：跟著做", indep:"獨立挑戰：不看提示"};
 var FQ2_HINT_LAYERS = ["策略", "觀念", "步驟", "完整示範"];
 var FQ2_CP_BOSS = {"fq2-cp-css":["boss-lv2", "boss-lv3"], "fq2-cp-vue":["boss-lv4"], "fq2-cp-ds":["boss-lv6"]};
 var FQ2_INDEP_KEEP = 80;    // learningV2.indep 最多保留幾個任務
@@ -81,7 +81,7 @@ function fq2IndepStart(s, id, now){
   if (o[id].assisted && r.by) o[id].by = r.by;
   return fq2IndepTrim(o);
 }
-/* 這次挑戰用了輔助（看提示 layer、或打開課程／一步步學／一般程式實作）。沒有進行中的挑戰就不記。回傳新的 indep，沒變回傳 null */
+/* 這次挑戰用了輔助（看提示 layer、或打開課程／一步步學／一般練功場）。沒有進行中的挑戰就不記。回傳新的 indep，沒變回傳 null */
 function fq2IndepAssist(s, id, now, by, layer){
   var st0 = fq2IndepState(s, id, now);
   if (!st0.active) return null;
@@ -121,10 +121,10 @@ function fq2SeenNorm(x){
   return o;
 }
 
-/* ---------- 階段能力驗收的綜合挑戰（沿用階段挑戰） ---------- */
-/* 這個階段挑戰屬於哪個（或哪些）驗收 */
+/* ---------- 階段能力驗收的綜合挑戰（沿用 Boss） ---------- */
+/* 這個 Boss 屬於哪個（或哪些）驗收 */
 function fq2CpOfBoss(key){ return Object.keys(FQ2_CP_BOSS).filter(function(cp){ return FQ2_CP_BOSS[cp].indexOf(key) >= 0; }); }
-/* 階段挑戰用不看提示的方式通過：回傳新的 checkpoints（沒用提示才記；全部階段挑戰都通過才寫 challenge） */
+/* Boss 用不看提示的方式通過：回傳新的 checkpoints（沒用提示才記；全部 Boss 都通過才寫 challenge） */
 function fq2ChallengePass(s, key, now, assisted){
   var v2 = fq2Flow2(s), cps = v2.checkpoints ? JSON.parse(JSON.stringify(v2.checkpoints)) : {};
   if (assisted) return cps;
@@ -137,7 +137,7 @@ function fq2ChallengePass(s, key, now, assisted){
   });
   return cps;
 }
-/* 某個驗收的綜合挑戰還差哪些階段挑戰 */
+/* 某個驗收的綜合挑戰還差哪些 Boss */
 function fq2ChallengeLeft(s, cp){
   var r = fq2CpRecord(s, cp), b = r.bosses || {};
   return (FQ2_CP_BOSS[cp] || []).filter(function(k){ return !memIsDate(b[k]); });
