@@ -191,7 +191,7 @@ function fq2Checkpoints(s, env, todayLearn){
     if (rec.hist) o.dateHistory = rec.hist;
     if (passed){ o.risk = "pass"; return o; }
     if (!dl.date){ o.reasons.push("目標日期還沒確認" + (est ? "；照目前可用時間估計 " + est + " 可以完成" : "；照目前可用時間 " + FQ2_HORIZON + " 天內排不完")); }
-    else if (dl.date < now){ o.risk = "overdue"; o.reasons.push("已過目標日 " + dl.date + "，原日期保留，請重新確認"); }
+    else if (dl.date < now){ o.risk = "overdue"; o.reasons.push("已過目標日 " + dl.date + "，原日期保留，請重新確認（只代表要重新評估，不代表公司驗收失敗）"); }
     else {
       var avail = fq2LearnBetween(s, now, dl.date, todayLearn);
       o.availMin = avail;
@@ -212,6 +212,33 @@ function fq2CpSetDate(s, id, date, why, at){
   if (cur.date !== date || !cur.confirmed) hist.unshift({at:at, from:cur.date || "", to:date, why:reason});
   cps[id] = Object.assign({}, cur, {date:date, confirmed:true, hist:hist});
   return cps;
+}
+
+/* AI 教練在計畫 JSON 寫的 checkpoints（選填）：[{id, targetDate, why}]。只能改三個階段驗收的目標日；
+   不能標通過、不能改公司驗收日（MILESTONES）。回傳 {cps（新的 checkpoints，沒有變動時是 null）, changes, skipped, warns}；不直接改 s。
+   改已確認的日期一定要寫 why；日期不能早於 now；晚於關聯的公司驗收日只提醒，不擋（公司驗收日本身不會動） */
+function fq2CpImport(s, list, now, at){
+  var out = {cps:null, changes:[], skipped:[], warns:[]}, work = s, seen = {};
+  (Array.isArray(list) ? list : []).slice(0, 10).forEach(function(x){
+    var id = x && typeof x.id === "string" ? x.id.trim() : "", cp = null;
+    FQ2_CHECKPOINTS.forEach(function(c){ if (c.id === id) cp = c; });
+    if (!cp){ out.skipped.push({id:id.slice(0, 30), why:"沒有這個階段驗收"}); return; }
+    if (seen[id]){ out.skipped.push({id:id, n:cp.n, why:"重複"}); return; }
+    seen[id] = 1;
+    var date = x.targetDate, why = typeof x.why === "string" ? x.why.trim().slice(0, 100) : "";
+    if (!memIsDate(date)){ out.skipped.push({id:id, n:cp.n, why:"targetDate 不是 YYYY-MM-DD"}); return; }
+    if (date < now){ out.skipped.push({id:id, n:cp.n, why:"目標日不能早於今天"}); return; }
+    var cur = fq2CpRecord(work, id);
+    if (cur.confirmed && cur.date === date) return;   // 一樣的日期：不留紀錄
+    if (cur.date && cur.date !== date && !why){ out.skipped.push({id:id, n:cp.n, why:"改日期要寫原因（why）"}); return; }
+    var cps = fq2CpSetDate(work, id, date, why ? "AI 教練：" + why : "", at);
+    if (!cps){ out.skipped.push({id:id, n:cp.n, why:"沒辦法套用"}); return; }
+    out.changes.push({id:id, n:cp.n, from:cur.date || "", to:date, why:why});
+    if (cp.ms && typeof MS_INDEX !== "undefined" && MS_INDEX[cp.ms] && date > MS_INDEX[cp.ms].date) out.warns.push(cp.n + " 的目標日 " + date + " 晚於公司驗收 " + MS_INDEX[cp.ms].date + "：公司驗收日不會改，請跟 Mentor 確認時程");
+    var v2 = Object.assign({}, fq2V2(work) || {}); v2.checkpoints = cps;
+    work = Object.assign({}, work, {learningV2:v2}); out.cps = cps;
+  });
+  return out;
 }
 
 /* ---------- 每日建議 ---------- */

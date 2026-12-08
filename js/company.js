@@ -98,12 +98,21 @@ function questRow(id, showDue){
   var e = QUEST_INDEX[id], q = e.q, m = metaOf(id), lv = levelOf(id);
   return '<tr><td><button class="linkbtn" data-act="quest" data-q="' + id + '">' + esc(q.t) + '</button>' + (q.track === "company" ? ' <span class="tag co">支線</span>' : "") + '</td>' +
     '<td><span class="tag pri-' + m.pri + '">' + m.pri + '</span></td><td>' + (m.req ? "必修" : "選修") + '</td><td>' + m.min + '</td>' +
-    (showDue ? '<td>' + (MS_INDEX[m.due] ? md(MS_INDEX[m.due].date) : "") + '</td>' : "") +
+    (showDue ? '<td>' + (MS_INDEX[m.due] ? md(MS_INDEX[m.due].date) : "") + '</td><td class="goal">' + questGoal(id) + '</td>' : "") +
     '<td>' + (st.done[id] ? '<span class="ok-ink">完成</span>' : (questOpen(id) ? "可以做" : "未解鎖")) + '</td>' +
     '<td><span class="lvtag l' + lv + '">' + esc(LEVELS[lv].n) + '</span></td></tr>';
 }
+/* 任務屬於哪個階段能力驗收（學習目標）：顯示名稱和目標日；不在任何範圍就空白 */
+function questGoal(id){
+  if (typeof fq2CpScopes !== "function") return "";
+  var sc = fq2CpScopes(), cp = null;
+  FQ2_CHECKPOINTS.forEach(function(c){ if (!cp && sc[c.id] && sc[c.id].all.indexOf(id) >= 0) cp = c; });
+  if (!cp) return "";
+  var dl = fq2CpDeadline(st, cp);
+  return esc(cp.n) + (dl.date ? '<br><span class="hint">' + esc(md(dl.date)) + (dl.kind === "confirmed" ? "" : "（未確認）") + '</span>' : "");
+}
 function questTable(ids, showDue){
-  return '<div class="ltable-wrap"><table class="lt co-table"><thead><tr><th scope="col">任務</th><th scope="col">優先</th><th scope="col">必／選</th><th scope="col">分鐘</th>' + (showDue ? '<th scope="col">驗收</th>' : "") + '<th scope="col">遊戲進度</th><th scope="col">學習狀態</th></tr></thead><tbody>' +
+  return '<div class="ltable-wrap"><table class="lt co-table"><thead><tr><th scope="col">任務</th><th scope="col">優先</th><th scope="col">必／選</th><th scope="col">分鐘</th>' + (showDue ? '<th scope="col">公司驗收</th><th scope="col">學習目標</th>' : "") + '<th scope="col">遊戲進度</th><th scope="col">學習狀態</th></tr></thead><tbody>' +
     ids.map(function(id){ return questRow(id, showDue); }).join("") + '</tbody></table></div>';
 }
 function msProgress(ms){
