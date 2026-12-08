@@ -14,7 +14,9 @@
                   10 分鐘是新的忙碌模式，舊的 daily 表達不了，所以存在這裡；daily 本身不動。
      resume       專注學習的接續點 {q, unit, step, attempts, hints, assisted, startedAt, at}，沒有就是 null。
                   草稿本身仍然在練功場原本的 localStorage key，這裡不存程式碼。
-     checkpoints  階段能力驗收的目標日期與狀態（Gate 2 才會用），原樣保留。
+     checkpoints  階段能力驗收 {id: {date, confirmed, hist:[{at, from, to, why}], challenge:{date, assisted}}}（fq2-sched.js）
+     auto         自動排程是否寫進每日計畫（預設 false：只顯示建議，不改計畫）
+     sched        自動排程上次寫進計畫的紀錄 {date, fp, auto:[項目 key]}：哪些未開始項目是自動排的，重排時只換這些
    不認得的欄位一律原樣保留；ver 比這版新的話整份原樣保留、不做任何修正（較新的網站寫的，交給它處理）。 */
 "use strict";
 
@@ -23,7 +25,11 @@ var FQ2_BUDGET_MIN = [0, 10, 30, 60, 75, 90];
 
 function fq2Obj(x){ return !!x && typeof x === "object" && !Array.isArray(x); }
 function fq2Int(x, lo, hi, d){ var n = Math.round(+x); return isFinite(n) && n >= lo && n <= hi ? n : d; }
-function fq2Blank(){ return {ver:FQ2_VER, budget:{min:null, buf:null}, resume:null, checkpoints:{}}; }
+function fq2Blank(){ return {ver:FQ2_VER, budget:{min:null, buf:null}, resume:null, checkpoints:{}, auto:false, sched:null}; }
+function fq2SchedNorm(x){
+  if (!fq2Obj(x) || typeof x.date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(x.date)) return null;
+  return {date:x.date, fp:typeof x.fp === "string" ? x.fp.slice(0, 20) : "", auto:(Array.isArray(x.auto) ? x.auto : []).filter(function(k){ return typeof k === "string" && k.length <= 100; }).slice(0, 20)};
+}
 
 function fq2BudgetNorm(x){
   var o = {min:null, buf:null};
@@ -57,6 +63,8 @@ function fq2Normalize(x){
   o.budget = fq2BudgetNorm(x.budget);
   o.resume = fq2ResumeNorm(x.resume);
   o.checkpoints = fq2Obj(x.checkpoints) ? x.checkpoints : {};
+  o.auto = x.auto === true;
+  o.sched = fq2SchedNorm(x.sched);
   return o;
 }
 /* 存檔的 learningV2 是不是比這版網站新（新版網站寫的）：之後的版本防護用 */

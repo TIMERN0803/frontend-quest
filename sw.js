@@ -2,7 +2,7 @@
    字型、Vue（jsDelivr）與 Firebase 程式庫放獨立快取，先用快取、背景更新。
    改了檔案要上線時，把 VERSION 加 1，手機上的 App 才會換新版。
    加了新的 js 檔，也要加進 CORE（tests/verify.cjs 會檢查）。 */
-const VERSION = "fq-v10";
+const VERSION = "fq-v11";
 const LIB = "fq-lib";
 const isLib = (u) => /fonts\.(googleapis|gstatic)\.com$/.test(u.hostname) || u.hostname === "cdn.jsdelivr.net" || (u.hostname === "www.gstatic.com" && u.pathname.startsWith("/firebasejs/"));
 const CORE = [
@@ -28,6 +28,7 @@ const CORE = [
   "./js/daily-core.js",
   "./js/coach-core.js",
   "./js/fq2-state.js",
+  "./js/fq2-sched.js",
   "./js/try-goals.js",
   "./js/world.js",
   "./js/state.js",

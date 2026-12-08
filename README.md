@@ -84,6 +84,7 @@ frontend-quest/
     ├── daily-core.js 雙軌學習與滾動式排程的規則：B 軌每日時間、計畫格式與遷移、匯入前檢查、按日期合併、隱私檢查（不碰畫面，state.js 之前載入）
     ├── coach-core.js AI 教練唯讀同步的規則：唯讀金鑰、設定正規化、外流檢查（state.js 之前載入）
     ├── fq2-state.js  2.0 新增的存檔欄位 learningV2（單一時間入口、接續點、階段驗收）：放在頂層，舊版網站會原樣保留（state.js 之前載入）
+    ├── fq2-sched.js  2.0 排程（純函式）：時間預算與緩衝、每日建議（接續 → 公司實作驗證 → 階段驗收缺的任務）、寫進計畫（只動當天還沒開始的項目）、三個階段能力驗收與時程風險、公司訓練打卡。自動排程預設關閉（learningV2.auto）
     ├── gpt-plan.js   請 GPT 排學習計畫：產生提示詞、檢查並合併 GPT 的 JSON、首頁的「今日學習計畫」卡片、每日回報、本週／歷史／設定
     ├── calendar.js   學習行事曆（日／週／月）、每個項目的學習紀錄與計時器、學習統計、A 軌公司訓練的執行狀態（規則在 daily-core.js）
     ├── coach.js      AI 教練：產生教練快照、複製給 ChatGPT 專案；進階的唯讀網址（Google 登入、發布到 Firestore coach/{金鑰}）、HTML 快照頁網址與 ChatGPT 指示
@@ -123,6 +124,7 @@ node tests/daily-unit.cjs               # 雙軌學習、滾動式排程、行�
 node tests/coach-html.cjs               # 給 ChatGPT 讀的 HTML 快照頁（不需要瀏覽器、不連網路）
 node tests/migrate-unit.cjs             # 2.0：v1–v5 舊存檔、learningV2、舊版網站來回讀寫、壞存檔（不需要瀏覽器；用 git 裡改版前的版本當「舊版網站」）
 node tests/fq2-map.cjs                  # 2.0：68 個任務對到七個能力階段、依賴與 alt 循環、解鎖規則（不需要瀏覽器）
+node tests/sched-unit.cjs               # 2.0：時間預算、每日建議、寫進計畫、階段能力驗收與時程風險、公司訓練打卡（不需要瀏覽器）
 ONLY=memory node tests/verify.cjs       # 只跑舊存檔、介面、記憶殿堂
 ```
 
