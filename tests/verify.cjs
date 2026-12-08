@@ -219,6 +219,22 @@ const OLD_SAVE = fs.existsSync(path.join(__dirname, "old-save.json")) ? fs.readF
     }
     report(!over.length, "1440／1024／768／390／320 寬度：四個入口、設定、課程專注頁都不會橫向捲動，專注頁不顯示底部 Tab" + (over.length ? "：" + over.join("、") : ""));
     report(!navBad.length, "寬度 850 以上用左側導覽，850 以下換成底部四個 Tab" + (navBad.length ? "：" + navBad.join("、") : ""));
+    /* iPhone 狀態列（瀏海）：模擬 47px 的 safe-area，頂端列要往下讓出這段，內容不能被蓋住 */
+    const safe = [];
+    for (const w of [390, 1024]){
+      await page.setViewportSize({width:w, height:844});
+      const r = await page.evaluate(() => {
+        setView("world", true); scrollTo(0, 0); document.documentElement.style.setProperty("--sat", "47px");
+        const top = document.querySelector(".top"), kids = [...top.children].filter(e => e.getClientRects().length), tb = top.getBoundingClientRect();
+        const minKid = Math.min(...kids.map(e => e.getBoundingClientRect().top)), side = document.querySelector(".side");
+        const sideKid = getComputedStyle(side).display !== "none" ? side.firstElementChild.getBoundingClientRect().top : 99;
+        document.documentElement.style.removeProperty("--sat");
+        const tb0 = document.querySelector(".top").getBoundingClientRect().height;
+        return {minKid, h:tb.height, h0:tb0, sideKid};
+      });
+      if (!(r.minKid >= 47 && Math.abs(r.h - r.h0 - 47) < 1 && r.sideKid >= 47)) safe.push(w + "px " + JSON.stringify(r));
+    }
+    report(!safe.length, "iPhone 狀態列（safe-area 47px）：頂端列和側欄會讓出這段高度，內容不被時間和訊號蓋住；沒有狀態列時高度不變" + (safe.length ? "：" + safe.join("、") : ""));
     await page.emulateMedia({reducedMotion:"reduce"});
     const rm = await page.evaluate(() => { setView("world", true); const b = document.querySelector("#npc .btn"); return getComputedStyle(b).transitionDuration.split(",").every(x => parseFloat(x) === 0); });
     report(rm, "系統開啟「減少動態效果」時，按鈕與寶箱不播放動畫");
