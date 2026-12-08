@@ -526,3 +526,66 @@ function toast(html){
   t.innerHTML = html; t.classList.add("show");
   clearTimeout(toastTimer); toastTimer = setTimeout(function(){ t.classList.remove("show"); }, 2600);
 }
+
+/* 會橫向捲動的程式碼與表格要能用鍵盤捲動（WCAG：可捲動區域要能取得焦點）。畫面常重畫，所以用 MutationObserver 補上 tabindex。 */
+var scrollFocusQueued = false;
+function scrollFocusable(){
+  scrollFocusQueued = false;
+  document.querySelectorAll("pre:not([tabindex]), .ltable-wrap:not([tabindex])").forEach(function(el){
+    el.setAttribute("tabindex", "0");
+    if (!el.hasAttribute("aria-label")) el.setAttribute("aria-label", el.tagName === "PRE" ? "程式碼（可捲動）" : "表格（可捲動）");
+  });
+}
+if (typeof MutationObserver === "function"){
+  var scrollFocusObs = new MutationObserver(function(){ if (!scrollFocusQueued){ scrollFocusQueued = true; requestAnimationFrame(scrollFocusable); } });
+  scrollFocusObs.observe(document.body, {childList:true, subtree:true});
+}
+
+/* 對話框與專注頁的鍵盤焦點：開著的時候 Tab／Shift+Tab 只在最上層那一個裡面循環；
+   關掉後如果焦點掉到頁面外（body），送回當初打開它的按鈕。各頁原本自己的焦點處理照舊優先。 */
+var OVERLAYS = ["clear", "guide", "lesson", "work", "flow", "dlg"];   // 由上到下（和 Escape 的順序一樣）
+function topOverlay(){
+  for (var i = 0; i < OVERLAYS.length; i++){ var el = document.getElementById(OVERLAYS[i]); if (el && !el.hidden) return el; }
+  return null;
+}
+function focusablesIn(el){
+  return Array.prototype.filter.call(el.querySelectorAll('a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), summary, iframe, [tabindex]:not([tabindex="-1"]), [contenteditable="true"]'),
+    function(x){ return x.getClientRects().length > 0 && !x.closest("[hidden]") && !x.closest("[inert]"); });
+}
+var focusCur = null, focusPrev = null, overlayOpener = {};
+function openerSel(el){
+  if (el.id) return "#" + CSS.escape(el.id);
+  var a = el.getAttribute("data-act"); if (!a) return "";
+  return '[data-act="' + CSS.escape(a) + '"]' + ["data-q", "data-v", "data-s", "data-l"].map(function(k){ var v = el.getAttribute(k); return v === null ? "" : "[" + k + '="' + CSS.escape(v) + '"]'; }).join("");
+}
+document.addEventListener("focusin", function(e){ if (e.target !== focusCur){ focusPrev = focusCur; focusCur = e.target; } });
+document.addEventListener("keydown", function(e){
+  if (e.key !== "Tab") return;
+  var top = topOverlay(); if (!top) return;
+  var f = focusablesIn(top); if (!f.length){ e.preventDefault(); return; }
+  var a = document.activeElement, first = f[0], last = f[f.length - 1];
+  if (!top.contains(a)){ e.preventDefault(); (e.shiftKey ? last : first).focus(); }
+  else if (e.shiftKey && a === first){ e.preventDefault(); last.focus(); }
+  else if (!e.shiftKey && a === last){ e.preventDefault(); first.focus(); }
+});
+if (typeof MutationObserver === "function"){
+  var overlayObs = new MutationObserver(function(list){
+    list.forEach(function(m){
+      var el = m.target, id = el.id;
+      if (!el.hidden){
+        var o = focusCur && !el.contains(focusCur) ? focusCur : focusPrev;
+        if (o && !el.contains(o) && o !== document.body) overlayOpener[id] = {el:o, sel:openerSel(o)};
+      } else {
+        setTimeout(function(){
+          var a = document.activeElement, top = topOverlay();
+          if (a && a !== document.body && !a.closest("[hidden]")) return;   // 原本的程式已經處理好焦點
+          var rec = overlayOpener[id], o = null; overlayOpener[id] = null;
+          if (rec){ o = rec.el; if (!document.contains(o) && rec.sel){ try { o = document.querySelector(rec.sel); } catch(e){ o = null; } } }   // 畫面重畫過：找同一個動作的按鈕
+          if (top){ var f = focusablesIn(top); if (o && top.contains(o) && document.contains(o)) o.focus(); else if (f.length) f[0].focus(); }
+          else if (o && document.contains(o) && !o.closest("[hidden]")) o.focus();
+        }, 0);
+      }
+    });
+  });
+  OVERLAYS.forEach(function(id){ var el = document.getElementById(id); if (el) overlayObs.observe(el, {attributes:true, attributeFilter:["hidden"]}); });
+}
