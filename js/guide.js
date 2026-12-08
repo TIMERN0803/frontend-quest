@@ -107,6 +107,7 @@ function markSolved(){ if (!guideSolved[guideStep]){ guideSolved[guideStep] = tr
 
 function openGuide(id){
   if (!GUIDES[id]) return;
+  if (typeof flowAssist === "function") flowAssist(id, "一步步學");   // 2.0：獨立挑戰期間看示範＝這次用了輔助
   guideOpen = id; guideStep = 0; guideSolved = {}; guideTried = {};
   document.getElementById("guide").hidden = false;
   document.body.style.overflow = "hidden";
@@ -118,6 +119,7 @@ function closeGuide(){
   document.body.style.overflow = "";
   var back = id && document.querySelector('[data-act="guide"][data-q="' + id + '"]');
   if (back) back.focus();
+  if (typeof flowAfterPanel === "function") flowAfterPanel();
 }
 function readBlocks(s){
   var html = "";

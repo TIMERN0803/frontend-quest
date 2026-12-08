@@ -249,7 +249,8 @@ module.exports.ui = async function(){
   const saved = st; st = blank();
   ok(stageState(5) === "locked" && stageState(6) === "locked", "新使用者的 Lv5、Lv6 還在迷霧中");
   ok(["h6","h7","g4","s1","p1","e1","e2","e3","e4","g5","g6"].every(questOpen), "支線任務 h6、h7、g4、s1、p1、e1–e4、g5、g6 都能做");
-  ok(!questOpen("v1") && !questOpen("j1") && !questOpen("p8") && !questOpen("b5"), "其他主線任務照舊鎖住");
+  ok(!questOpen("v1") && !questOpen("p8") && !questOpen("b5"), "前置還沒完成的主線任務照舊鎖住（v1 要 j1、p8、b5 要前面的任務）");
+  ok(questOpen("j1") && questOpen("d1"), "2.0 依前置解鎖：沒有前置的 j1 不用先打 Boss 也能做（Gate 1 確認）");
   render(); openQuest("h6");
   ok(!!document.querySelector('#dlg-box [data-act="work"][data-k="h6"]') && !/還在迷霧中/.test(document.getElementById("dlg-box").textContent), "鎖住區域裡的 h6 任務視窗可以打開練功場");
   ok(/公司實務支線/.test(document.getElementById("dlg-box").textContent) && /對應驗收 12\/3/.test(document.getElementById("dlg-box").textContent), "任務視窗顯示支線標記和對應驗收日期");

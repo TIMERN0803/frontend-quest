@@ -110,7 +110,7 @@ document.addEventListener("click", function(e){
     if (!st.guide[gid]){ st.guide[gid] = today(); commit(before); toast('<span class="x">+'+GUIDE_XP+' XP</span> 完成一步步學：'+esc(GUIDES[gid].title)); }
     closeGuide();
     if (lessonOpen) closeLesson();
-    if (WORK[gid] && questOpen(gid)) openWork(gid);
+    if (WORK[gid] && questOpen(gid) && !workOpen && !(typeof flowOpen !== "undefined" && flowOpen)) openWork(gid);   // 從練功場或專注學習打開的：回到原本的地方
   } else if (act === "work"){
     openWork(el.getAttribute("data-k"));
   } else if (act === "close-work"){

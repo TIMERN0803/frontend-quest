@@ -19,6 +19,7 @@ const server = http.createServer((req, res) => {
   res.writeHead(200, {"content-type": TYPES[path.extname(p)] || "application/octet-stream"}); fs.createReadStream(p).pipe(res);
 });
 const SOL = fs.existsSync(path.join(__dirname, "solutions.cjs")) ? require("./solutions.cjs") : {pass:{}, fail:{}};
+const SOL_ALL = fs.existsSync(path.join(__dirname, "solutions.cjs")) ? JSON.parse(JSON.stringify({pass:require("./solutions.cjs").pass})) : {pass:{}};   // ONLY 會清空 SOL.pass，流程測試另外留一份
 const OLD_SAVE = fs.existsSync(path.join(__dirname, "old-save.json")) ? fs.readFileSync(path.join(__dirname, "old-save.json"), "utf8") : null;
 (async () => {
   await new Promise(r => server.listen(0, r));
@@ -179,6 +180,21 @@ const OLD_SAVE = fs.existsSync(path.join(__dirname, "old-save.json")) ? fs.readF
     report(g.lp, "教練快照多了選填的 learningPath（七個階段、三個階段驗收）");
     report(!g.leak, "learningPath 沒有網址、Email 或同步代碼");
     await G.close();
+  }
+  if (!ONLY || ONLY === "flow") {
+    console.log("\n[7g] 2.0 專注學習：課程 → 一步步學 → 小測驗 → 練功場 → 獨立挑戰、提示與輔助、階段挑戰（Gate 3）");
+    const S1 = (await page.evaluate(() => WORK.s1.start)).replace("這個檔案有幾個 story？：", "這個檔案有幾個 story？：3").replace("B 是每個 story 自己的 args）：", "B 是每個 story 自己的 args）：A").replace("傳給元件的 label 是什麼？：", "傳給元件的 label 是什麼？：Email").replace("args: { modelValue: 'abc@', helperText: 'Email 格式不對' }", "args: { modelValue: 'abc@', helperText: 'Email 格式不對', invalid: true }");
+    const sol = {
+      d1: "<h1>我的學習網站</h1>",                                                       // HTML
+      c10: SOL_ALL.pass.c10,                                                              // CSS（RWD）
+      t1: '<div class="p-4 rounded-lg shadow-md bg-teal-50">\n  <h3 class="text-teal-700">我的第一張 Tailwind 卡片</h3>\n  <p class="text-slate-500">只用 class，沒有寫 CSS</p>\n</div>\n',   // Tailwind
+      b5: SOL_ALL.pass.b5,                                                                // Vue（props／slot／事件）
+      s1: S1,                                                                             // Storybook
+      h6: ["git init", "git add .", "git commit -m \"first\"", "edit", "git add .", "git commit -m \"second\"", "git switch -c feat", "edit", "git add .", "git commit -m \"feat\"", "git switch main", "git merge feat"].join("\n"),   // Git 模擬
+      g4: SOL_ALL.pass.g4                                                                 // 文字（PR 說明）
+    };
+    const resF = await page.evaluate(require("./flow.cjs"), {sol});
+    resF.forEach(([ok, msg]) => report(ok, msg));
   }
   console.log("\n[8] JavaScript 錯誤");
   report(errors.length === 0, errors.length ? errors.join("\n         ") : "沒有錯誤");

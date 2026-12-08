@@ -204,7 +204,9 @@ function stageDone(i){ return coreQuests(i).filter(function(q){ return !!st.done
 function stageReady(i){ return stageDone(i) === stageTotal(i); }
 /* 任務能不能做：區域打開（或已通關）就能做；公司實務支線（track:"company"）不管主線 Boss，隨時都能做 */
 function isCompany(id){ var e = QUEST_INDEX[id]; return !!e && e.q.track === "company"; }
-function questOpen(id){ var e = QUEST_INDEX[id]; return !!e && (stageState(e.stage) !== "locked" || e.q.track === "company"); }
+/* 2.0（Gate 1 確認「依前置解鎖」，Gate 3 接上）：原本能做的一律還是能做；另外前置任務都完成、或已經有進度的也能做（fq2-map.js） */
+function questOpen(id){ var e = QUEST_INDEX[id]; if (!e) return false; if (stageState(e.stage) !== "locked" || e.q.track === "company") return true; return typeof fq2Open === "function" && fq2Open(id, st, null); }
+function lockedWhy(id){ var m = typeof fq2OpenInfo === "function" ? fq2OpenInfo(id, st, null).missing : []; return m.length ? "先完成前置任務：" + m.map(function(p){ return QUEST_INDEX[p] ? QUEST_INDEX[p].q.t : p; }).join("、") + "。" : "先打敗上一關的 Boss。"; }
 /* 自動完成：網站能自己檢查的任務（有練功場的任務），條件都達成就自動完成，不用再按按鈕
    條件：區域已解鎖、有課程的話測驗已通過、練功場已合格 */
 function laterDate(a, b){ return !a ? b : (!b ? a : (a > b ? a : b)); }

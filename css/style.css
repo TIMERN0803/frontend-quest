@@ -604,3 +604,17 @@ pre, code, textarea, .code, .term, input[type="text"] { font-variant-ligatures: 
 @media (min-width:641px){
   .cal-day-set .rp-grid,.cal-editor .rp-grid,.cal-day-add .rp-grid{grid-template-columns:max-content minmax(0,1fr);align-items:center;column-gap:12px}
 }
+
+/* ---------- 2.0 專注學習（Gate 3：先沿用現有樣式，Gate 4 換成 V2.1） ---------- */
+.flow-card{display:flex;flex-direction:column;gap:10px;border:3px solid var(--edge);padding:16px;background:var(--panel)}
+.flow-card.done{border-color:var(--green, #3fbf6f)}
+.flow-cta{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.flow-steps{list-style:none;padding:0;margin:0;display:flex;flex-direction:column;gap:6px}
+.flow-steps li{display:flex;gap:10px;align-items:center;padding:6px 8px;border:2px solid transparent}
+.flow-steps li .mk{display:inline-flex;width:26px;height:26px;align-items:center;justify-content:center;border:2px solid var(--edge);font-weight:900;flex-shrink:0}
+.flow-steps li.ok .mk{background:var(--green, #3fbf6f);color:#0b1020}
+.flow-steps li.cur{border-color:var(--gold)}
+.flow-steps li.skip{opacity:.7}
+.flow-steps li .hint{margin-left:auto}
+.hint-layer{display:flex;flex-direction:column;gap:6px;border-left:4px solid var(--gold);padding-left:12px;margin-bottom:10px}
+@media (max-width:600px){ .flow-cta .btn.big{width:100%} }
