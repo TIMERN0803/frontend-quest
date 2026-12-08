@@ -880,6 +880,16 @@ table.lt th,table.lt td{border-bottom:2px solid #F1F2F3}
 .streakstat{color:#B45309}
 .day b{color:#61676E}
 .kcard.locked .kt{color:#61676E}
+/* 階段能力驗收：確認／調整目標日 */
+.cp-date{margin:8px 0}
+.cp-date .row{flex-wrap:wrap;gap:8px;align-items:flex-end}
+.cp-f{display:flex;flex-direction:column;gap:4px;font-size:.9rem;flex:1 1 160px;min-width:0}
+.cp-f input{width:100%;min-width:0}
+.cp-date .gpt-err{margin-top:8px}
+/* 課程總表多了「學習目標」欄：手機上改成橫向捲動，不把字擠成直排 */
+table.co-table{min-width:680px}
+.co-table th{white-space:nowrap}
+.co-table td.goal{min-width:110px}
 
 /* 驗收頁精簡：其他驗收收起來、執行狀態的欄位收在「編輯」裡 */
 .ms-fold>summary,.ct-edit>summary{cursor:pointer;font-size:13.5px;color:var(--muted);padding:4px 0}

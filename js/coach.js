@@ -21,7 +21,7 @@ function coachPlanSchema(){
     properties:{
       mode:{type:"string", enum:["day", "week"], description:"day＝單日滾動規劃；week＝一週方向（7 天）"},
       note:{type:"string", maxLength:400, description:"這次規劃的重點；week 時是這週的方向"},
-      days:{type:"array", minItems:1, maxItems:14, description:"每天一筆，日期不能重複；今天以前的日子不會被覆蓋", items:{type:"object", required:["date", "items"],
+      days:{type:"array", minItems:0, maxItems:14, description:"每天一筆，日期不能重複；今天以前的日子不會被覆蓋。只調整 checkpoints（階段能力驗收目標日）時可以是空陣列", items:{type:"object", required:["date", "items"],
         properties:{
           date:{type:"string", pattern:"^[0-9]{4}-[0-9]{2}-[0-9]{2}$", description:"YYYY-MM-DD"},
           focus:{type:"string", maxLength:60, description:"這天的主題"},
@@ -33,7 +33,12 @@ function coachPlanSchema(){
               t:{type:"string", minLength:1, maxLength:80, description:"項目名稱；已完成的任務要複習時寫上「複習」"},
               min:{type:"integer", minimum:0, maximum:240, description:"分鐘"},
               k:{type:"string", enum:["new", "review", "practice"], description:"類型（選填）：new 新知識、review 複習、practice 實作，網站用來統計時間分布"},
-              why:{type:"string", maxLength:120, description:"為什麼排這個"}}}}}}}}};
+              why:{type:"string", maxLength:120, description:"為什麼排這個"}}}}}}},
+      checkpoints:{type:"array", maxItems:3, description:"選填：調整階段能力驗收（learningPath.checkpoints）的目標日。只寫要改的；不能標通過，也不能改公司驗收日（milestones）",
+        items:{type:"object", required:["id", "targetDate"], properties:{
+          id:{type:"string", enum:(typeof FQ2_CHECKPOINTS !== "undefined" ? FQ2_CHECKPOINTS : []).map(function(c){ return c.id; }), description:"階段能力驗收 id"},
+          targetDate:{type:"string", pattern:"^[0-9]{4}-[0-9]{2}-[0-9]{2}$", description:"新的目標日（不能早於今天）；超過只代表要重新評估，不代表公司驗收失敗"},
+          why:{type:"string", maxLength:100, description:"為什麼這樣排／調整的原因；改已確認的日期時必填"}}}}}};
 }
 
 /* ---------- 快照內容 ---------- */
@@ -89,9 +94,10 @@ function coachSnapshot(opt){
     app:"frontend-quest-coach", schema:COACH_SCHEMA, generatedAt:new Date().toISOString(), today:now, weekday:gptWeekday(now),
     roles:{coach:"前端學習教練（ChatGPT 專案）：負責規劃、教學和計畫調整，回覆 planFormat 的 JSON 由使用者貼回網站", dot:"Dot：負責追蹤、提醒和跨專案的時間協調；讀快照看進度、到期複習、公司訓練的 Mentor 安排與風險，不直接改學習計畫，需要調整時提醒使用者找前端學習教練"},
     about:"前端冒險地圖的唯讀學習快照。使用者是 UI/UX 設計師，正在公司新人訓練中學前端。A 軌＝公司新人訓練（上班時間，依公司驗收日和 Mentor 指示，不算個人學習時間）；B 軌＝個人前端學習（平日上班前為主，晚上留給健身與休息）。這份資料只能讀，計畫請用 planFormat 的 JSON 回覆，由使用者貼回網站。",
-    planFormat:'{"mode":"day|week","note":"重點","days":[{"date":"YYYY-MM-DD","focus":"主題","rest":false,"co":["公司訓練提醒（選填）"],"items":[{"id":"任務id或空字串","t":"項目","min":30,"why":"理由"}]}]}',
+    planFormat:'{"mode":"day|week","note":"重點","days":[{"date":"YYYY-MM-DD","focus":"主題","rest":false,"co":["公司訓練提醒（選填）"],"items":[{"id":"任務id或空字串","t":"項目","min":30,"why":"理由"}]}],' + GPT_CP_EXAMPLE + '}',
+    planFormatNote:"checkpoints 是選填的：只在要調整階段能力驗收的目標日時加上；只調整目標日時 days 可以是空陣列。沒有 checkpoints 的舊格式照樣可以匯入。",
     planSchema:coachPlanSchema(),
-    rules:["公司驗收日期不能改，也不能降低驗收標準", "B 軌每天不超過 preferences 的可用分鐘；假日自由安排的日子只排選做", "先排到期複習，再排驗收相關的 P0 和還沒學的前置", "沒完成的項目重新評估優先順序，不要整批補做", "公司已做過的實作（evidence）只排知識驗收（小測驗＋用自己的話解釋），不重複練習", "只用 quests 裡存在的任務 id；複習、錯題、休息類項目 id 用空字串"],
+    rules:["公司驗收日期不能改，也不能降低驗收標準", "B 軌每天不超過 preferences 的可用分鐘；假日自由安排的日子只排選做", "先排到期複習，再排驗收相關的 P0 和還沒學的前置", "沒完成的項目重新評估優先順序，不要整批補做", "公司已做過的實作（evidence）只排知識驗收（小測驗＋用自己的話解釋），不重複練習", "只用 quests 裡存在的任務 id；複習、錯題、休息類項目 id 用空字串", "階段能力驗收（learningPath.checkpoints）的目標日可以依實際進度用 checkpoints 調整，改已確認的日期要寫原因；不能標成已通過。超過目標日（overdue）只代表要重新評估，不代表公司驗收失敗"],
     preferences:{dailyMinutes:D.min, slot:DAILY_SLOTS[D.slot], bufferMinutes:D.buf, weekend:D.weekend === "free" ? "自由安排（不強制）" : "照平日時間", reviewMode:{name:mode.n, reviewMinutes:mode.review, cap:memCap(m)},
       next14:Array.apply(null, Array(14)).map(function(_, i){ var d = memAdd(now, i), b = dailyBudget(D, d), o = {date:d, min:b.min, free:b.free ? 1 : 0, buf:b.buf, plan:b.plan, slot:b.slot}; if (b.time) o.time = b.time; if (b.custom) o.custom = 1; return o; }),
       nextAvailable:dailyNextAvail(D, now)},
@@ -189,6 +195,7 @@ function coachDotInstructions(){
     "- 分工：前端學習教練（另一個 ChatGPT 專案）負責規劃、教學和調整學習計畫；你不排學習計畫、不改 JSON，只追蹤和提醒。需要調整計畫時，提醒我把快照交給前端學習教練。",
     "- 每天幫我看：今天 B 軌排了什麼、預計和實際時間（plan.days 的 min、act、itemsActual）、還沒完成或卡關的項目、到期複習數量（memory.dueToday）、計時器有沒有忘了停（plan.timer）。",
     "- 公司訓練（companyTraining）：追蹤 Mentor 安排的預計執行日期、等待 Mentor 的項目和 risk；原定驗收日（dueDate）不能改，正式驗收只看 milestones.accepted。等待 Mentor 的實務不要建議我用個人時間補做。",
+    "- 階段能力驗收（learningPath.checkpoints）：目標日快到或已經超過（overdue）時提醒我；超過時只提醒我找前端學習教練重新評估，不要說成公司驗收失敗，也不要自己改目標日。",
     "- 時間協調：看 calendar（每週可用、已安排、剩餘時間）和 preferences.next14（每天可用時間、緩衝、時段），跟我其他專案的時間對照；B 軌時間不夠時，建議我縮減或延後，不要壓縮健身和休息。",
     "- 每週提醒一次 learningStats（預計 vs 實際、完成率、未完成原因、A 軌和 B 軌分開的時間）。",
     "- 快照的 generatedAt 超過 24 小時就提醒我更新。不要要求同步代碼、唯讀網址或公司內部資料。用繁體中文，簡短、先講結論。"
@@ -229,6 +236,7 @@ function coachInstructions(){
     "- 公司驗收日期不能改，也不能降低任務或驗收標準。沒完成的項目重新評估，不要整批補做。",
     "- 分工：你是前端學習教練，負責規劃、教學和計畫調整；Dot 負責追蹤、提醒和跨專案時間協調（快照的 roles）。",
     "- 參考 calendar（每週時間預算）、preferences.next14 的緩衝（排課控制在 plan 分鐘內）、learningStats（預計 vs 實際、完成率、未完成原因）和 plan.days 的實際學習紀錄調整份量；companyTraining 裡等待 Mentor（wait）的實務任務不要排進 B 軌。",
+    "- 階段能力驗收（learningPath.checkpoints）是自己的能力檢核，不是公司正式驗收：目標日可以依進度、前置任務、每日可用時間、複習和 Mentor 安排調整（計畫 JSON 加選填的 checkpoints，改日期要寫 why）；公司驗收日期和標準不能改。超過目標日只代表要重新評估，不代表公司驗收失敗。",
     "- 要給我新的計畫時，最後附上一段 ```json 區塊，格式照快照的 planFormat，只用 quests 裡存在的任務 id。我會把整段回覆貼回網站匯入。",
     "- 這個介面只能讀，你沒辦法改我的存檔；不要叫我提供同步代碼或公司內部資料。",
     "- 用繁體中文回答，簡潔、具體，先講結論。"
@@ -370,6 +378,7 @@ function coachProjectInstructions(){
     "- 公司驗收日期不能改，也不能降低任務或驗收標準。沒完成的項目重新評估，不要整批補做。",
     "- 分工：你是前端學習教練，負責規劃、教學和計畫調整；Dot 負責追蹤、提醒和跨專案時間協調（快照的 roles）。",
     "- 參考 calendar（每週時間預算）、preferences.next14 的緩衝（排課控制在 plan 分鐘內）、learningStats（預計 vs 實際、完成率、未完成原因）和 plan.days 的實際學習紀錄調整份量；companyTraining 裡等待 Mentor（wait）的實務任務不要排進 B 軌。",
+    "- 階段能力驗收（learningPath.checkpoints）是自己的能力檢核，不是公司正式驗收：目標日可以依進度、前置任務、每日可用時間、複習和 Mentor 安排調整（計畫 JSON 加選填的 checkpoints，改日期要寫 why）；公司驗收日期和標準不能改。超過目標日只代表要重新評估，不代表公司驗收失敗。",
     "- 要給我新的計畫時，最後附上一段 ```json 區塊，格式照快照的 planFormat，只用 quests 裡存在的任務 id。我會把整段回覆貼回網站匯入。",
     "- 不要叫我提供同步代碼、唯讀網址或公司內部資料。",
     "- 用繁體中文回答，簡潔、具體，先講結論。"
@@ -390,6 +399,7 @@ function coachChatGptInstructions(){
     "- 公司驗收日期不能改，也不能降低任務或驗收標準。沒完成的項目重新評估，不要整批補做。",
     "- 分工：你是前端學習教練，負責規劃、教學和計畫調整；Dot 負責追蹤、提醒和跨專案時間協調（快照的 roles）。",
     "- 參考 calendar（每週時間預算）、preferences.next14 的緩衝（排課控制在 plan 分鐘內）、learningStats（預計 vs 實際、完成率、未完成原因）和 plan.days 的實際學習紀錄調整份量；companyTraining 裡等待 Mentor（wait）的實務任務不要排進 B 軌。",
+    "- 階段能力驗收（learningPath.checkpoints）是自己的能力檢核，不是公司正式驗收：目標日可以依進度、前置任務、每日可用時間、複習和 Mentor 安排調整（計畫 JSON 加選填的 checkpoints，改日期要寫 why）；公司驗收日期和標準不能改。超過目標日只代表要重新評估，不代表公司驗收失敗。",
     "- 要給我新的計畫時，最後附上一段 ```json 區塊，格式照網頁的 planFormat 與 planSchema，只用 quests 裡存在的任務 id。我會把整段回覆貼回網站匯入。",
     "- 不要叫我提供同步代碼或公司內部資料。用繁體中文回答，簡潔、具體，先講結論。"
   ].join("\n");
@@ -408,6 +418,7 @@ function coachCodexInstructions(){
     "- 公司驗收日期不能改，也不能降低任務或驗收標準。沒完成的項目重新評估，不要整批補做。",
     "- 分工：你是前端學習教練，負責規劃、教學和計畫調整；Dot 負責追蹤、提醒和跨專案時間協調（快照的 roles）。",
     "- 參考 calendar（每週時間預算）、preferences.next14 的緩衝（排課控制在 plan 分鐘內）、learningStats（預計 vs 實際、完成率、未完成原因）和 plan.days 的實際學習紀錄調整份量；companyTraining 裡等待 Mentor（wait）的實務任務不要排進 B 軌。",
+    "- 階段能力驗收（learningPath.checkpoints）是自己的能力檢核，不是公司正式驗收：目標日可以依進度、前置任務、每日可用時間、複習和 Mentor 安排調整（計畫 JSON 加選填的 checkpoints，改日期要寫 why）；公司驗收日期和標準不能改。超過目標日只代表要重新評估，不代表公司驗收失敗。",
     "- 要給我新的計畫時，最後附上一段 ```json 區塊，格式照快照的 planFormat，只用 quests 裡存在的任務 id。我會把整段回覆貼回網站匯入。",
     "- 不要叫我提供同步代碼或公司內部資料。用繁體中文回答，簡潔、具體，先講結論。"
   ].join("\n");

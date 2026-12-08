@@ -80,6 +80,32 @@ module.exports = async () => {
   gptUI.mode = "day"; gptUI.start = tm;
   ok(/昨天沒做完｜延後/.test(gptPrompt()) && /重新評估優先順序/.test(gptPrompt()), "沒完成的項目放進提示詞，請 GPT 重新評估");
 
+  /* ---------- 階段能力驗收目標日（PR #25 併進 2.0）：AI 教練建議、使用者確認 ---------- */
+  ok(/## 階段能力驗收/.test(gptPrompt()) && gptPrompt().includes("fq2-cp-css") && /"checkpoints":\[/.test(gptPrompt()) && /不代表公司驗收失敗/.test(gptPrompt()), "提示詞列出三個階段能力驗收和 checkpoints 的 JSON 範例");
+  const cpSaved = JSON.stringify(st.learningV2 || null), gptSaved = JSON.stringify(st.gpt), msSaved = JSON.stringify(MILESTONES);
+  const d1 = memAdd(t, 5), d2 = memAdd(t, 9);
+  gptOpen("plan", t);
+  gptUI.reply = wrap({note:"只調整目標日", days:[], checkpoints:[{id:"fq2-cp-css", targetDate:d1, why:"先把 CSS 打底"}, {id:"fq2-cp-nope", targetDate:d1}]});
+  click('[data-act="gpt-import"]');
+  const box = () => document.getElementById("dlg-box").textContent;
+  ok(/階段能力驗收目標日/.test(box()) && /fq2-cp-nope/.test(box()) && document.querySelector('[data-act="gpt-confirm"]') && /1 個目標日/.test(document.querySelector('[data-act="gpt-confirm"]').textContent), "只有 checkpoints 的 JSON 可以匯入：預覽列出要改的目標日和跳過的 id");
+  click('[data-act="gpt-confirm"]');
+  const rc = fq2CpRecord(st, "fq2-cp-css");
+  ok(rc.date === d1 && rc.confirmed && rc.hist[0].why === "AI 教練：先把 CSS 打底" && JSON.stringify(st.gpt) === gptSaved, "確認後只改目標日（留紀錄），每日計畫不動");
+  ok(JSON.stringify(MILESTONES) === msSaved, "公司驗收日沒有被動到");
+  closeDlg();
+  openFlowCp();
+  const di = document.getElementById("cpd-fq2-cp-css");
+  ok(di && di.value === d1 && document.querySelector('[data-act="flow-cp-date"][data-id="fq2-cp-css"]') && /修改紀錄/.test(document.getElementById("flow-panel").textContent), "階段能力驗收頁可以調整目標日，看得到修改紀錄");
+  di.value = d2; click('[data-act="flow-cp-date"][data-id="fq2-cp-css"]');
+  ok(fq2CpRecord(st, "fq2-cp-css").date === d1 && /原因/.test(document.getElementById("flow-panel").textContent), "改已確認的日期沒寫原因：不存，提示要寫原因");
+  document.getElementById("cpd-fq2-cp-css").value = d2; document.getElementById("cpw-fq2-cp-css").value = "公司專案加需求";
+  click('[data-act="flow-cp-date"][data-id="fq2-cp-css"]');
+  const rc2 = fq2CpRecord(st, "fq2-cp-css");
+  ok(rc2.date === d2 && rc2.hist.length === 2 && rc2.hist[0].from === d1 && rc2.hist[0].why === "公司專案加需求" && JSON.parse(localStorage.getItem("frontend-quest-log-v1")).learningV2.checkpoints["fq2-cp-css"].date === d2, "寫了原因就存檔，保留舊日期");
+  closeFlow();
+  st.learningV2 = JSON.parse(cpSaved); if (!st.learningV2) delete st.learningV2; saveLocal(); render();
+
   /* ---------- 檢查：重複、前置、每日時間 ---------- */
   const pre = Object.keys(QUEST_META_RAW).find(id => metaOf(id).pre.some(x => !gptReady(x)));
   const chk2 = gptCheck({days:[{date:wd, focus:"", co:[], items:[{id:pre, t:"A", min:80}, {id:pre, t:"A 又一次", min:20}, {id:"", t:"複習", min:10}]}], unknown:[]});
