@@ -118,7 +118,7 @@ function lessonHTML(id){
         '</div><div class="qfb" id="qfb-'+qi+'" aria-live="polite"></div></div>';
     }).join("")+'</div></section>';
   var html =
-    '<div class="lesson-bar"><span class="eyebrow">Lv'+info.stage+' '+esc(sg.name)+(q.day ? ' · '+q.day : "")+' · 課程</span>'+
+    '<div class="lesson-bar"><span class="eyebrow">課程 · '+esc(typeof flowUnitName === "function" && flowUnitName(id) ? flowUnitName(id) : sg.name)+(q.day ? ' · '+q.day : "")+'</span>'+
       '<button class="btn ghost" data-act="close-lesson" id="lesson-close">關閉</button></div>'+
     '<div class="lsec"><h2 id="lesson-title">'+esc(q.t)+'</h2><p class="intro">'+fmt(L.intro)+'</p></div>'+
     (GUIDES[id] ? '<div class="g-callout"><span>覺得太抽象？用白話和小練習，'+GUIDES[id].steps.length+' 個小步驟帶你一步步學。</span><button class="btn sky small" data-act="guide" data-q="'+id+'">一步步學</button></div>' : "")+
@@ -148,10 +148,10 @@ function refreshLesson(){
     var action;
     if (done) action = '<span class="pass-tag">任務已完成</span>';
     else if (stState === "locked") action = '<span class="hint">'+esc(lockedWhy(id))+'</span>';
-    else if (!passed) action = '<span class="hint">'+(WORK[id] ? "通過上面的小測驗、練功場也合格之後，任務會自動完成。" : "先通過上面的小測驗，就能完成任務。")+'</span>';
-    else if (WORK[id] && !st.work[id]) action = '<span class="hint">在練功場通過檢查後，任務會自動完成。</span>';
+    else if (!passed) action = '<span class="hint">'+(WORK[id] ? "通過上面的小測驗、程式實作也合格之後，任務會自動完成。" : "先通過上面的小測驗，就能完成任務。")+'</span>';
+    else if (WORK[id] && !st.work[id]) action = '<span class="hint">在程式實作通過檢查後，任務會自動完成。</span>';
     else action = '<div><button class="btn" data-act="toggle" data-q="'+id+'">完成任務 +'+q.xp+' XP</button></div>';
-    if (WORK[id] && stState !== "locked") action = '<div class="try-actions"><button class="btn sky" data-act="work" data-k="'+id+'">'+(st.work[id] ? "打開練功場" : "在網站裡動手做")+'</button>'+(st.work[id] ? '<span class="pass-tag">作業合格</span>' : "")+'</div>' + action;
+    if (WORK[id] && stState !== "locked") action = '<div class="try-actions"><button class="btn sky" data-act="work" data-k="'+id+'">'+(st.work[id] ? "打開程式實作" : "在網站裡動手做")+'</button>'+(st.work[id] ? '<span class="pass-tag">作業合格</span>' : "")+'</div>' + action;
     taskEl.innerHTML = '<div class="task-box'+((passed||done)?"":" wait")+'"><b>'+fmt(q.d)+'</b><span class="cond">完成條件：'+fmt(q.c)+'</span>'+
       (q.link ? '<a href="'+esc(q.link)+'" target="_blank" rel="noopener">'+esc(q.lt||"開啟教材")+' ↗</a>' : "")+action+'</div>';
   }

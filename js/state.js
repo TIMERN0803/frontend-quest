@@ -11,14 +11,14 @@ var BADGES = [
   {id:"first", g:"1st", n:"踏出第一步", d:"完成第 1 個任務", ok:function(s){return s.questCount>=1;}},
   {id:"s3", g:"3d", n:"三日不輟", d:"連續打卡 3 天", ok:function(s){return s.bestStreak>=3;}},
   {id:"s7", g:"7d", n:"一週全勤", d:"連續打卡 7 天", ok:function(s){return s.bestStreak>=7;}},
-  {id:"boss1", g:"Lv0", n:"初次討伐", d:"打敗第一個 Boss", ok:function(s){return !!st.bosses.lv0;}},
+  {id:"boss1", g:"Lv0", n:"初次討伐", d:"通過第一個階段挑戰", ok:function(s){return !!st.bosses.lv0;}},
   {id:"push", g:"git", n:"第一次 Push", d:"在模擬終端機把自己的分支 push 上去", ok:function(){return !!st.done.h7;}},
   {id:"pr1", g:"PR", n:"第一個真實 PR", d:"在公司 repo 發出第一個 PR 並回報連結", ok:function(){return Object.keys(st.pr||{}).length>=1;}},
   {id:"mini", g:"+1", n:"累了也不放棄", d:"用迷你任務守住連續天數", ok:function(s){return s.miniCount>=1;}},
   {id:"xp500", g:"500", n:"小有成就", d:"累積 500 XP", ok:function(s){return s.xp>=500;}},
-  {id:"tw", g:"tw", n:"不手刻 CSS", d:"打敗 Tailwind 的 Boss", ok:function(){return !!st.bosses.lv3;}},
+  {id:"tw", g:"tw", n:"不手刻 CSS", d:"通過 Tailwind 的階段挑戰", ok:function(){return !!st.bosses.lv3;}},
   {id:"xp2000", g:"2k", n:"經驗豐富", d:"累積 2000 XP", ok:function(s){return s.xp>=2000;}},
-  {id:"vue", g:"</>", n:"元件工匠", d:"打敗 Vue 的 Boss", ok:function(){return !!st.bosses.lv4;}},
+  {id:"vue", g:"</>", n:"元件工匠", d:"通過 Vue 的階段挑戰", ok:function(){return !!st.bosses.lv4;}},
   {id:"quiz1", g:"A+", n:"好學生", d:"通過第一次課程小測驗", ok:function(s){return s.quizCount>=1;}},
   {id:"cards20", g:"20", n:"圖鑑收藏家", d:"收集 20 張知識卡", ok:function(s){return s.cardCount>=20;}},
   {id:"chest1", g:"BOX", n:"寶箱獵人", d:"打開第一個每日寶箱", ok:function(s){return s.chestCount>=1;}},
@@ -27,7 +27,7 @@ var BADGES = [
   {id:"mem1", g:"SRS", n:"記憶點燈", d:"完成第一次到期複習", ok:function(s){return s.reviewCount>=1;}},
   {id:"mem7", g:"7x", n:"溫故知新", d:"在 7 個不同的日子做過到期複習", ok:function(s){return s.reviewDays>=7;}},
   {id:"trial1", g:"WK", n:"試煉勇者", d:"完成一次每週記憶試煉", ok:function(s){return s.trialCount>=1;}},
-  {id:"abyss3", g:"UP", n:"深淵歸來", d:"讓 3 題錯題離開錯題深淵（隔天以上連續答對 2 次）", ok:function(){return memSolvedCount(st.mem)>=3;}},
+  {id:"abyss3", g:"UP", n:"深淵歸來", d:"讓 3 題錯題離開錯題練習（隔天以上連續答對 2 次）", ok:function(){return memSolvedCount(st.mem)>=3;}},
   {id:"note5", g:"FN", n:"費曼學徒", d:"寫下 5 則費曼筆記", ok:function(){return memNoteCount(st.mem)>=5;}},
   {id:"lv4", g:"Lv4", n:"融會貫通", d:"有一個知識點的熟練度到 Lv.4（系統估算）", ok:function(){return memMaxLevel(st.mem)>=4;}}
 ];
@@ -179,7 +179,7 @@ function stats(){
   var best = 0, sorted = Object.keys(dates).sort(), run = 0, prev = null;
   sorted.forEach(function(d){ run = (prev && shift(prev,1) === d) ? run+1 : 1; if (run > best) best = run; prev = d; });
   return {xp:xp, chestCount:chestCount, questCount:questCount, quizCount:quizCount, cardCount:cardCount, miniCount:miniCount, streak:streak, bestStreak:best, todayActive:!!dates[t], todayMini:!!st.mini[t],
-    reviewDays:reviewDays, reviewCount:reviewCount, trialCount:trialCount};
+    reviewDays:reviewDays, reviewCount:reviewCount, trialCount:trialCount, dates:dates};
 }
 /* 跳關小測驗解鎖到的最遠區域（沒有跳關就是 -1） */
 function skipIdx(){
@@ -197,18 +197,18 @@ function currentStage(){
   for (i=0;i<STAGES.length;i++){ if (stageState(i) === "open") return i; }
   return STAGES.length-1;
 }
-/* Boss 只看原本的主線任務（gate 不是 false 的）；第二階段新增的任務標成 gate:false，不會讓已經在打的 Boss 突然多出條件 */
+/* 階段挑戰只看原本的主線任務（gate 不是 false 的）；第二階段新增的任務標成 gate:false，不會讓已經在打的階段挑戰突然多出條件 */
 function coreQuests(i){ return STAGES[i].quests.filter(function(q){ return q.gate !== false; }); }
 function stageTotal(i){ return coreQuests(i).length; }
 function stageDone(i){ return coreQuests(i).filter(function(q){ return !!st.done[q.id]; }).length; }
 function stageReady(i){ return stageDone(i) === stageTotal(i); }
-/* 任務能不能做：區域打開（或已通關）就能做；公司實務支線（track:"company"）不管主線 Boss，隨時都能做 */
+/* 任務能不能做：區域打開（或已通關）就能做；公司實務支線（track:"company"）不管主線階段挑戰，隨時都能做 */
 function isCompany(id){ var e = QUEST_INDEX[id]; return !!e && e.q.track === "company"; }
 /* 2.0（Gate 1 確認「依前置解鎖」，Gate 3 接上）：原本能做的一律還是能做；另外前置任務都完成、或已經有進度的也能做（fq2-map.js） */
 function questOpen(id){ var e = QUEST_INDEX[id]; if (!e) return false; if (stageState(e.stage) !== "locked" || e.q.track === "company") return true; return typeof fq2Open === "function" && fq2Open(id, st, null); }
-function lockedWhy(id){ var m = typeof fq2OpenInfo === "function" ? fq2OpenInfo(id, st, null).missing : []; return m.length ? "先完成前置任務：" + m.map(function(p){ return QUEST_INDEX[p] ? QUEST_INDEX[p].q.t : p; }).join("、") + "。" : "先打敗上一關的 Boss。"; }
-/* 自動完成：網站能自己檢查的任務（有練功場的任務），條件都達成就自動完成，不用再按按鈕
-   條件：區域已解鎖、有課程的話測驗已通過、練功場已合格 */
+function lockedWhy(id){ var m = typeof fq2OpenInfo === "function" ? fq2OpenInfo(id, st, null).missing : []; return m.length ? "先完成前置任務：" + m.map(function(p){ return QUEST_INDEX[p] ? QUEST_INDEX[p].q.t : p; }).join("、") + "。" : "先通過上一關的階段挑戰。"; }
+/* 自動完成：網站能自己檢查的任務（有程式實作的任務），條件都達成就自動完成，不用再按按鈕
+   條件：區域已解鎖、有課程的話測驗已通過、程式實作已合格 */
 function laterDate(a, b){ return !a ? b : (!b ? a : (a > b ? a : b)); }
 function tryAutoQuest(id){
   var info = QUEST_INDEX[id];

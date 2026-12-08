@@ -13,8 +13,8 @@
      budget       單一時間入口 {min, buf}：min 是 null（沿用 daily）或 0/10/30/60/75/90；buf 是 null（沿用 daily.buf）或 0–30。
                   10 分鐘是新的忙碌模式，舊的 daily 表達不了，所以存在這裡；daily 本身不動。
      resume       專注學習的接續點 {q, unit, step, attempts, hints, assisted, startedAt, at}，沒有就是 null。
-                  草稿本身仍然在練功場原本的 localStorage key，這裡不存程式碼。
-     checkpoints  階段能力驗收 {id: {date, confirmed, hist:[{at, from, to, why}], challenge:{date, assisted}, bosses:{Boss key: date}}}（fq2-sched.js、fq2-flow.js）
+                  草稿本身仍然在程式實作原本的 localStorage key，這裡不存程式碼。
+     checkpoints  階段能力驗收 {id: {date, confirmed, hist:[{at, from, to, why}], challenge:{date, assisted}, bosses:{階段挑戰 key: date}}}（fq2-sched.js、fq2-flow.js）
      auto         自動排程是否寫進每日計畫（預設 false：只顯示建議，不改計畫）
      sched        自動排程上次寫進計畫的紀錄 {date, fp, auto:[項目 key]}：哪些未開始項目是自動排的，重排時只換這些
      indep        獨立挑戰的這一次 {任務id: {date, n, assisted, hints, by, passed, earned}}：看了提示或切去看課程，這次就不算獨立（fq2-flow.js）

@@ -1,4 +1,4 @@
-/* 迷你 Tailwind：練功場的預覽在隔離的 shadow root 裡，官方 Tailwind 套不進去，
+/* 迷你 Tailwind：程式實作的預覽在隔離的 shadow root 裡，官方 Tailwind 套不進去，
    所以這裡自己把「常用的 Tailwind class」翻譯成 CSS。數值和顏色跟 Tailwind v3 預設一致，
    只支援常用的部分；沒支援的 class 會直接被忽略。
    另外支援「token 顏色」：bg-surface、text-primary 這類不在預設色盤裡的名字，

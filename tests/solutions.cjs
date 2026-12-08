@@ -319,7 +319,7 @@ module.exports.ui = async function(){
   ok(!!document.querySelector('#dlg-box [data-k="boss-lv6"]'), "Lv6 Boss 對話框可以開始挑戰");
   closeDlg();
   openBoss(0);
-  ok(/已打敗/.test(document.getElementById("dlg-box").textContent), "已打敗的 Boss 紀錄還在");
+  ok(/已通過/.test(document.getElementById("dlg-box").textContent), "已通過的階段挑戰（舊 Boss）紀錄還在");
   closeDlg();
   setView("world");
   return out;
@@ -356,8 +356,8 @@ module.exports.memory = async function(){
   /* 2. 畫面 */
   setView("memory"); render(); await wait(20);
   const v = document.getElementById("view-memory");
-  ok(!!document.querySelector('.nav [data-v="memory"]'), "選單有「記憶」分頁");
-  ok(["今日記憶複習","未來七天的複習排程","知識熟練度總覽","錯題深淵","每週記憶試煉","知識圖鑑挑戰","冒險者筆記","學習歷史與熟練度趨勢"].every(t => v.textContent.indexOf(t) >= 0), "記憶殿堂的 8 個區塊都有");
+  ok(!!document.querySelector('.nav [data-v="codex"]') && !!document.querySelector('#view-memory .subnav [data-v="memory"][aria-current="page"]') && document.querySelector('.nav [data-v="codex"]').getAttribute("aria-current") === "page", "記憶複習放在「知識庫」入口裡（Gate 4：四個入口），導覽標示目前位置");
+  ok(["今日記憶複習","未來七天的複習排程","知識熟練度總覽","錯題練習","每週記憶試煉","知識卡挑戰","學習筆記","學習歷史與熟練度趨勢"].every(t => v.textContent.indexOf(t) >= 0), "記憶殿堂的 8 個區塊都有");
   ok(/估算/.test(v.textContent) && /不是真實的大腦記憶保留率/.test(v.textContent), "標示熟練度是估算指標，不是真實記憶保留率");
   ok(v.querySelectorAll(".mem-week li").length === 7, "未來七天排程");
 
