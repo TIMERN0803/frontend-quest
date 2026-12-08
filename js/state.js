@@ -171,6 +171,8 @@ function stats(){
   var mem = st.mem || {}, reviewDays = 0, reviewCount = 0, trialCount = 0;
   Object.keys(mem.days || {}).forEach(function(d){ var n = (mem.days[d] && mem.days[d].n) || 0; if (n > 0){ xp += Math.min(n, 10) * MEM_XP; reviewDays++; reviewCount += n; dates[d] = 1; } });
   Object.keys(mem.trials || {}).forEach(function(w){ var T = mem.trials[w]; if (T && T.end){ xp += TRIAL_XP; trialCount++; dates[T.end] = 1; } });
+  /* 2.0：公司訓練紀錄標了任務、而且那個任務的知識驗收已通過（有課程的要過小測驗＋自己的話解釋），那天也算打卡。不加 XP */
+  if (typeof fq2CheckinDates === "function") Object.keys(fq2CheckinDates(st, {hasQuiz:function(id){ return !!LESSONS[id]; }})).forEach(function(d){ dates[d] = 1; });
   var t = today();
   var streak = 0, cur = dates[t] ? t : shift(t, -1);
   while (dates[cur]) { streak++; cur = shift(cur, -1); }

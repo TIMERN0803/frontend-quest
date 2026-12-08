@@ -2,8 +2,20 @@
 "use strict";
 
 /* ---------- Actions ---------- */
+/* 2.0 自動排程：只有開啟（learningV2.auto）時才把今天的建議寫進計畫；建議沒變（指紋相同）就不動。
+   已開始、有紀錄、計時中的項目和手動／GPT 匯入的項目都保留。回傳有沒有改 */
+function fq2AutoTick(){
+  if (typeof fq2Propose !== "function" || !st.learningV2 || st.learningV2.auto !== true) return false;
+  var now = today(), P = fq2Propose(st, fq2LiveEnv()), sc = st.learningV2.sched;
+  if (sc && sc.date === now && sc.fp === P.fp) return false;
+  var r = fq2PlanApply(st.gpt, st.tmr, P, new Date().toISOString(), sc && sc.date === now ? sc.auto : []);
+  st.learningV2.sched = {date:now, fp:P.fp, auto:r.auto};
+  if (r.changed){ st.gpt = r.plan; st.tmr = r.tmr; }
+  return true;
+}
 function commit(before){
   memSync(st, today());   // 新通過的小測驗加入複習排程、重算熟練度
+  fq2AutoTick();
   st.updatedAt = Date.now();
   saveLocal(); scheduleRemote();
   if (typeof coachSchedule === "function") coachSchedule();   // AI 教練快照（有開、有登入才會發布）
@@ -311,7 +323,7 @@ function attachCloud(ref, okState){
 }
 
 sweepAutoComplete();
-if (memSync(st, today())) saveLocal();
+if (memSync(st, today()) | fq2AutoTick()) saveLocal();
 render();
 if (saveBlocked) toast("本機存檔讀不出來，已暫停存檔（原始內容另外保留）。請到選單「存檔備份」還原");
 if (typeof coachInit === "function") coachInit();

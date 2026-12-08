@@ -147,6 +147,38 @@ const OLD_SAVE = fs.existsSync(path.join(__dirname, "old-save.json")) ? fs.readF
     }, FIX5);
     report(r3.blocked === "" && r3.c2 === "2026-11-12" && r3.saved === "2026-11-12", "有雲端存檔時：自動改用雲端的進度並恢復存檔");
     await Bp.c.close();
+
+    console.log("\n[7f] 2.0 自動排程、教練快照（Gate 2）");
+    const G = await browser.newContext(), gp = await G.newPage();
+    gp.on("pageerror", e => errors.push("pageerror（排程頁）: " + e.message));
+    await gp.addInitScript(fx => { if (!sessionStorage.getItem("seeded")) { localStorage.setItem("frontend-quest-log-v1", fx); sessionStorage.setItem("seeded", "1"); } }, FIX5);
+    await gp.goto(url, {waitUntil: "load"}); await gp.waitForTimeout(400);
+    const g = await gp.evaluate(() => {
+      const LS = "frontend-quest-log-v1", o = {};
+      const plan0 = JSON.stringify(st.gpt || null);
+      o.offNoWrite = !fq2AutoTick() && JSON.stringify(st.gpt || null) === plan0;
+      st.learningV2 = fq2Normalize(Object.assign({}, st.learningV2 || {}, {auto:true}));
+      const b = stats(); commit(b);
+      const d = planFind(st.gpt, today());
+      o.items = d ? d.items.length : 0; o.sched = st.learningV2.sched; o.revs = (st.gpt.rev || []).length;
+      const snapA = localStorage.getItem(LS);
+      commit(stats()); commit(stats());
+      const d2 = planFind(st.gpt, today());
+      o.stable = d2.items.length === o.items && (st.gpt.rev || []).length === o.revs;
+      o.saved = JSON.parse(localStorage.getItem(LS)).learningV2.sched.fp === o.sched.fp;
+      const snap = coachSnapshot(), lp = snap.learningPath;
+      o.lp = !!lp && lp.schema === 1 && Array.isArray(lp.levels) && lp.levels.length === 7 && Array.isArray(lp.checkpoints) && lp.checkpoints.length === 3;
+      const txt = JSON.stringify(lp || {});
+      o.leak = /https?:\/\/|@[a-z0-9-]+\.|syncCode|quest\//i.test(txt);
+      o.snapA = !!snapA;
+      return o;
+    });
+    report(g.offNoWrite, "自動排程預設關閉：不會改計畫");
+    report(g.items > 0 && g.sched && g.sched.date && g.sched.fp, "打開自動排程後：今天的計畫排進 " + g.items + " 項，記下指紋");
+    report(g.stable && g.saved, "之後每次存檔都不會重複排、不會多寫修改紀錄；設定有存進存檔");
+    report(g.lp, "教練快照多了選填的 learningPath（七個階段、三個階段驗收）");
+    report(!g.leak, "learningPath 沒有網址、Email 或同步代碼");
+    await G.close();
   }
   console.log("\n[8] JavaScript 錯誤");
   report(errors.length === 0, errors.length ? errors.join("\n         ") : "沒有錯誤");

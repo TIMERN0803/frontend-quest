@@ -142,7 +142,30 @@ function coachSnapshot(opt){
       reviewDays:reviewDays},
     mistakes:{open:wrongOpen.length, dueToday:typeof dueReviews === "function" ? dueReviews().length : 0, total:wrongKeys.length, byLesson:byLesson}
   };
+  var lp = coachLearningPath(); if (lp) snap.learningPath = lp;
   return snap;
+}
+/* 2.0 新增的選填欄位（舊的讀者不認得也不影響）：網站自動排程的今日建議、七個能力階段的進度、階段能力驗收與時程風險。
+   只放 id、數字和固定說明，不放使用者自己寫的文字（改日期的原因除外，會先過 coachText 的外流檢查） */
+function coachLearningPath(){
+  if (typeof fq2Propose !== "function") return null;
+  try {
+    var env = fq2LiveEnv(), P = fq2Propose(st, env), v2 = st.learningV2 || {};
+    return {schema:1,
+      note:"網站依本地規則自動產生（不是 AI）。checkpoints 是階段能力驗收，不是公司正式驗收；公司驗收看 milestones。risk 依 R＝剩餘必要分鐘 ÷ 目標日前可排新課分鐘：≤0.8 進度正常、≤1.0 需要加強、≤1.3 有時程風險、>1.3 預估無法如期完成；目標日未確認或等待 Mentor 時是「待確認」。",
+      autoPlan:v2.auto === true,
+      budgetToday:{min:P.budget.min, buffer:P.budget.buf, review:P.budget.review, learn:P.budget.learn, busy:P.budget.busy, source:P.budget.src, usedMinutes:P.used, leftMinutes:P.left},
+      today:{cta:P.cta, review:P.review, items:P.items.map(function(i){ var o = {id:i.id, kind:i.kind, min:i.min, category:FQ2_CATS[i.cat] || ""}; if (i.split) o.split = true; return o; }),
+        blocked:P.blocked, reason:P.reason},
+      levels:FQ2_LEVELS.map(function(L){ var ids = []; L.units.forEach(function(u){ ids = ids.concat(u.q); }); return {id:L.id, name:L.n, done:ids.filter(function(id){ return !!st.done[id]; }).length, total:ids.length}; }),
+      checkpoints:P.checkpoints.map(function(c){
+        var o = {id:c.id, name:c.n, passed:c.passed, risk:c.risk, riskLabel:FQ2_RISK_LABEL[c.risk], R:c.R, deadline:c.deadline, deadlineKind:c.deadlineKind, estimate:c.estimate, suggestedEarly:c.suggest,
+          remainingMinutes:c.remainMin, cumulativeMinutes:c.cumMin, availableMinutes:c.availMin == null ? null : c.availMin, challengeDone:c.challenge,
+          gaps:{notDone:c.gaps.todo, needIndependent:c.gaps.lv, masteryBelow2:c.gaps.mastery}, waitMentor:c.wait, reasons:c.reasons};
+        if (c.dateHistory) o.dateHistory = c.dateHistory.slice(0, 10).map(function(h){ return {at:h.at, from:h.from, to:h.to, why:coachText(h.why, 120)}; });
+        return o;
+      })};
+  } catch(e){ return {schema:1, error:"learningPath 產生失敗"}; }
 }
 /* 學習統計（B 軌和 A 軌分開）：這週、上週、這個月、上個月 */
 function coachStats(now, g){
