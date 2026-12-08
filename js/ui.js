@@ -208,6 +208,12 @@ function renderWorld(s){
       "<b>「"+esc(nq.t)+"」</b>。"+(LESSONS[nid] && !st.quiz[nid] ? "先讀課程、通過小測驗，再動手做。" : "完成它就能往 Boss 更近一步。");
     acts = '<button class="btn big" data-act="quest" data-q="'+nid+'">出發：'+esc(nq.t)+'</button>';
   }
+  /* 2.0 專注學習：一個主要按鈕（有到期複習先複習；有接續的先接續；否則照今天的建議） */
+  if (typeof flowTodayCta === "function"){
+    var fc = flowTodayCta();
+    acts = (fc.kind !== "none" ? '<button class="btn big green" data-act="flow-today">' + esc(fc.label) + '</button>' : '<span class="hint">' + esc(fc.reason) + '</span>') +
+      acts.replace('btn big"', 'btn ghost"').replace('btn red"', 'btn ghost"') + '<button class="btn ghost" data-act="flow-cps">階段能力驗收</button>';
+  }
   if (!s.todayActive && !allCleared) acts += '<button class="btn ghost" data-act="mini" title="打開昨天的程式碼，改一個字">今天太累？做迷你任務 +'+MINI_XP+' XP</button>';
   document.getElementById("npc").innerHTML =
     '<canvas id="npc-sprite" width="16" height="16" aria-hidden="true"></canvas>'+
@@ -355,7 +361,7 @@ function renderDlg(){
     var canDo = !L || passed;
     var act;
     if (done) act = '<span class="pass-tag">任務已完成</span>'+(stageOpen && !WORK[id] ? '<button class="linkbtn" data-act="toggle" data-q="'+id+'">取消完成</button>' : "");
-    else if (sst === "locked") act = '<span class="hint">這個區域還在迷霧中，先打敗上一個區域的 Boss。</span>';
+    else if (sst === "locked") act = '<span class="hint">還不能開始：'+esc(lockedWhy(id))+'</span>';
     else if (!canDo) act = '<span class="hint">'+(WORK[id] ? "先完成第 1 步的小測驗；練功場也合格後，任務會自動完成。" : "先完成第 1 步的小測驗，就能完成任務。")+'</span>';
     else if (WORK[id] && !st.work[id]) act = '<span class="hint">在練功場通過檢查後，任務會自動完成。</span>';
     else act = '<button class="btn green" data-act="toggle" data-q="'+id+'">完成任務 +'+q.xp+' XP</button>';
@@ -378,6 +384,7 @@ function renderDlg(){
     box.innerHTML =
       '<div class="dlg-top"><div><span class="px-label gold">LV '+si+' · '+esc(REGIONS[si].name)+(q.day ? " · "+esc(q.day) : "")+'</span><h3 id="dlg-title">'+esc(q.t)+'</h3></div>'+closeBtn+'</div>'+
       '<div><span class="chip">+'+q.xp+' XP</span></div>'+ metaChips(id) +
+      (sst !== "locked" && typeof openFlow === "function" ? '<div class="row"><button class="btn green" data-act="flow" data-q="'+id+'">'+(done && levelOf(id) >= 3 ? "專注學習：再走一次" : "專注學習：一步步帶你做完")+'</button></div>' : "")+
       '<ol class="steps">'+steps+'</ol>' + levelSection(id) + memQuestLine(id);
   } else {
     var i = dlgState.i, sg = STAGES[i], Rg = REGIONS[i], s = stageState(i), n = stageTotal(i), dn = stageDone(i);

@@ -371,7 +371,9 @@ function workMeta(key){
 }
 function openWork(key, opts){
   if (!WORK[key]) return;
-  workIndep = !!(opts && opts.indep) && key.indexOf("boss-") !== 0;
+  workIndep = !!(opts && opts.indep) && (key.indexOf("boss-") !== 0 || !!(opts && opts.cp));
+  /* 2.0：獨立挑戰開始（今天已開始的就接續同一次）；一般練功場打開同一個任務＝這次挑戰用了輔助 */
+  if (typeof fq2IndepStart === "function"){ if (workIndep) flowIndepStart(key); else flowAssist(key, "一般練功場"); }
   workOpen = key; workResults = null;
   var w = WORK[key], m = workMeta(key), mode = w.mode || "html";
   var panel = document.getElementById("work-panel"), editor;
@@ -401,13 +403,14 @@ function openWork(key, opts){
   panel.innerHTML =
     '<div class="lesson-bar"><span class="eyebrow">練功場 · '+esc(m.label)+(workIndep ? " · 獨立挑戰" : "")+'</span><button class="btn ghost" data-act="close-work" id="work-close">關閉</button></div>'+
     '<div class="lsec"><h2 id="work-title">'+esc(m.title)+'</h2><p class="intro">'+fmt(m.desc)+'</p><p class="hint">完成條件：'+fmt(m.cond)+'</p>'+
-      (workIndep ? '<p class="indep-note"><b>獨立挑戰：</b>從起始程式碼重新開始，不顯示提示、步驟說明和小抄，也不能問 Claude 導師。通過就升到「能獨立實作」。你之前的作答不會被覆蓋。</p>' : "")+'</div>'+
+      (workIndep ? '<p class="indep-note" id="indep-note">' + indepNote(key) + '</p>' : "")+'</div>'+
     (workIndep ? "" : cheatHTML(key))+
     '<section class="lsec">'+editor+
       '<div class="try-actions"><button class="btn green" data-act="check-work">檢查作業</button>'+
         '<button class="btn sky" data-act="ai-work" id="ai-btn" hidden>看不出哪裡錯？問 Claude 導師</button>'+
         '<button class="btn ghost small" data-act="copy-work">複製我的程式碼</button>'+
         '<button class="btn ghost small" data-act="reset-work">'+(mode === "terminal" ? "重新開始" : "還原起始內容")+'</button></div></section>'+
+    (workIndep ? '<section class="lsec" id="work-hints">' + hintLadderHTML(key) + '</section>' : "")+
     '<section class="lsec" id="work-result" aria-live="polite"></section>'+
     '<section class="lsec" id="work-ai" hidden><h3>Claude 導師的回饋</h3><div class="ai-box" id="ai-text"></div></section>';
   if (mode === "html" || mode === "vue" || mode === "story") paintWork(document.getElementById("work-code").value);
@@ -422,6 +425,37 @@ function openWork(key, opts){
   if (!workIndep && window.claude && typeof window.claude.use === "function"){
     window.claude.use("sample").then(function(sm){ var b = document.getElementById("ai-btn"); if (sm && b && workOpen === key) b.hidden = false; }).catch(function(){});
   }
+}
+/* 2.0 獨立挑戰的說明與四層提示（策略 → 觀念 → 步驟 → 完整示範）。看了任何一層，這次就記成輔助 */
+function indepNote(key){
+  var I = typeof fq2IndepState === "function" ? fq2IndepState(st, key, today()) : {assisted:false};
+  var boss = key.indexOf("boss-") === 0;
+  if (I.assisted) return '<b>這次用了輔助（' + esc(I.by || "提示") + '）：</b>通過也記成「輔助完成」，' + (boss ? "不算綜合挑戰" : "不會升到「能獨立實作」") + '。' + esc(md(I.retry)) + ' 起再從起始程式碼挑戰一次。';
+  return '<b>' + (boss ? "綜合挑戰" : "獨立挑戰") + '：</b>從起始程式碼重新開始，不顯示提示、步驟說明和小抄，也不能問 Claude 導師。通過就' + (boss ? "記為階段驗收的綜合挑戰" : "升到「能獨立實作」") + '。真的卡住可以看下面的提示，但這次就不算獨立。你之前的作答不會被覆蓋。';
+}
+function hintLadderHTML(key){
+  var I = typeof fq2IndepState === "function" ? fq2IndepState(st, key, today()) : {hints:0};
+  var n = I.hints || 0, html = '<h3>卡住了？</h3>';
+  var res = workResults || [], fail = res.filter(function(r){ return !r.ok; });
+  var checks = (WORK[key].checks || []).map(function(c){ return c.t; });
+  var layers = [
+    function(){ return '<p>先看完成條件，一次只改一項，改完看預覽確認。從第一個還沒打勾的開始：</p><ul class="rules">' + checks.map(function(t){ return '<li>' + fmt(t) + '</li>'; }).join("") + '</ul>'; },
+    function(){ var c = cheatHTML(key); return c ? c.replace('<details class="cheat"', '<details class="cheat" open') : '<p class="hint">這一題沒有知識卡，回想一下任務說明裡提到的語法。</p>'; },
+    function(){ var list = (fail.length ? fail : res.length ? [] : (WORK[key].checks || [])).filter(function(r){ return r.hint; }); return list.length ? '<ul class="rules">' + list.map(function(r){ return '<li>' + fmt(r.t) + '：' + fmt(r.hint) + '</li>'; }).join("") + '</ul>' : '<p class="hint">目前的檢查都通過了。</p>'; },
+    function(){ var w = WORK[key]; return (w.howto ? '<ol class="howto">' + w.howto.map(function(t){ return '<li>' + fmt(t) + '</li>'; }).join("") + '</ol>' : "") + (typeof GUIDES !== "undefined" && GUIDES[key] ? '<p>完整的步驟示範在「一步步學」：</p><button class="btn small" data-act="guide" data-q="' + key + '">打開一步步學</button>' : (w.howto ? "" : '<p class="hint">這一題沒有完整示範；先關掉回到一般練功場或課程複習，明天再挑戰。</p>')); }
+  ];
+  for (var i = 0; i < n && i < layers.length; i++) html += '<div class="hint-layer"><span class="px-label">提示 ' + (i + 1) + '：' + FQ2_HINT_LAYERS[i] + '</span>' + layers[i]() + '</div>';
+  if (n < layers.length) html += '<button class="btn ghost small" data-act="work-hint">看提示 ' + (n + 1) + '：' + FQ2_HINT_LAYERS[n] + (n === 0 ? "（這次就記成輔助）" : "") + '</button>';
+  return html;
+}
+function showHintLayer(){
+  var key = workOpen; if (!key || !workIndep) return;
+  var I = fq2IndepState(st, key, today());
+  if (!I.active) flowIndepStart(key);
+  flowAssist(key, "提示", (I.active ? I.hints : 0) + 1);
+  var box = document.getElementById("work-hints"); if (box) box.innerHTML = hintLadderHTML(key);
+  var note = document.getElementById("indep-note"); if (note) note.innerHTML = indepNote(key);
+  renderWorkResult();
 }
 /* 小抄：練功場裡隨時可以打開這一課的知識卡，不用靠記憶 */
 function cheatHTML(key){
@@ -442,13 +476,22 @@ function closeWork(){
   document.body.style.overflow = "";
   var back = key && document.querySelector('#dlg-box [data-act="work"][data-k="'+key+'"]');
   if (back) back.focus();
+  if (typeof flowAfterPanel === "function") flowAfterPanel();
 }
 /* 合格時記錄下來（第一次合格會跳提示） */
 function recordWorkPass(key, code){
   var before = stats(), first = !st.work[key], autoQ = false, autoB = -1, si;
-  var indepUp = workIndep && QUEST_INDEX[key] && levelOf(key) < 3;
-  if (workIndep && QUEST_INDEX[key]) setLevel(key, 3, {by:"indep"});
-  if (workIndep) memOnIndepPass(key);   // 每週記憶試煉的綜合實作
+  /* 2.0：這次挑戰用了輔助就不升 Lv3、不算綜合挑戰（要隔天再挑戰一次） */
+  var earn = true, cpNote = "";
+  if (workIndep && typeof fq2IndepPass === "function"){
+    var PI = fq2IndepPass(st, key, today()); earn = PI.earn;
+    if (key.indexOf("boss-") === 0){ var before2 = fq2CpOfBoss(key).filter(function(c){ return !fq2CpRecord(st, c).challenge; }); flowV2().checkpoints = fq2ChallengePass(st, key, today(), !earn);
+      cpNote = earn ? (before2.filter(function(c){ return fq2CpRecord(st, c).challenge; }).length ? "綜合挑戰全部通過！" : "綜合挑戰通過一關") : ""; }
+    flowV2().indep = PI.indep;
+  }
+  var indepUp = workIndep && earn && QUEST_INDEX[key] && levelOf(key) < 3;
+  if (workIndep && earn && QUEST_INDEX[key]) setLevel(key, 3, {by:"indep"});
+  if (workIndep && earn) memOnIndepPass(key);   // 每週記憶試煉的綜合實作
   if (first || !workIndep) st.work[key] = {date: today(), code: code.slice(0, 20000)};
   if (key.indexOf("boss-") === 0){
     si = STAGES.map(function(s){ return s.id; }).indexOf(key.slice(5));
@@ -460,6 +503,8 @@ function recordWorkPass(key, code){
   }
   if (autoB >= 0 && autoB + 1 < STAGES.length) selected = autoB + 1;
   var fresh = commit(before);
+  if (workIndep && !earn){ sfx("correct"); toast("通過了！這次用了輔助，記成「輔助完成」；明天再從起始程式碼挑戰一次，才算" + (key.indexOf("boss-") === 0 ? "綜合挑戰" : "能獨立實作")); renderWorkResult(); return; }
+  if (cpNote && autoB < 0){ sfx("quest"); toast(cpNote); renderWorkResult(); return; }
   if (indepUp && !autoQ && autoB < 0){ sfx("quest"); toast("獨立挑戰通過！學習狀態升到「能獨立實作」"); return; }
   announceAuto(key, autoQ, autoB, fresh, first ? (key.indexOf("boss-") === 0 ? "作業合格！完成這一區的所有任務後，就會自動打敗 Boss" : (needsQuiz(key) ? "作業合格！再通過課程測驗，任務就會自動完成" : (QUEST_INDEX[key].q.realPR && !st.pr[key] ? "模擬練習合格！到公司 repo 發 PR 後，把連結貼回任務視窗" : "作業合格！"))) : "");
 }
@@ -490,7 +535,8 @@ function liveCheckWork(){
     if (seq !== liveSeq || workOpen !== key) return;
     workResults = res;
     var allOk = workResults.every(function(r){ return r.ok; });
-    if (allOk && (!st.work[key] || (workIndep && QUEST_INDEX[key] && levelOf(key) < 3))) recordWorkPass(key, src);
+    var rec = typeof fq2IndepRec === "function" ? fq2IndepRec(st, key) : null, indepOpen = workIndep && !(rec && rec.passed && rec.date === today());   // 這一次已經通過就不再重記
+    if (allOk && (!st.work[key] || (indepOpen && (key.indexOf("boss-") === 0 ? true : QUEST_INDEX[key] && levelOf(key) < 3)))) recordWorkPass(key, src);
     else renderWorkResult();
   });
 }

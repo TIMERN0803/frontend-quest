@@ -147,7 +147,7 @@ function refreshLesson(){
   if (taskEl){
     var action;
     if (done) action = '<span class="pass-tag">任務已完成</span>';
-    else if (stState === "locked") action = '<span class="hint">先打敗上一關的 Boss，才能開始這一關的任務。</span>';
+    else if (stState === "locked") action = '<span class="hint">'+esc(lockedWhy(id))+'</span>';
     else if (!passed) action = '<span class="hint">'+(WORK[id] ? "通過上面的小測驗、練功場也合格之後，任務會自動完成。" : "先通過上面的小測驗，就能完成任務。")+'</span>';
     else if (WORK[id] && !st.work[id]) action = '<span class="hint">在練功場通過檢查後，任務會自動完成。</span>';
     else action = '<div><button class="btn" data-act="toggle" data-q="'+id+'">完成任務 +'+q.xp+' XP</button></div>';
@@ -158,6 +158,7 @@ function refreshLesson(){
 }
 function openLesson(id){
   if (!LESSONS[id]) return;
+  if (typeof flowAssist === "function") flowAssist(id, "課程");   // 2.0：獨立挑戰期間看課程＝這次用了輔助
   lessonOpen = id; quizSession = {ok:{}};
   var built = lessonHTML(id), panel = document.getElementById("lesson-panel");
   panel.innerHTML = built.html;
@@ -178,6 +179,7 @@ function closeLesson(){
   lessonOpen = null;
   var back = id && document.querySelector('#dlg-box [data-act="lesson"][data-q="'+id+'"]');
   if (back) back.focus();
+  if (typeof flowAfterPanel === "function") flowAfterPanel();
 }
 document.addEventListener("input", function(e){
   var t = e.target;
@@ -186,5 +188,5 @@ document.addEventListener("input", function(e){
   tryTimer = setTimeout(function(){ paintAny(document.getElementById("try-pv"), t.value, trOpts(LESSONS[lessonOpen])).then(updateTryGoals); }, 200);
 });
 document.addEventListener("keydown", function(e){
-  if (e.key === "Escape"){ if (!document.getElementById("clear").hidden) hideClear(); else if (guideOpen) closeGuide(); else if (lessonOpen) closeLesson(); else if (workOpen) closeWork(); else if (dlgState) closeDlg(); }
+  if (e.key === "Escape"){ if (!document.getElementById("clear").hidden) hideClear(); else if (guideOpen) closeGuide(); else if (lessonOpen) closeLesson(); else if (workOpen) closeWork(); else if (typeof flowOpen !== "undefined" && flowOpen) closeFlow(); else if (dlgState) closeDlg(); }
 });

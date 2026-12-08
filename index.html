@@ -98,6 +98,8 @@
             <li><b>先學再做</b>每個任務先讀課程、在練習區試寫、通過小測驗（+10 XP，收集知識卡），才能完成任務。</li>
             <li><b>每日任務</b>每天完成三個每日目標，就能打開寶箱，拿到額外的 XP。</li>
             <li><b>連續天數</b>每天做 1 件事就算打卡。真的很累，做迷你任務也算。</li>
+            <li><b>專注學習</b>按「開始今日學習」，網站會帶你走完一個任務：課程 → 一步步學 → 小測驗 → 練功場 → 獨立挑戰。學過的可以先考小測驗，過了就直接動手做。前置任務都完成就能開始，不一定要先打 Boss。</li>
+            <li><b>獨立挑戰</b>從起始程式碼、不看提示做出來，才算「能獨立實作」。卡住可以看提示（策略 → 觀念 → 步驟 → 完整示範），或回去看課程，但這一次就記成「輔助完成」，隔天再挑戰一次。重新整理或換裝置都不會洗掉。</li>
             <li><b>Boss 戰</b>區域裡的任務全部完成後，Boss 才會現身。請不看教學自己完成挑戰，在練功場通過檢查就能打敗它。</li>
             <li><b>卡住時</b>卡住超過 20 分鐘就先停，把問題寫下來，隔天再看或去問人。</li>
             <li><b>實戰任務</b>DS 實戰區先在練功場用 Mini DS 模擬，最後的「正式 PR」要到公司 repo 發 PR（網站建議 12/24 前送 review；公司驗收日是 12/29），把 PR 連結貼回任務視窗，遊戲任務就算完成。</li>
@@ -128,6 +130,9 @@
 <div class="dlg" id="dlg" hidden role="dialog" aria-modal="true" aria-labelledby="dlg-title">
   <div class="dlg-box panel" id="dlg-box"></div>
 </div>
+<div class="lesson" id="flow" hidden role="dialog" aria-modal="true" aria-labelledby="flow-title">
+  <div class="lesson-panel" id="flow-panel"></div>
+</div>
 <div class="lesson" id="work" hidden role="dialog" aria-modal="true" aria-labelledby="work-title">
   <div class="lesson-panel" id="work-panel"></div>
 </div>
@@ -157,6 +162,7 @@
 <script src="js/coach-core.js"></script>
 <script src="js/fq2-state.js"></script>
 <script src="js/fq2-sched.js"></script>
+<script src="js/fq2-flow.js"></script>
 <script src="js/try-goals.js"></script>
 <script src="js/world.js"></script>
 <script src="js/state.js"></script>
@@ -181,6 +187,7 @@
 <script src="js/exercises-v2.js"></script>
 <script src="js/company.js"></script>
 <script src="js/memory.js"></script>
+<script src="js/flow.js"></script>
 <script src="js/gpt-plan.js"></script>
 <script src="js/calendar.js"></script>
 <script src="js/cloud-firebase.js"></script>

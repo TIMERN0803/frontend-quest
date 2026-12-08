@@ -8,7 +8,7 @@ const vm = require("vm"), fs = require("fs"), path = require("path"), { execFile
 const ROOT = path.resolve(__dirname, "..");
 const BASE_COMMIT = "4def261491672368e4101b4c922151b8e81c1172";   // Gate 0 盤點時的 main（改版前）
 const LESSON_FILES = ["lessons.js", "lessons-lv2.js", "lessons-lv3.js", "lessons-lv4.js", "lessons-lv5.js", "lessons-v2.js"];
-const ORDER = ["curriculum.js", "plan.js", "fq2-map.js"].concat(LESSON_FILES, ["memory-core.js", "daily-core.js", "coach-core.js", "fq2-state.js", "fq2-sched.js", "state.js"]);
+const ORDER = ["curriculum.js", "plan.js", "fq2-map.js"].concat(LESSON_FILES, ["memory-core.js", "daily-core.js", "coach-core.js", "fq2-state.js", "fq2-sched.js", "fq2-flow.js", "state.js"]);
 
 function readWork(f){ const p = path.join(ROOT, "js", f); return fs.existsSync(p) ? fs.readFileSync(p, "utf8") : null; }
 let baseOk = null;
