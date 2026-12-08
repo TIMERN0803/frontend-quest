@@ -145,5 +145,52 @@ console.log("\n[6] 雲端較新的一份要取代本機時，算出會被蓋掉�
   ok(W.ctx.lostByRemote(n(base), null) === 0 && W.ctx.lostByRemote(null, n(base)) === 0, "其中一份不是物件：0（不誤報）");
 }
 
+console.log("\n[7] 跨裝置進度合併（D07 選項 A）：學習紀錄取聯集、設定用較新的、尊重取消與重設");
+{
+  const c = W.ctx, n = (x) => c.normalize(clone(x));
+  const day = (off) => { const d = new Date(); d.setDate(d.getDate() + off); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
+  const base = n(JSON.parse(raw.v5));
+  const L = n(base), R = n(base);
+  L.updatedAt = 1000; R.updatedAt = 2000;
+  L.done.zz1 = day(-1); R.done.zz2 = day(0); L.daily.min = 30; R.daily.min = 90; L.xOnlyOld = {keep:1};
+  let m = c.mergeStates(L, R);
+  ok(m.state.done.zz1 && m.state.done.zz2 && m.add.local === 1 && m.add.remote === 1, "兩台各自完成的任務都保留（各帶進 1 筆）");
+  ok(m.state.daily.min === 90 && m.state.updatedAt === 2000, "設定（每日時間）用比較新的那份");
+  ok(m.state.xOnlyOld && m.state.xOnlyOld.keep === 1, "只有舊那份有的未知欄位也保留");
+  const m2 = c.mergeStates(R, L);
+  ok(JSON.stringify(m2.state.done) === JSON.stringify(m.state.done) || same(Object.keys(m2.state.done).sort(), Object.keys(m.state.done).sort()), "合併不分先後：兩個方向結果一樣");
+  ok(!c.mergeStates(m.state, R).changed.local && !c.mergeStates(m.state, L).changed.local, "合併後的結果再跟任一邊合併，不會再變（不會來回洗）");
+  const xp0 = xpOf(W, m.state).xp; L.done.zz2 = day(-3);
+  const m3 = c.mergeStates(L, R);
+  ok(m3.state.done.zz2 === day(-3) && xpOf(W, m3.state).xp === xp0, "同一個任務兩邊都完成：用比較早的日期，XP 只算一次");
+  /* 記憶複習：同一個知識點兩邊都複習過 */
+  const it = (last, hist, rc) => ({learnedAt:day(-10), lastReviewedAt:last, nextReviewAt:day(5), step:hist.length, reviewCount:rc, correctCount:rc, incorrectCount:0, assistedCount:0, consecutiveCorrect:rc, reviewHistory:hist.map(d => ({d, r:"ok"})), cap:5, masteryLevel:2});
+  const A2 = n(base), B2 = n(base); A2.updatedAt = 3000; B2.updatedAt = 4000;
+  A2.mem.items.zk = it(day(-1), [day(-5), day(-1)], 2); B2.mem.items.zk = it(day(-2), [day(-5), day(-2)], 2); B2.mem.items.zk.step = 1;
+  const mm = c.mergeStates(A2, B2).state.mem.items.zk;
+  ok(mm.reviewHistory.map(h => h.d).join() === [day(-5), day(-2), day(-1)].join() && mm.lastReviewedAt === day(-1) && mm.step === 2, "記憶複習：兩邊的複習歷史合在一起（不重複），用最近一次（較晚那台）的結果算進度");
+  /* 取消完成 */
+  const C = loadCore({source:"work"});
+  C.ctx.st = n(base); C.ctx.st.done.zz3 = day(0); C.ctx.saveLocal();
+  delete C.ctx.st.done.zz3; C.ctx.saveLocal();
+  ok(typeof (C.ctx.st.del || {})["done|zz3"] === "number", "取消完成時記下取消的時間（存在 del，存檔格式仍是 v5）");
+  const other = n(base); other.done.zz3 = day(0); other.updatedAt = 1;
+  ok(!c.mergeStates(C.ctx.st, other).state.done.zz3, "另一台還留著當天的完成紀錄：照取消，不會被合併回來");
+  other.done.zz3 = day(1);
+  ok(!!c.mergeStates(C.ctx.st, other).state.done.zz3, "另一台在取消之後（較晚的日期）重新完成：保留");
+  C.ctx.st.done.zz3 = day(0); C.ctx.saveLocal();
+  ok(!(C.ctx.st.del && C.ctx.st.del["done|zz3"]), "在同一台重新完成：取消紀錄就清掉");
+  const loaded = loadCore({source:"work", ls:{[LS]:JSON.stringify(n(base))}});
+  ok(!loaded.st.del, "單純載入、存檔不會產生取消紀錄");
+  /* 重設進度 */
+  const Z = n(c.blank()); Z.updatedAt = 9000; Z.resetAt = Date.now();
+  const old = n(base); old.done.zz4 = day(0); old.done.zz5 = day(1); old.updatedAt = 100;
+  const mz = c.mergeStates(Z, old).state;
+  ok(!mz.done.zz4 && !Object.keys(base.done).some(k => mz.done[k]) && !!mz.done.zz5 && mz.resetAt === Z.resetAt, "一台重設進度：另一台重設那天以前（含當天）的紀錄不帶回來，之後的才保留");
+  /* 舊版網站（沒有 del／resetAt）讀得懂合併後的存檔 */
+  if (B) { const back = B.ctx.normalize(clone(m.state)); ok(back.done.zz1 && back.done.zz2, "舊版網站載入合併後的存檔：紀錄都在，多的欄位原樣保留"); }
+  else skip("舊版網站相容（找不到 git 基準版本）");
+}
+
 console.log("\n" + (fails ? fails + " 項失敗（共 " + count + " 項）" : count + " 項，全部通過") + (skipped ? "；" + skipped + " 項未執行" : ""));
 process.exit(fails || skipped ? 1 : 0);

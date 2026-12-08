@@ -139,21 +139,106 @@ function backupRaw(raw, note){
     localStorage.setItem(BACKUP_KEY, JSON.stringify(a.slice(0, BACKUP_MAX)));
   } catch(e){}
 }
-function saveLocal(){ if (saveBlocked) return; try { localStorage.setItem(LS_KEY, JSON.stringify(st)); } catch(e){} }
-/* 同步時雲端那份比較新、要取代本機（D07）：算本機有、雲端沒有的紀錄筆數（完成、小測驗、實作、階段挑戰……、公司訓練、記憶複習）。
-   >0 代表這台離線時的進度會被蓋掉，main.js 會先自動備份並提醒。只比對 key，不比內容。 */
+function saveLocal(){ if (saveBlocked) return; delTrack(); try { localStorage.setItem(LS_KEY, JSON.stringify(st)); } catch(e){} }
+/* ---------- 跨裝置進度合併（D07 選項 A） ----------
+   同步原本是「整份存檔、updatedAt 新的贏」。現在兩邊都有、而且不一樣時，改成合併：
+   - 學習紀錄（下面 MERGE_MAPS 列的，都是「key → 紀錄」）取聯集；設定、計畫等其他欄位用比較新的那份。
+   - 同一筆兩邊都有：記憶複習合併複習歷史、用最近一次複習的結果；兩邊都是日期就取比較早的（第一次完成的那天，不重複算 XP）；
+     其他用比較新的那份。
+   - 取消／刪除：saveLocal 時比對上一次存檔，消失的 key 記在 st.del（key → 毫秒），之後在這台重新加回來就清掉。
+     合併時，只有一邊有、另一邊記錄過刪除的：紀錄的日期晚於刪除那天才保留，否則照刪除。
+   - 重設進度：st.resetAt（毫秒）。另一台在重設那天以前（含當天）的紀錄不帶回來。
+   del、resetAt 是存檔裡新增的可選欄位，存檔格式仍是 v5；舊版網站會原樣保留但不使用。 */
+var MERGE_MAPS = OBJ_FIELDS.map(function(k){ return [k]; }).concat([["coLog"], ["coTrain", "items"], ["mem", "items"], ["mem", "abyss"], ["mem", "notes"], ["mem", "trials"], ["mem", "days"], ["learningV2", "indep"], ["learningV2", "seen"]]);
+var DEL_KEEP_DAYS = 120, DEL_MAX = 3000;
+function mPath(x, p){ var o = x; for (var i = 0; i < p.length; i++){ if (!isObj(o)) return null; o = o[p[i]]; } return isObj(o) ? o : null; }
+function mKeys(x){ var a = []; if (!isObj(x)) return a; MERGE_MAPS.forEach(function(p){ var m = mPath(x, p); if (m) Object.keys(m).forEach(function(k){ a.push(p.join(".") + "|" + k); }); }); return a; }
+function mDay(ms){ var d = new Date(ms); return isNaN(d) ? "" : d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2); }
+function mIsDay(v){ return typeof v === "string" && /^\d{4}-\d{2}-\d{2}/.test(v); }
+function mRecDay(v){
+  if (mIsDay(v)) return v.slice(0, 10);
+  if (isObj(v)) { var f = ["date", "lastReviewedAt", "updatedAt", "learnedAt", "createdAt", "at", "d"]; for (var i = 0; i < f.length; i++) if (mIsDay(v[f[i]])) return v[f[i]].slice(0, 10); }
+  return "";
+}
+/* 本機有、對方沒有的紀錄筆數（D07 提醒、測試用） */
 function lostByRemote(local, remote){
   if (!isObj(local) || !isObj(remote)) return 0;
-  var n = 0, cnt = function(a, b){ if (!isObj(a)) return; Object.keys(a).forEach(function(k){ if (!isObj(b) || !(k in b)) n++; }); };
-  OBJ_FIELDS.forEach(function(k){ cnt(local[k], remote[k]); });
-  cnt(local.coLog, remote.coLog);
-  cnt(local.coTrain && local.coTrain.items, remote.coTrain && remote.coTrain.items);
-  cnt(local.mem && local.mem.items, remote.mem && remote.mem.items);
-  return n;
+  var r = {}; mKeys(remote).forEach(function(k){ r[k] = 1; });
+  return mKeys(local).filter(function(k){ return !r[k]; }).length;
+}
+/* saveLocal 時記下被刪掉的 key（只比對同一份 st；整份換掉時重新記，不算刪除） */
+var delSnap = {owner:null, keys:null};
+function delTrack(){
+  if (!isObj(st)) return;
+  var now = mKeys(st), set = {}; now.forEach(function(k){ set[k] = 1; });
+  if (delSnap.owner === st && delSnap.keys){
+    Object.keys(delSnap.keys).forEach(function(k){ if (!set[k]){ if (!isObj(st.del)) st.del = {}; st.del[k] = Date.now(); } });
+  }
+  if (isObj(st.del)){
+    var cut = Date.now() - DEL_KEEP_DAYS * 864e5, ks = Object.keys(st.del);
+    ks.forEach(function(k){ if (set[k] || typeof st.del[k] !== "number" || st.del[k] < cut) delete st.del[k]; });
+    ks = Object.keys(st.del); if (ks.length > DEL_MAX) ks.sort(function(a, b){ return st.del[a] - st.del[b]; }).slice(0, ks.length - DEL_MAX).forEach(function(k){ delete st.del[k]; });
+    if (!Object.keys(st.del).length) delete st.del;
+  }
+  delSnap = {owner:st, keys:set};
+}
+function mergeMemItem(a, b){   // a：比較新的那份存檔裡的
+  var base = (b.lastReviewedAt || "") > (a.lastReviewedAt || "") ? b : a, o = JSON.parse(JSON.stringify(base));
+  var seen = {}, h = [];
+  (a.reviewHistory || []).concat(b.reviewHistory || []).forEach(function(e){ var j = JSON.stringify(e); if (!seen[j]){ seen[j] = 1; h.push(e); } });
+  h.sort(function(x, y){ var dx = String(x && x.d || ""), dy = String(y && y.d || ""); return dx < dy ? -1 : dx > dy ? 1 : 0; });
+  o.reviewHistory = h.slice(-(typeof MEM_HIST_MAX === "number" ? MEM_HIST_MAX : 50));
+  ["reviewCount", "correctCount", "incorrectCount", "assistedCount"].forEach(function(f){ o[f] = Math.max(+a[f] || 0, +b[f] || 0); });
+  if (mIsDay(a.learnedAt) && mIsDay(b.learnedAt)) o.learnedAt = a.learnedAt < b.learnedAt ? a.learnedAt : b.learnedAt;
+  return o;
+}
+/* 合併兩份存檔。回傳 {state, add:{local,remote}（合併後多出的筆數）, changed:{local,remote}} */
+function mergeStates(local, remote){
+  var newer = (remote.updatedAt || 0) > (local.updatedAt || 0) ? remote : local, older = newer === remote ? local : remote;
+  var out = JSON.parse(JSON.stringify(newer));
+  Object.keys(older).forEach(function(k){ if (!out.hasOwnProperty(k) && k !== "del" && k !== "resetAt") out[k] = JSON.parse(JSON.stringify(older[k])); });   // 只有舊那份有的欄位（例如新版網站加的）也保留
+  var del = {}; [local.del, remote.del].forEach(function(d){ if (isObj(d)) Object.keys(d).forEach(function(k){ if (typeof d[k] === "number" && !(del[k] >= d[k])) del[k] = d[k]; }); });
+  var rN = typeof newer.resetAt === "number" ? newer.resetAt : 0, rO = typeof older.resetAt === "number" ? older.resetAt : 0, reset = Math.max(rN, rO);
+  var resetSide = reset ? (rN >= rO ? newer : older) : null, resetDay = reset ? mDay(reset) : "";
+  MERGE_MAPS.forEach(function(p){
+    var nm = mPath(newer, p), om = mPath(older, p);
+    if (!nm && !om) return;
+    var parent = out; for (var i = 0; i < p.length - 1; i++){ if (!isObj(parent[p[i]])) parent[p[i]] = isObj(older[p[i]]) ? JSON.parse(JSON.stringify(older[p[i]])) : {}; parent = parent[p[i]]; }
+    var res = {}, key = p.join("."), mem = key === "mem.items", rsMap = resetSide ? mPath(resetSide, p) : null;
+    Object.keys(nm || {}).concat(Object.keys(om || {})).forEach(function(k){
+      if (res.hasOwnProperty(k)) return;
+      var inN = !!nm && nm.hasOwnProperty(k), inO = !!om && om.hasOwnProperty(k), v;
+      if (inN && inO){
+        var a = nm[k], b = om[k];
+        if (mem && isObj(a) && isObj(b)) v = mergeMemItem(a, b);
+        else if (mIsDay(a) && mIsDay(b)) v = a <= b ? a : b;
+        else v = a;
+      } else {
+        v = inN ? nm[k] : om[k];
+        var t = del[key + "|" + k];
+        if (t && !(mRecDay(v) > mDay(t))) return;   // 另一邊刪掉了，而且這筆不是刪除之後才有的
+      }
+      if (resetSide && !(rsMap && rsMap.hasOwnProperty(k)) && !(mRecDay(v) > resetDay)) return;   // 重設以前的紀錄不帶回來
+      res[k] = JSON.parse(JSON.stringify(v));
+    });
+    parent[p[p.length - 1]] = res;
+  });
+  Object.keys(del).forEach(function(k){ var i = k.indexOf("|"), m = mPath(out, k.slice(0, i).split(".")); if (m && m.hasOwnProperty(k.slice(i + 1))) delete del[k]; });
+  if (Object.keys(del).length) out.del = del; else delete out.del;
+  if (reset) out.resetAt = reset;
+  out.updatedAt = Math.max(local.updatedAt || 0, remote.updatedAt || 0);
+  var diff = function(x){ var xs = {}, n = 0, ch = false; mKeys(x).forEach(function(k){ xs[k] = 1; });
+    mKeys(out).forEach(function(k){ if (!xs[k]) n++; });
+    if (!ch) ch = n > 0 || mKeys(out).length !== mKeys(x).length;
+    if (!ch) MERGE_MAPS.forEach(function(p){ var a = mPath(out, p), b = mPath(x, p); if (!ch && JSON.stringify(a || {}) !== JSON.stringify(b || {})) ch = true; });
+    return {add:n, changed:ch}; };
+  var dl = diff(local), dr = diff(remote);
+  return {state:out, add:{local:dl.add, remote:dr.add}, changed:{local:dl.changed, remote:dr.changed}};
 }
 function hasProgress(x){ return OBJ_FIELDS.some(function(k){ return x[k] && Object.keys(x[k]).length > 0; }) || !!x.prFlow || !!x.plan3 || memHasData(x.mem) || (isObj(x.coLog) && Object.keys(x.coLog).length > 0) || (isObj(x.gpt) && Array.isArray(x.gpt.days) && x.gpt.days.length > 0) || (isObj(x.coTrain) && isObj(x.coTrain.items) && Object.keys(x.coTrain.items).length > 0); }
 
 var st = loadLocal();
+delTrack();   // 記下載入時有哪些紀錄，之後被刪掉才知道（跨裝置合併用）
 var selected = null;
 var resetArmed = false;
 
