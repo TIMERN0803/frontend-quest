@@ -9,32 +9,35 @@ module.exports = async () => {
   try {
     st = normalize(blank()); st.learningV2 = fq2Normalize(undefined); saveLocal(); render();
 
-    /* ---------- 四個入口＋設定 ---------- */
+    /* ---------- 五個入口（以「今天」為中心）＋設定 ---------- */
     const navs = [...document.querySelectorAll("#nav .navbtn")].map(b => b.textContent.trim());
-    ok(navs.join() === "學習,驗收,知識庫,我的成長" && document.querySelectorAll("#nav-m .navbtn").length === 4, "主要入口只有四個：學習、驗收、知識庫、我的成長（手機底部 Tab 同一組）");
-    ok(!!document.getElementById("side-settings") && !!document.getElementById("top-settings"), "設定放在側欄下方與頂端齒輪，不佔主要入口");
-    const map = {world:["world","學習"], adventure:["world","學習"], company:["company","驗收"], codex:["codex","知識庫"], memory:["memory","知識庫"], badges:["badges","我的成長"], menu:["menu",""]};
+    ok(navs.join() === "今天,地圖,時程,知識庫,我的" && document.querySelectorAll("#nav-m .navbtn").length === 5, "主要入口有五個：今天、地圖、時程、知識庫、我的（手機底部 Tab 同一組）");
+    ok(!!document.getElementById("side-settings") && !!document.getElementById("top-settings"), "設定放在側欄下方與頂端齒輪，也歸在「我的」底下");
+    const map = {world:["world","今天"], map:["map","地圖"], adventure:["map","地圖"], plan:["plan","時程"], calendar:["plan","時程"], company:["plan","時程"], codex:["codex","知識庫"], memory:["memory","知識庫"], badges:["badges","我的"], menu:["menu","我的"]};
     let allOk = true;
     Object.keys(map).forEach(v => {
       setView(v);
       const sec = map[v][0], cur = document.querySelector('#nav [aria-current="page"]');
-      const shown = ["world","company","codex","memory","badges","menu"].filter(id => !document.getElementById("view-" + id).hidden);
-      if (shown.join() !== sec || (map[v][1] ? !cur || cur.textContent.trim() !== map[v][1] : !!cur)) allOk = false;
+      const shown = ["world","map","plan","codex","memory","badges","menu"].filter(id => !document.getElementById("view-" + id).hidden);
+      if (shown.join() !== sec || !cur || cur.textContent.trim() !== map[v][1]) allOk = false;
     });
-    ok(allOk, "舊的七個分頁 id 都還能用，各自歸到對的入口，導覽用 aria-current 標示目前位置");
+    ok(allOk, "舊的分頁 id 都還能用，各自歸到對的入口，導覽用 aria-current 標示目前位置");
+    setView("company");
+    ok(!document.getElementById("view-company").hidden && document.getElementById("sched-body").hidden, "#company 打開「時程 › 驗收」");
     setView("menu");
     ok(document.getElementById("top-settings").getAttribute("aria-current") === "page" && document.getElementById("side-settings").getAttribute("aria-current") === "page", "在設定頁時，齒輪與側欄的「設定」標示目前位置");
-    const alias = {learn:"world", assess:"company", knowledge:"codex", review:"memory", growth:"badges", settings:"menu"};
+    const alias = {learn:"world", today:"world", assess:"company", schedule:"plan", cal:"calendar", knowledge:"codex", review:"memory", growth:"badges", me:"badges", settings:"menu"};
     let aliasOk = true;
     for (const a of Object.keys(alias)){ location.hash = a; await wait(30); if (view !== alias[a]) aliasOk = false; }
-    ok(aliasOk, "新網址 #learn、#assess、#knowledge、#review、#growth、#settings 都能直接打開");
+    ok(aliasOk, "網址 #today、#learn、#schedule、#cal、#assess、#knowledge、#review、#growth、#me、#settings 都能直接打開");
     setView("world");
 
     /* ---------- 首頁 ---------- */
     ok(document.querySelectorAll('#npc .btn.big').length === 1 && /hero\.png/.test(document.querySelector("#npc .heroart").src), "首頁主視覺：一個主要按鈕＋Bit（hero）");
     ok(!document.querySelector("canvas#map, #npc canvas, .hud .avatar") && !/貓頭鷹/.test(document.body.textContent), "像素地圖、貓頭鷹導師都換掉了");
     ok(/分鐘/.test(document.getElementById("budget-pill").textContent) && !!document.querySelector("#streak-card .week") && document.querySelectorAll("#streak-card .day").length === 7, "首頁有每日時間、連續學習（最近 7 天）");
-    ok(!!document.querySelector('#cp-card [data-act="view"][data-v="company"]') && !!document.querySelector('#mobile-cp[data-v="company"]'), "右欄（桌面）和路徑上方（手機）都能直接到驗收準備");
+    ok(!document.getElementById("stages").closest("#view-world") && !document.getElementById("path").closest("#view-world"), "今天頁不放七階段和節點路徑（搬到「地圖」）");
+    ok([...document.querySelectorAll("#today-alert [data-act]")].every(b => b.getAttribute("data-v") === "company"), "今天頁頂端的驗收提醒都連到「時程 › 驗收」；沒有要注意的就不出現");
 
     /* ---------- 七階段總覽與節點路徑 ---------- */
     const stages = document.querySelectorAll("#stages .stage");

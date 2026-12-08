@@ -71,7 +71,16 @@ module.exports = async () => {
 
   /* ---------- 計時器 ---------- */
   const card = document.getElementById("gptplan");
-  ok(/本週時間預算/.test(card.textContent) && card.querySelector('[data-act="gpt-open"][data-tab="cal"]') && card.querySelector('[data-act="gpt-open"][data-tab="stats"]'), "首頁卡片有本週時間預算、行事曆和統計入口");
+  ok(card.querySelector('[data-act="view"][data-v="plan"]'), "今日清單卡片有到「時程」的連結");
+  setView("calendar");
+  ok(!!document.querySelector("#sched-body .cal-nav") && document.getElementById("view-company").hidden, "行事曆直接放在「時程 › 行事曆」，不用打開視窗");
+  gptOpen("cal");
+  ok(!document.querySelector("#sched-body .cal-nav") && document.querySelectorAll(".cal-nav").length === 1, "學習計畫視窗開著時，頁面上的行事曆先清掉（輸入欄位 id 不會重複）");
+  closeDlg();
+  ok(!!document.querySelector("#sched-body .cal-nav"), "關掉視窗後，頁面上的行事曆回來");
+  setView("badges");
+  ok(/學習統計/.test(document.getElementById("view-badges").textContent) && document.getElementById("me-stats").textContent.length > 20, "統計放在「我的」頁");
+  setView("world");
   card.querySelector('[data-act="tmr-start"]').click();
   ok(st.tmr && st.tmr.date === t && document.querySelector('#gptplan [data-act="tmr-stop"]'), "可以開始計時（選用）");
   ok(!document.querySelector('#gptplan [data-act="tmr-start"]'), "一次只計時一個項目");

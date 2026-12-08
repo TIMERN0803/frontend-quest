@@ -1,7 +1,7 @@
 /* 2.0 Gate 5 上線前回歸：node tests/regress.cjs
    [R1] 同步（模擬雲端，不碰正式 Firebase）：兩台裝置、離線→重連、沒有權限、雲端連不上、未來版本的存檔
    [R2] 新舊版本同時在線＋rollback 演練：用 git 取出 Gate 3 的版本（ROLLBACK_REF，預設 33c86c0）當「舊版」
-   [R3] 無障礙自動檢查（axe-core，WCAG 2.1 A/AA）：四個入口、設定、對話框、專注頁，1440 與 390 寬度
+   [R3] 無障礙自動檢查（axe-core，WCAG 2.1 A/AA）：五個入口、設定、對話框、專注頁，1440 與 390 寬度
    [R4] 鍵盤：Tab 順序、焦點可見、Enter／Space、對話框焦點留在裡面、Escape 關閉後回到原本的按鈕
    [R6] 連點「完成任務」、連續重新整理，不重複計入 XP、打卡（D06）
    需要：Playwright（和 verify.cjs 一樣）；axe-core 用 `cd tests && npm install` 安裝，沒裝時 [R3] 標「未執行」。
@@ -187,7 +187,7 @@ const wait = (ms) => new Promise(r => setTimeout(r, ms));
   console.log("\n[R3] 無障礙自動檢查（axe-core，WCAG 2.1 A／AA）");
   if (!AXE){ skip("沒有安裝 axe-core：cd tests && npm install"); }
   else {
-    const screens = [["學習", "setView('world')"], ["學習路徑", "setView('adventure')"], ["驗收", "setView('company')"], ["知識庫", "setView('codex')"], ["錯題練習與筆記", "setView('memory')"], ["我的成長", "setView('badges')"], ["設定", "setView('menu')"],
+    const screens = [["今天", "setView('world')"], ["地圖與節點路徑", "setView('adventure')"], ["時程・本週", "setView('plan')"], ["時程・行事曆", "setView('calendar')"], ["時程・驗收", "setView('company')"], ["知識庫", "setView('codex')"], ["錯題練習與筆記", "setView('memory')"], ["我的（成長、統計）", "setView('badges')"], ["設定", "setView('menu')"],
       ["任務說明對話框", "setView('adventure'); document.querySelector('#path .node[aria-current=step]').click()"], ["階段挑戰對話框", "closeDlg(); openBoss(0)"],
       ["課程專注頁", "closeDlg(); openLesson('c2')"], ["今日學習專注頁", "closeLesson(); setView('world'); document.querySelector('[data-act=flow-today]').click()"], ["程式實作專注頁", "closeFlow(); openWork('c2')"]];
     for (const w of [1440, 390]){
@@ -214,7 +214,7 @@ const wait = (ms) => new Promise(r => setTimeout(r, ms));
   const act = () => kp.evaluate(() => { const a = document.activeElement, cs = getComputedStyle(a); return {tag:a.tagName, txt:(a.getAttribute("aria-label") || a.textContent || "").trim(), id:a.id, ring:(cs.outlineStyle !== "none" && parseFloat(cs.outlineWidth) > 0) || cs.boxShadow !== "none", inDlg:!!a.closest("#dlg"), q:a.getAttribute("data-q")}; });
   const seq = [];
   for (let i = 0; i < 9; i++){ await kp.keyboard.press("Tab"); seq.push(await act()); }
-  report(/跳到主要內容/.test(seq[0].txt) && seq.slice(1, 5).map(x => x.txt.replace(/（.*/, "")).join() === "學習,驗收,知識庫,我的成長", "Tab 順序：先「跳到主要內容」，再四個入口");
+  report(/跳到主要內容/.test(seq[0].txt) && seq.slice(1, 6).map(x => x.txt.replace(/（.*/, "")).join() === "今天,地圖,時程,知識庫,我的", "Tab 順序：先「跳到主要內容」，再五個入口");
   report(seq.every(x => x.ring), "每個拿到焦點的元素都看得到焦點框");
   await kp.keyboard.press("Shift+Tab"); const sb = await act();
   report(sb.txt === seq[7].txt, "Shift+Tab 會往回走");

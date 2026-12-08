@@ -46,10 +46,14 @@ module.exports = async () => {
   closeDlg();
   const card = document.getElementById("gptplan");
   ok(card.querySelectorAll(".gpt-list li").length === 3, "首頁卡片顯示今天的 3 個項目");
-  ok(/今日學習計畫/.test(card.textContent) && card.querySelector('[data-act="rp-open"]') && card.querySelector('[data-act="gpt-open"][data-start="' + tm + '"]') && card.querySelector('[data-act="gpt-open"][data-tab="week"]'), "卡片有今日回報、規劃明天、本週計畫／歷史入口");
+  ok(/今日清單/.test(card.textContent) && card.querySelector('[data-act="rp-open"]') && card.querySelector('[data-act="gpt-open"][data-start="' + tm + '"]') && card.querySelector('[data-act="view"][data-v="plan"]'), "今日清單卡片有今日回報、規劃明天，以及到「時程」看本週計畫的連結");
+  setView("plan");
+  const sched = document.getElementById("sched-body");
+  ok(!sched.hidden && /本週時間預算/.test(sched.textContent) && sched.querySelector('[data-act="gpt-open"][data-tab="hist"]') && sched.querySelectorAll(".gpt-list li").length >= 3, "時程 › 本週：時間預算、本週每天的項目、歷史入口");
+  setView("world");
   ok(/公司訓練（A 軌）/.test(card.textContent) && /個人學習（B 軌）/.test(card.textContent), "卡片分開顯示 A 軌和 B 軌");
   const nextMs = gptMsAhead(t)[0];
-  ok(!nextMs || (card.querySelector(".gpt-ms") && card.querySelector(".gpt-ms").textContent.includes(nextMs.t)), "卡片顯示最近的公司驗收與倒數");
+  ok(!nextMs || (memDiff(t, nextMs.date) <= 14 ? !card.querySelector(".gpt-ms") && document.getElementById("today-alert").textContent.includes(nextMs.t) : card.querySelector(".gpt-ms").textContent.includes(nextMs.t)), "最近的公司驗收倒數只出現一次：14 天內在今天頁頂端，更遠的在今日清單卡片");
   /* 計畫項目會依實際進度自動更新：今天的到期複習已經做完時，「到期複習」會自動完成。
      這裡要測手動勾選，先手動改回未開始（自動改過又被手動改回去的，之後不會再自動改） */
   if (st.gpt.days[0].items[0].s === "done"){
