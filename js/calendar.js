@@ -185,7 +185,7 @@ function statsHTML(){
     '<p>公司訓練時間 <b>' + A.min + ' 分</b>（' + Math.round(A.min / 6) / 10 + ' 小時，' + A.days + ' 天有記錄）· 工作紀錄 ' + A.logs + ' 筆</p>' +
     '<p class="hint">在「每日回報」填公司訓練的分鐘數就會算進來；不會算進個人學習時間。</p>' +
     '<h4>公司訓練項目的執行狀態（目前）</h4>' + statsBars(cnt, CO_TRAIN_STATUS, "項") +
-    (risky ? '<p class="hint co-risk">有 ' + risky + ' 個項目要確認時程或驗收風險。<button class="linkbtn" data-act="view" data-v="company">到實務頁看</button></p>' : "") + '</section>';
+    (risky ? '<p class="hint co-risk">有 ' + risky + ' 個項目要確認時程或驗收風險。<button class="linkbtn" data-act="view" data-v="company">到驗收頁看</button></p>' : "") + '</section>';
   return html;
 }
 

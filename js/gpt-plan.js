@@ -22,7 +22,7 @@ function gptQuestStatus(id){
   if (!st.quiz[id] && !st.work[id]) return "未開始";
   var s = [];
   if (LESSONS[id]) s.push(st.quiz[id] ? "小測驗已過" : "小測驗未過");
-  if (WORK[id]) s.push(st.work[id] ? "練功場已合格" : "練功場未做");
+  if (WORK[id]) s.push(st.work[id] ? "程式實作已合格" : "程式實作未做");
   return s.join("、") || "未開始";
 }
 /* 接下來可以做的任務：已開放、沒完成；P0 → P1 → P2，同優先看對應驗收日 */
@@ -150,7 +150,7 @@ function gptPrompt(){
     L.push("");
     L.push("## 公司已做過的實作（可以當學習證據）");
     evIds.forEach(function(id){ L.push("- " + id + " " + gptQuestTitle(id) + "：" + (gptEvidenceOk(id) ? "知識驗收已通過" : "待知識驗收（小測驗＋用自己的話解釋）")); });
-    L.push("- 這些不要重複排「一步步學」或從頭練習；排知識驗收就好。任務本身的完成條件（小測驗、練功場）不變，練功場可以直接做獨立挑戰。");
+    L.push("- 這些不要重複排「一步步學」或從頭練習；排知識驗收就好。任務本身的完成條件（小測驗、程式實作）不變，程式實作可以直接做獨立挑戰。");
   }
   var open = planOpenBefore(g, memAdd(o.start, -7), o.start), planned = [];
   o.dates.forEach(function(d){ var pd = planFind(g, d); if (pd) pd.items.forEach(function(it){ planned.push({date:d, it:it}); }); });
@@ -187,7 +187,7 @@ function gptPrompt(){
   L.push("## 記憶殿堂與錯題");
   L.push("- 複習模式：" + mode.n + "（跟 B 軌時間分開設定）；到期複習每天約 " + mode.review + " 分鐘，算在 B 軌時間裡；每天上限 " + memCap(m) + " 個");
   L.push("- 要排的日期到期：" + up.map(function(u){ return u.date.slice(5) + " " + u.n + " 個"; }).join("、"));
-  L.push("- 錯題本今天到期 " + wrongDue + " 題；錯題深淵還沒解決 " + abyss.length + " 題");
+  L.push("- 錯題本今天到期 " + wrongDue + " 題；錯題練習還沒解決 " + abyss.length + " 題");
   L.push("");
   L.push("## 規劃原則");
   L.push("1. 有到期複習的日子先做複習（約 " + mode.review + " 分鐘），再學新任務。");
@@ -318,7 +318,7 @@ function renderGptCard(){
   html += '<h4 class="gpt-h">公司訓練（A 軌）<span class="hint"> · 上班時間</span></h4>' +
     (co.length ? '<ul class="co-list">' + co.map(function(c){ return '<li>' + esc(c) + '</li>'; }).join("") + '</ul>' : '<p class="hint">依公司驗收日和 Mentor 指示進行。</p>') +
     (coAct.length ? '<ul class="co-list">' + coAct.map(function(x){ return '<li>' + esc(x.it.t) + ' <span class="tag">' + CO_TRAIN_STATUS[x.r.s] + (x.r.plan ? " " + gptMd(x.r.plan) : "") + '</span></li>'; }).join("") + '</ul>' : "") +
-    (risky.length ? '<p class="hint co-risk">有 ' + risky.length + ' 個公司訓練項目要確認時程或驗收風險 <button class="linkbtn" data-act="view" data-v="company">到實務頁看</button></p>' : "") +
+    (risky.length ? '<p class="hint co-risk">有 ' + risky.length + ' 個公司訓練項目要確認時程或驗收風險 <button class="linkbtn" data-act="view" data-v="company">到驗收頁看</button></p>' : "") +
     '<p class="hint">' + (log ? "今天的工作紀錄已回報 ✓" : "下班前花 2 分鐘回報今天的進度和 Mentor 回饋。") + '</p>';
   var y = planOpenBefore(g, memAdd(now, -1), now).length;
   if (y) html += '<p class="hint">昨天有 ' + y + ' 項沒完成：規劃明天時會請 GPT 重新評估，不會變成欠債。</p>';

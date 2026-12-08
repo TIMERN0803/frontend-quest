@@ -154,7 +154,7 @@ function renderMusicUI(){
   var h = document.getElementById("hud-music");
   if (h){ h.setAttribute("aria-pressed", String(musicOn)); h.setAttribute("aria-label", musicOn ? "關閉背景音樂" : "開啟背景音樂"); h.title = musicOn ? "背景音樂：開（"+TRACKS[musicTrack || wantedTrack()].name+"）" : "背景音樂：關"; }
   var n = document.getElementById("music-now");
-  if (n) n.textContent = musicOn ? (musicStarted ? "正在播放：" + TRACKS[musicTrack || wantedTrack()].name : "點一下畫面任何地方就會開始播放") : "地圖、冒險、上課時會自動切換三首原創 8-bit 曲子";
+  if (n) n.textContent = musicOn ? (musicStarted ? "正在播放：" + TRACKS[musicTrack || wantedTrack()].name : "點一下畫面任何地方就會開始播放") : "學習、上課時會自動切換三首原創 8-bit 曲子（預設關閉）";
 }
 function toggleMusic(){
   musicOn = !musicOn;

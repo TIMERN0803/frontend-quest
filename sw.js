@@ -1,8 +1,8 @@
 /* 離線快取（PWA）：自己的檔案網路優先，訊號差超過 1.5 秒就先用快取；沒網路時用快取。
    字型、Vue（jsDelivr）與 Firebase 程式庫放獨立快取，先用快取、背景更新。
    改了檔案要上線時，把 VERSION 加 1，手機上的 App 才會換新版。
-   加了新的 js 檔，也要加進 CORE（tests/verify.cjs 會檢查）。 */
-const VERSION = "fq-v12";
+   加了新的 js 檔或 img/ 裡的圖，也要加進 CORE（tests/verify.cjs 會檢查）。 */
+const VERSION = "fq-v13";
 const LIB = "fq-lib";
 const isLib = (u) => /fonts\.(googleapis|gstatic)\.com$/.test(u.hostname) || u.hostname === "cdn.jsdelivr.net" || (u.hostname === "www.gstatic.com" && u.pathname.startsWith("/firebasejs/"));
 const CORE = [
@@ -14,6 +14,26 @@ const CORE = [
   "./icon-512.png",
   "./apple-touch-icon.png",
   "./favicon.png",
+  "./img/badge_check.png",
+  "./img/badge_code.png",
+  "./img/badge_star.png",
+  "./img/celebrate.png",
+  "./img/chest.png",
+  "./img/hero.png",
+  "./img/nav_assessment.svg",
+  "./img/nav_knowledge.svg",
+  "./img/nav_learn.svg",
+  "./img/nav_progress.svg",
+  "./img/rest.png",
+  "./img/retry.png",
+  "./img/streak.png",
+  "./img/welcome.png",
+  "./img/world1.png",
+  "./img/world3.png",
+  "./img/world4.png",
+  "./img/world5.png",
+  "./img/world6.png",
+  "./img/world7.png",
   "./js/curriculum.js",
   "./js/plan.js",
   "./js/fq2-map.js",

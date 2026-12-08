@@ -205,7 +205,7 @@ console.log("\n[11] 資料正規化、筆記匯出");
   ok(x.settings.cap === C.MEM_CAP_DEFAULT && x.settings.mode === "60" && x.futureThing.a === 1, "設定回到預設值、不認得的欄位原樣保留");
   const m = fresh("c1"); m.notes.c1 = {what:"盒模型是 content、padding、border、margin 四層", why:"", figma:"Figma frame 寬度 = border-box", when:"量間距的時候", updatedAt:"2026-12-03"}; m.notes.c2 = {what:"  "};
   const md = C.memNotesMarkdown(m, k => "標題 " + k, "2026-12-03");
-  ok(/# 冒險者筆記/.test(md) && /## 標題 c1/.test(md) && /### 它與 Figma/.test(md) && !/標題 c2/.test(md) && !/### 為什麼需要它/.test(md), "Markdown 匯出：只匯出有內容的筆記和欄位");
+  ok(/# 學習筆記/.test(md) && /## 標題 c1/.test(md) && /### 它與 Figma/.test(md) && !/標題 c2/.test(md) && !/### 為什麼需要它/.test(md), "Markdown 匯出：只匯出有內容的筆記和欄位");
 }
 
 console.log("\n" + n + " 項，" + (fails ? fails + " 項失敗" : "全部通過"));
