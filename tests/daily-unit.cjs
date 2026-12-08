@@ -233,5 +233,52 @@ console.log("\n[11] A 軌公司訓練：彈性管理");
   ok(chk.warns.some(w => /等待 Mentor 安排的公司實務/.test(w)), "匯入時排到等待 Mentor 的公司實務會提醒");
 }
 
+console.log("\n[12] 計畫項目依實際進度自動更新");
+{
+  const TUE = "2026-12-08";
+  const mk = () => ({v:2, days:[
+    {date:"2026-11-20", items:[item("讀 c1 課程並通過小測驗", "todo", "c1")]},
+    {date:MON, items:[item("讀 c2 課程並通過小測驗", "todo", "c2"), item("到期複習", "todo"), item("c3 練功場實作", "todo", "c3"), item("卡住的", "stuck", "c4")]},
+    {date:TUE, items:[item("c5 練功場實作", "todo", "c5"), Object.assign(item("Auto Layout 對照", "todo", "c6"), {k:"new"}), item("到期複習", "todo")]},
+    {date:"2026-12-09", items:[item("明天的", "todo", "c7")]}
+  ]});
+  const done = {c3:1, c7:1, c4:1}, quiz = {c1:1, c2:1, c5:1, c6:1};
+  const env = {now:TUE, done:id => !!done[id], quiz:id => !!quiz[id], reviewed:d => d === MON};
+  const p = mk(), r = C.planAutoSync(p, [], env);
+  const st = (d, i) => p.days.find(x => x.date === d).items[i].s;
+  ok(st(MON, 0) === "done" && p.days[1].items[0].done === true, "讀課程的項目：小測驗通過就自動完成（done 也跟著更新）");
+  ok(st(MON, 2) === "done", "實作項目：任務完成才自動完成");
+  ok(st(TUE, 0) === "doing", "今天的實作項目：小測驗通過但任務還沒完成 → 進行中");
+  ok(st(TUE, 1) === "done", "k:new 的項目小測驗通過就算完成");
+  ok(st(MON, 1) === "done" && st(TUE, 2) === "todo", "複習項目：那天的到期複習做完才完成");
+  ok(st(MON, 3) === "stuck", "手動標成卡關的不動");
+  ok(st("2026-12-09", 0) === "todo" && st("2026-11-20", 0) === "todo", "未來的日子和 7 天以前的不動");
+  ok(r.changed === 5 && r.seen.length === 5, "回傳改了幾項和自動改過的紀錄");
+  ok(C.planAutoSync(p, r.seen, env).changed === 0, "再跑一次不會重複改");
+  C.planSetStatus(p.days[1].items[0], "todo");
+  ok(C.planAutoSync(p, r.seen, env).changed === 0 && st(MON, 0) === "todo", "自動改過、又被手動改回去：不再自動改");
+  const q = mk(); q.days[1].items[0].moved = "2026-12-09";
+  ok(C.planAutoSync(q, [], env).changed === 4 && q.days[1].items[0].s === "todo", "已經移到別天的項目不動");
+  ok(C.planAutoSync(null, null, env).changed === 0, "沒有計畫也不會出錯");
+  const a = {v:2, days:[{date:MON, items:[Object.assign(item("補複習", "todo"), {add:true}), item("額外複習 CSS", "todo")]}]};
+  ok(C.planAutoSync(a, [], env).changed === 0, "自己手動新增的項目、不是到期複習的複習項目都不自動改");
+}
+
+console.log("\n[13] AI 收件匣（Claude 每日排程寫回）");
+{
+  const K = "A".repeat(32);
+  const c = C.coachNormalize({on:true, token:K, inbox:K, inSeen:"2026-12-08T13:00:00Z", aiNote:{at:"2026-12-08T13:00:00Z", text:"x".repeat(900), n:3, warn:1}});
+  ok(c.inbox === K && c.inSeen === "2026-12-08T13:00:00Z" && c.aiNote.n === 3 && c.aiNote.text.length === 600, "收件匣金鑰、最後匯入時間、AI 摘要都保留（摘要最多 600 字）");
+  ok(!("inbox" in C.coachNormalize({inbox:"短", aiNote:"壞"})) && !("aiNote" in C.coachNormalize({inbox:"短", aiNote:"壞"})), "金鑰格式不對、摘要壞掉就不收");
+  ok(!("inbox" in C.coachBlank()) && !("inSeen" in C.coachNormalize(null)), "預設沒有收件匣（舊存檔的形狀不變）");
+  const plan = {mode:"day", note:"明天先補前置", report:"這週進度剛好，12/14 前先把 Patron WK 操作排進上班時間。", days:[{date:"2026-12-09", items:[{id:"", t:"到期複習", min:10, k:"review"}]}]};
+  const R = C.coachInboxRead({fields:{json:{stringValue:JSON.stringify(plan)}, at:{stringValue:"2026-12-08T13:30:00Z"}, by:{stringValue:"claude"}}});
+  ok(R.at === "2026-12-08T13:30:00Z" && /^```json\n/.test(R.text) && R.report.indexOf("Patron") > 0, "讀得出時間、計畫（包成 ```json 給 gptParse）和給學習者的一段話");
+  ok(C.coachInboxRead({fields:{json:{stringValue:"{壞掉"}, at:{stringValue:"t1"}}}).err && C.coachInboxRead({fields:{json:{stringValue:"{壞掉"}, at:{stringValue:"t1"}}}).at === "t1", "JSON 壞掉：回報錯誤，但記下時間戳（同一份不會一直重試）");
+  ok(C.coachInboxRead({}).err && C.coachInboxRead(null).err, "空的收件匣");
+  ok(/^\d\d\/\d\d \d\d:\d\d$/.test(C.coachLocalAt("2026-12-08T10:16:00Z")) && C.coachLocalAt("壞掉") === "", "AI 寫回的時間用本地時區顯示（壞掉的時間不會出錯）");
+  ok(C.coachLeaks('{"a":"' + K + '"}', [K]).indexOf("密鑰") >= 0, "收件匣金鑰出現在快照裡會被擋下");
+}
+
 console.log("\n" + n + " 項，" + (fails ? fails + " 項失敗" : "全部通過"));
 process.exit(fails ? 1 : 0);

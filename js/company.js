@@ -121,9 +121,20 @@ function msProgress(ms){
   ids.forEach(function(id){ if (st.done[id]) done++; if (levelOf(id) === 5) real++; });
   return {ids:ids, done:done, real:real, chk:chk};
 }
+/* 預設展開：下一個還沒驗收的，以及有時程風險要確認的；其他收起來，只看標題和進度（欄位都還在，展開就能改） */
+function msRisky(ms){
+  if (st.accept[ms.id] || typeof coTrainRisk !== "function" || typeof coTrainRec !== "function" || !st.coTrain) return false;
+  return ms.items.some(function(it){ return coTrainRisk(ms.date, coTrainRec(st.coTrain, it.id), false, today()).length > 0; });
+}
+function msFocus(ms){
+  if (st.accept[ms.id]) return false;
+  var t = today(), next = MILESTONES.filter(function(m){ return daysBetween(t, m.date) >= 0 && !st.accept[m.id]; })[0];
+  return ms === next || msRisky(ms);
+}
 function renderMilestone(ms){
   var p = msProgress(ms), acc = st.accept[ms.id], n = daysBetween(today(), ms.date);
   var cls = acc ? "accepted" : n < 0 ? "past" : n <= 14 ? "soon" : "";
+  var focus = msFocus(ms), risky = msRisky(ms);
   var items = ms.items.map(function(it){
     var on = !!st.checks[it.id];
     var qs = (it.q || []).map(function(id){ return '<button class="linkbtn" data-act="quest" data-q="' + id + '">' + esc(QUEST_INDEX[id].q.t) + (st.done[id] ? " ✓" : "") + '</button>'; }).join("、");
@@ -131,13 +142,16 @@ function renderMilestone(ms){
       (it.src === "company" ? '<span class="hint">教材由公司／Mentor 提供，網站不另外編內容；準備好了就自己打勾。</span>' : '<span class="hint">網站練習：' + qs + '</span>') +
       (typeof coTrainItemHTML === "function" ? coTrainItemHTML(ms, it) : "") + '</li>';
   }).join("");
-  return '<article class="ms ' + cls + '"><div class="ms-date"><b>' + ymd(ms.date) + '</b><span>' + (acc ? "已驗收" : dueLabel(ms.date)) + '</span></div><div class="ms-body">' +
+  var brief = (acc ? "已正式驗收" : (risky ? "有時程風險要確認" : "")) + (acc || risky ? " · " : "") + (p.ids.length ? "網站任務 " + p.done + " / " + p.ids.length + " · " : "") + "自己打勾 " + p.chk + " / " + ms.items.length;
+  return '<article class="ms ' + cls + (focus ? " focus" : " folded") + '"><div class="ms-date"><b>' + ymd(ms.date) + '</b><span>' + (acc ? "已驗收" : dueLabel(ms.date)) + '</span></div><div class="ms-body">' +
     '<h4>' + esc(ms.t) + '</h4>' +
     (ms.soft ? '<p class="soft-date">' + ymd(ms.soft.date) + '：' + esc(ms.soft.t) + '（' + dueLabel(ms.soft.date) + '）</p>' : "") +
+    (focus ? "" : '<details class="ms-fold"><summary>' + esc(brief) + '（展開看項目和紀錄）</summary>') +
     '<ul class="ms-items">' + items + '</ul>' +
     '<p class="hint">準備進度：自己打勾 ' + p.chk + ' / ' + ms.items.length + (p.ids.length ? '，網站任務完成 ' + p.done + ' / ' + p.ids.length + '，Mentor 確認 ' + p.real + ' / ' + p.ids.length : "") + '。打勾和任務完成都只是準備，正式驗收要公司確認。</p>' +
     (acc ? '<p><span class="pass-tag">公司正式驗收通過</span> ' + esc(acc.date) + ' · ' + esc(acc.mentor) + (acc.note ? '：' + esc(acc.note) : "") + ' <button class="linkbtn" data-act="ms-unaccept" data-m="' + ms.id + '">取消紀錄</button></p>'
       : '<details class="lv-more"><summary>記錄公司正式驗收結果</summary><div class="boss-form"><label class="hint" for="acc-' + ms.id + '">確認的 Mentor／主管</label><input id="acc-' + ms.id + '" type="text" autocomplete="off"><label class="hint" for="accn-' + ms.id + '">備註（可以空著）</label><input id="accn-' + ms.id + '" type="text" autocomplete="off"><button class="btn small" data-act="ms-accept" data-m="' + ms.id + '">記錄驗收通過</button></div></details>') +
+    (focus ? "" : '</details>') +
     '</div></article>';
 }
 function renderPrFlow(){
