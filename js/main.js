@@ -215,6 +215,7 @@ document.addEventListener("click", function(e){
     resetArmed = false; renderReset();
   } else if (act === "reset-yes"){
     backupRaw(JSON.stringify(st), "重設進度之前的自動備份");
+    unblockSave();   // 使用者明確選擇重新開始：讀不出來的原始存檔仍然留在 CORRUPT_KEY
     resetArmed = false; st = blank(); st.updatedAt = Date.now(); selected = null;
     saveLocal(); scheduleRemote(); render(); toast("進度已清除，從新手村重新出發");
   }
@@ -239,7 +240,7 @@ function scheduleRemote(){
   writeTimer = setTimeout(flush, 700);
 }
 function flush(){
-  if (!docRef) return;
+  if (!docRef || saveBlocked) return;   // 本機存檔讀不出來時不上傳，避免空白進度蓋掉雲端
   if (writing){ pending = true; return; }
   writing = true;
   var okState = docState;
@@ -296,7 +297,8 @@ function attachCloud(ref, okState){
     if (!snap.metadata.fromCache){ clearTimeout(slowTimer); }
     if (snap.metadata.hasPendingWrites) return;
     var remote = snap.exists ? normalize((snap.data()||{}).state) : null;
-    if (remote && remote.updatedAt > st.updatedAt){
+    if (remote && (remote.updatedAt > st.updatedAt || (saveBlocked && hasProgress(remote)))){
+      if (saveBlocked){ unblockSave(); toast("本機存檔讀不出來，已改用雲端的進度（原始內容另外保留）"); }
       st = remote; memSync(st, today()); saveLocal(); if (sweepAutoComplete()) scheduleRemote(); render();
     } else if (first && !snap.metadata.fromCache && hasProgress(st) && (!remote || remote.updatedAt < st.updatedAt)){
       setTimeout(flush, 0);
@@ -311,6 +313,7 @@ function attachCloud(ref, okState){
 sweepAutoComplete();
 if (memSync(st, today())) saveLocal();
 render();
+if (saveBlocked) toast("本機存檔讀不出來，已暫停存檔（原始內容另外保留）。請到選單「存檔備份」還原");
 if (typeof coachInit === "function") coachInit();
 setView(validView(location.hash.slice(1)) ? location.hash.slice(1) : "world", true);
 renderSoundBtn();

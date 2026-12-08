@@ -204,7 +204,7 @@ function fbMergeFirst(uid){
     var list = [st, r[0] ? normalize(r[0]) : null, r[1] ? normalize(r[1]) : null], names = ["這台裝置", "同步代碼", "Google 帳號"];
     var w = fbPick(list);
     list.forEach(function(x, i){ if (x && i !== w && hasProgress(x)) backupRaw(JSON.stringify(x), "第一次 Google 同步時沒選上的進度（" + names[i] + "）"); });
-    if (w > 0){ st = list[w]; memSync(st, today()); }
+    if (w > 0){ st = list[w]; memSync(st, today()); if (saveBlocked) unblockSave(); }
     st.updatedAt = Date.now(); saveLocal(); render();
     fbLS(FB_MERGE_KEY, "");
     if (w !== 2 && list[2] && hasProgress(list[2])) toast("已用" + names[w] + "的進度（比較多）；Google 帳號原本那份已存成備份");

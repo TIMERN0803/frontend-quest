@@ -1,0 +1,136 @@
+/* 存檔相容與遷移的單元測試（Gate 1）：node tests/migrate-unit.cjs
+   不需要瀏覽器、不連網路、不碰 Firebase；全部用 tests/old-save.json（v1）和 tests/fixtures/ 的匿名假資料。
+   「舊版網站」用 git 裡改版前的基準版本（load-core.cjs 的 BASE_COMMIT）真的跑一次；找不到 git 時那幾項會標成「未執行」，不算通過。
+   對應 spec/04：D01 舊存檔載入→遷移→存檔→重開、D03 壞存檔、D04 重複遷移與備份、D07 新舊版本同時在線（整份存檔、新的贏）。 */
+const fs = require("fs"), path = require("path"), assert = require("assert");
+const { loadCore, clone } = require("./load-core.cjs");
+
+let fails = 0, skipped = 0, count = 0;
+function ok(cond, msg){ count++; if (!cond) fails++; console.log((cond ? "  ok   " : "  FAIL ") + msg); }
+function skip(msg){ skipped++; console.log("  未執行 " + msg); }
+function same(a, b){ try { assert.deepStrictEqual(JSON.parse(JSON.stringify(a)), JSON.parse(JSON.stringify(b))); return true; } catch (e){ return false; } }
+
+const FIX = {v1:path.join(__dirname, "old-save.json")};
+["v2", "v3", "v4", "v5"].forEach(v => { FIX[v] = path.join(__dirname, "fixtures", "save-" + v + ".json"); });
+const raw = {}; Object.keys(FIX).forEach(k => { raw[k] = fs.readFileSync(FIX[k], "utf8"); });
+const LS = "frontend-quest-log-v1", BK = "frontend-quest-backup", CK = "frontend-quest-corrupt";
+
+const W = loadCore({source:"work"});
+const B = loadCore({source:"base"});
+const xpOf = (core, s) => { core.st = core.ctx.normalize(clone(s)); return core.ctx.stats(); };
+
+console.log("[1] 每個版本的舊存檔：載入 → 存檔 → 重開，資料不遺失（D01）");
+Object.keys(FIX).forEach(v => {
+  const x = JSON.parse(raw[v]);
+  const n1 = W.ctx.normalize(clone(x));
+  const n2 = W.ctx.normalize(JSON.parse(JSON.stringify(n1)));
+  ok(same(n1, n2), v + "：存檔再讀回來完全一樣（重複遷移不會再改資料）");
+  ok(n1.v === 5, v + "：版本升到 v5，沒有因為 2.0 升版");
+  const objs = ["done", "bosses", "mini", "quiz", "chest", "work", "guide", "pr", "skip", "level", "explain", "accept", "checks", "wrong"];
+  const lost = objs.filter(k => x[k] && !same(n1[k], x[k]));
+  ok(!lost.length, v + "：任務、Boss、打卡、測驗、練功場、一步步學、PR、學習狀態、正式驗收、錯題都還在" + (lost.length ? "（不同：" + lost.join("、") + "）" : ""));
+  const tops = Object.keys(x).filter(k => !(k in W.ctx.blank()));
+  ok(tops.length > 0 && tops.every(k => same(n1[k], x[k])), v + "：不認得的頂層欄位原樣保留（" + tops.join("、") + "）");
+  if (x.mem){
+    ok(Object.keys(x.mem.items).every(k => n1.mem.items[k] && n1.mem.items[k].reviewHistory.length === x.mem.items[k].reviewHistory.length && n1.mem.items[k].nextReviewAt === x.mem.items[k].nextReviewAt && n1.mem.items[k].futureItemField === x.mem.items[k].futureItemField),
+      v + "：記憶殿堂的知識點、複習紀錄、下次複習日、不認得的欄位都還在");
+    ok(same(n1.mem.notes, x.mem.notes) && same(n1.mem.days, x.mem.days) && n1.mem.settings.cap === x.mem.settings.cap && same(n1.mem.futureMem, x.mem.futureMem), v + "：筆記、每日複習紀錄、每日上限都還在");
+  }
+  if (x.prFlow) ok(same(n1.prFlow, x.prFlow), v + "：正式 PR 進度不變");
+  if (x.v === 1) ok(n1.prFlow && n1.prFlow.s === 3 && !Object.keys(n1.accept).length, v + "：舊 PR 連結帶到「已送出 PR」，不會變成正式驗收");
+  if (x.plan3) ok(n1.plan3 === x.plan3, v + "：第三個月方案不變");
+  if (x.daily) ok(n1.daily.min === x.daily.min && same(n1.daily.over, x.daily.over) && (x.daily.buf == null || n1.daily.buf === x.daily.buf), v + "：每天可用時間、單日調整、緩衝都還在");
+  if (x.coLog) ok(Object.keys(x.coLog).every(d => n1.coLog[d] && same(n1.coLog[d].ev, x.coLog[d].ev) && n1.coLog[d].did === x.coLog[d].did && (x.coLog[d].min == null || n1.coLog[d].min === x.coLog[d].min)), v + "：公司訓練紀錄（相關任務、分鐘）都還在");
+  if (x.gpt){
+    const it = d => d.items.map(i => [i.id, i.t, i.min, i.s, i.act, i.moved].join("|")).join(";");
+    ok(x.gpt.days.every(d => { const m = n1.gpt.days.find(e => e.date === d.date); return m && it(m) === it(d) && same(m.orig || null, d.orig || null) && (d.actual == null || m.actual === d.actual); }),
+      v + "：學習計畫每天的項目、狀態、實際分鐘、原計畫都還在");
+    ok(same(n1.gpt.hist, x.gpt.hist) && (!x.gpt.rev || same(n1.gpt.rev, x.gpt.rev)), v + "：匯入紀錄、修改紀錄都還在");
+  }
+  if (x.coTrain) ok(same(n1.coTrain.items, x.coTrain.items) && same(n1.coTrain.hist, x.coTrain.hist), v + "：公司訓練執行狀態、Mentor 安排日期都還在，不會變成正式驗收");
+  if (x.tmr) ok(same(n1.tmr, x.tmr), v + "：進行中的計時器不變（仍指向同一天、同一個項目）");
+  ok(!("learningV2" in n1), v + "：沒有 learningV2 的存檔不會被自動加上（存檔形狀不變）");
+  if (B){
+    const a = xpOf(B, x), b = xpOf(W, x);
+    ok(a.xp === b.xp && a.questCount === b.questCount && a.streak === b.streak && a.bestStreak === b.bestStreak && a.reviewCount === b.reviewCount,
+      v + "：XP、任務數、連續天數跟改版前算出來一樣（XP " + b.xp + "）");
+    ok(same(B.ctx.normalize(clone(x)), W.ctx.normalize(clone(x))), v + "：沒有 learningV2 時，改版前後的 normalize 結果完全一樣");
+  } else skip(v + "：跟改版前比對（找不到 git 基準版本）");
+});
+
+console.log("\n[2] learningV2（2.0 新增的頂層欄位）");
+{
+  const x = JSON.parse(raw.v5);
+  x.learningV2 = {ver:1, budget:{min:10, buf:0}, resume:{q:"c7", unit:"fq2-u02-flex", step:3, attempts:2, hints:1, startedAt:"2026-12-08T07:00:00Z"}, checkpoints:{"fq2-cp-css":{date:"2026-12-11", status:"plan"}}, futureKey:{a:1}};
+  const n = W.ctx.normalize(clone(x));
+  ok(n.learningV2.budget.min === 10 && n.learningV2.budget.buf === 0, "10 分鐘忙碌模式存在 learningV2.budget，不動 daily（daily.min 仍是 " + n.daily.min + "）");
+  ok(n.learningV2.resume.q === "c7" && n.learningV2.resume.step === 3 && n.learningV2.resume.assisted === true, "接續點保留；用過提示就標成輔助，重開也洗不掉");
+  ok(same(n.learningV2.checkpoints, x.learningV2.checkpoints) && same(n.learningV2.futureKey, x.learningV2.futureKey), "階段驗收資料和不認得的欄位原樣保留");
+  ok(same(W.ctx.normalize(JSON.parse(JSON.stringify(n))), n), "learningV2 存檔再讀回來完全一樣");
+  const bad = W.ctx.normalize({v:5, done:{}, learningV2:{ver:1, budget:{min:45, buf:99}, resume:{q:"<script>", step:-3}}});
+  ok(bad.learningV2.budget.min === null && bad.learningV2.budget.buf === null && bad.learningV2.resume === null, "不合法的時間、緩衝、接續點會被清掉（改回沿用舊設定）");
+  const newer = {ver:99, whatever:{deep:[1, 2]}, budget:"新格式"};
+  ok(same(W.ctx.normalize({v:5, learningV2:clone(newer)}).learningV2, newer) && W.ctx.fq2Newer({learningV2:newer}), "比這版新的 learningV2 整份原樣保留，不會被這版改壞");
+  ok(same(W.ctx.normalize({v:5, done:{}}).done, {}), "learningV2 不影響其他欄位");
+}
+
+console.log("\n[3] 舊版網站（還沒更新的手機 App、另一台裝置）讀到新存檔（D07）");
+if (B){
+  const x = JSON.parse(raw.v5);
+  x.learningV2 = {ver:1, budget:{min:10, buf:null}, resume:{q:"c7", unit:"fq2-u02-flex", step:2}, checkpoints:{}};
+  const mine = W.ctx.normalize(clone(x));
+  const oldView = B.ctx.normalize(JSON.parse(JSON.stringify(mine)));
+  ok(same(oldView.learningV2, mine.learningV2), "舊版讀新存檔：learningV2 原樣保留（舊版保留不認得的頂層欄位）");
+  const back = W.ctx.normalize(JSON.parse(JSON.stringify(oldView)));
+  ok(same(back, mine), "新 → 舊 → 新來回一次，整份存檔完全一樣");
+  /* 模擬同步：整份存檔、updatedAt 新的贏（main.js attachCloud） */
+  const A = clone(mine); A.updatedAt = 1000;
+  const Bdev = B.ctx.normalize(JSON.parse(JSON.stringify(A)));      // 舊版裝置收到
+  Bdev.done.c3 = "2026-12-08"; Bdev.updatedAt = 2000;                // 舊版裝置學了一課
+  const Aagain = W.ctx.normalize(JSON.parse(JSON.stringify({state:Bdev}.state)));   // 新版裝置收回來
+  ok(Aagain.done.c3 === "2026-12-08" && same(Aagain.learningV2, mine.learningV2), "兩台裝置：舊版裝置的新進度收到了，新版的 learningV2 也沒被刪");
+  /* 已知限制（這就是 learningV2 要放頂層的原因）：把新值塞進舊欄位，舊版會直接改掉 */
+  const risky = B.ctx.normalize({v:5, daily:{min:10, futureNested:1}, gpt:{v:2, days:[{date:"2026-12-08", items:[{id:"fq2-u02-flex-long", t:"x", min:10, uid:"keep"}]}]}, coLog:{"2026-12-08":{did:"x", ev:["fq2-u02-flex"]}}});
+  ok(risky.daily.min === 75 && !("futureNested" in risky.daily) && !("uid" in risky.gpt.days[0].items[0]) && risky.gpt.days[0].items[0].id.length === 12 && !risky.coLog["2026-12-08"].ev.length,
+    "已確認的舊版限制：新值放進 daily／計畫項目／公司紀錄會被舊版改掉或刪掉（所以 2.0 一律不放進舊欄位）");
+} else skip("舊版網站相容（找不到 git 基準版本）");
+
+console.log("\n[4] 存檔讀不出來（D03）");
+{
+  const C = loadCore({source:"work", ls:{[LS]:"{壞掉的存檔"}});
+  ok(C.ctx.saveBlocked === "corrupt" && !C.ctx.hasProgress(C.st), "壞掉的存檔：畫面是空白進度，並且標成「暫停存檔」");
+  const kept = JSON.parse(C.ls.getItem(CK) || "[]");
+  ok(kept.length === 1 && kept[0].raw === "{壞掉的存檔", "原始內容另外留一份（不佔一般備份的位置）");
+  C.st.done.d1 = "2026-12-08"; C.ctx.saveLocal();
+  ok(C.ls.getItem(LS) === "{壞掉的存檔", "暫停存檔時，本機原始存檔不會被空白進度蓋掉");
+  ok(!C.ls.getItem(BK), "一般備份沒有被壞檔佔用");
+  C.ctx.unblockSave(); C.ctx.saveLocal();
+  ok(JSON.parse(C.ls.getItem(LS)).done.d1 === "2026-12-08" && JSON.parse(C.ls.getItem(CK))[0].raw === "{壞掉的存檔", "使用者還原或重設後才恢復存檔，原始內容仍然保留");
+  const N = loadCore({source:"work", ls:{[LS]:"[1,2]"}});
+  ok(N.ctx.saveBlocked === "corrupt", "存檔不是物件（例如陣列）也一樣當成讀不出來，不會被當成空白蓋掉");
+  const E = loadCore({source:"work", ls:{}, broken:true});
+  ok(E.ctx.saveBlocked === "" && !E.ctx.hasProgress(E.st), "瀏覽器不給用 localStorage：一樣能開，沒有東西要保護所以不暫停");
+  const F = loadCore({source:"work", ls:{}});
+  ok(F.ctx.saveBlocked === "", "全新使用者（沒有存檔）不會被暫停");
+  if (B){
+    const OB = loadCore({source:"base", ls:{[LS]:"{壞掉的存檔"}});
+    OB.st.updatedAt = 1; OB.ctx.saveLocal();
+    ok(OB.ls.getItem(LS) !== "{壞掉的存檔" && !OB.ls.getItem(CK), "對照組：改版前，壞掉的存檔會被空白進度直接蓋掉、沒有留原始內容（已修正）");
+  } else skip("改版前的壞檔行為對照（找不到 git 基準版本）");
+}
+
+console.log("\n[5] 升級備份（D04）");
+{
+  const C = loadCore({source:"work", ls:{[LS]:raw.v1}});
+  const bk = JSON.parse(C.ls.getItem(BK) || "[]");
+  ok(bk.length === 1 && bk[0].raw === raw.v1 && C.ctx.saveBlocked === "", "v1 存檔升級前自動備份原始內容一份");
+  C.ctx.saveLocal();
+  const C2 = loadCore({source:"work", ls:Object.fromEntries(C.ls._map)});
+  ok(JSON.parse(C2.ls.getItem(BK) || "[]").length === 1, "升級後再開一次，不會重複備份");
+  ok(same(C2.st, C.st), "存檔、重開後進度完全一樣");
+  const D = loadCore({source:"work", ls:{[LS]:raw.v5}});
+  ok(!D.ls.getItem(BK), "已經是 v5 的存檔不會產生備份");
+}
+
+console.log("\n" + (fails ? fails + " 項失敗（共 " + count + " 項）" : count + " 項，全部通過") + (skipped ? "；" + skipped + " 項未執行" : ""));
+process.exit(fails || skipped ? 1 : 0);
