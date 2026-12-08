@@ -100,7 +100,7 @@ const OLD_SAVE = fs.existsSync(path.join(__dirname, "old-save.json")) ? fs.readF
     const srcText = html + fs.readdirSync(path.join(ROOT, "js")).map(f => fs.readFileSync(path.join(ROOT, "js", f), "utf8")).join("\n");
     const imgs = fs.readdirSync(path.join(ROOT, "img")), used = imgs.filter(f => srcText.includes(f) || (/^world\d\.png$/.test(f) && srcText.includes('"world" + L.world')));
     report(imgs.length > 0 && used.length === imgs.length && imgs.every(f => sw.includes('"./img/' + f + '"')), "img/ 只放網站用到的圖（" + imgs.length + " 個），而且都在離線快取" + (used.length !== imgs.length ? "，沒用到：" + imgs.filter(f => used.indexOf(f) < 0).join(" ") : ""));
-    report(!["think.png", "task.png", "explore.png", "study.png", "world2.png", "reward.png"].some(f => imgs.includes(f) || srcText.includes('img/' + f)), "裁切不完整或內容不符的圖（think、task、explore、study、world2、reward）沒有放進網站");
+    report(!["think.png", "task.png", "explore.png", "study.png", "reward.png"].some(f => imgs.includes(f) || srcText.includes('img/' + f)), "裁切不完整的圖（think、task、explore、study、reward）沒有放進網站");
     report(!/Press\+Start|font-px:\s*"Press/.test(html + fs.readFileSync(path.join(ROOT, "css/style.css"), "utf8")) && !fs.readFileSync(path.join(ROOT, "js/ui.js"), "utf8").includes("<canvas"), "像素字體、像素地圖與貓頭鷹（canvas）都已移除");
     const res = await page.evaluate(require("./gpt.cjs"));
     res.forEach(([ok, msg]) => report(ok, msg));

@@ -630,7 +630,7 @@ code.ic{background:#F3F0FA;color:#5A3A9E;border:0;border-radius:6px;padding:1px 
 .node-row{height:96px;display:flex;align-items:center;justify-content:center}
 .node-wrap{width:240px;position:relative;display:flex;align-items:center;gap:14px;transform:translateX(var(--offset,0px))}
 .node{width:76px;height:68px;flex:none;border-radius:50%;background:#E5E5E5;box-shadow:0 8px 0 #C7C9CB;color:#8E9195;display:grid;place-items:center;border:0;position:relative;isolation:isolate;padding:0;transition:transform .12s,box-shadow .12s}
-.node:before{content:"";position:absolute;inset:9px 10px 23px 10px;border-radius:50%;background:rgba(255,255,255,.27);transform:rotate(-30deg);z-index:-1}
+.node:before{content:"";position:absolute;inset:10px 11px;border-radius:50%;background:rgba(255,255,255,.27);transform:rotate(-30deg);z-index:-1}
 .node .ico{width:30px;height:30px}
 .node.past,.node.current{background:var(--primary);box-shadow:0 8px 0 var(--primary-press);color:#fff}
 .node.open{background:#7FD8FF;box-shadow:0 8px 0 #3DA4D6;color:#0B4F6E}
