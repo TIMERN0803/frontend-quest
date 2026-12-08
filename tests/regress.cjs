@@ -119,6 +119,14 @@ const wait = (ms) => new Promise(r => setTimeout(r, ms));
   const rz = await B.p.evaluate(() => Object.keys(st.done).length), rzA = await A.p.evaluate(() => Object.keys(st.done).length);
   report(rz === 0 && rzA === 0, "D07 一台重設進度：另一台也跟著重設，舊的紀錄不會被合併回來");
 
+  /* 這台的存檔時間比較新、但少了另一台的紀錄（例如一打開就自動存檔，或離線時只改了設定）：重連後要補上，不能停在舊進度 */
+  await online(B, false);
+  await doTask(A, "c6"); await wait(300);
+  await B.p.evaluate(() => { st.updatedAt = Date.now() + 5000; saveLocal(); });   // 只是重新存檔，沒有新的學習紀錄
+  await online(B, true); await wait(400);
+  const stale = await B.p.evaluate(() => [!!st.done.c6, !!JSON.parse(localStorage.getItem("frontend-quest-log-v1")).done.c6]);
+  report(stale[0] && stale[1], "D07 這台的存檔時間比較新、但少了另一台的紀錄：重連後會補上，不會停在舊進度");
+
   cloud.deny = true; await doTask(A, "c3"); await wait(300);
   const denied = await syncText(A);
   report(denied === "badcode" && await A.p.evaluate(() => docRef === null) && await has(A, "c3"), "P03 沒有寫入權限：顯示同步代碼沒有權限、停止上傳，本機進度保留");

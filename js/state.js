@@ -199,7 +199,7 @@ function mergeStates(local, remote){
   Object.keys(older).forEach(function(k){ if (!out.hasOwnProperty(k) && k !== "del" && k !== "resetAt") out[k] = JSON.parse(JSON.stringify(older[k])); });   // 只有舊那份有的欄位（例如新版網站加的）也保留
   var del = {}; [local.del, remote.del].forEach(function(d){ if (isObj(d)) Object.keys(d).forEach(function(k){ if (typeof d[k] === "number" && !(del[k] >= d[k])) del[k] = d[k]; }); });
   var rN = typeof newer.resetAt === "number" ? newer.resetAt : 0, rO = typeof older.resetAt === "number" ? older.resetAt : 0, reset = Math.max(rN, rO);
-  var resetSide = reset ? (rN >= rO ? newer : older) : null, resetDay = reset ? mDay(reset) : "";
+  var resetSide = reset && rN !== rO ? (rN > rO ? newer : older) : null, resetDay = resetSide ? mDay(reset) : "";   // 兩台都已經知道這次重設（時間一樣）就不用再濾，不然重設當天新學的會被丟掉
   MERGE_MAPS.forEach(function(p){
     var nm = mPath(newer, p), om = mPath(older, p);
     if (!nm && !om) return;

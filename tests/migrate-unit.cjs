@@ -187,6 +187,15 @@ console.log("\n[7] 跨裝置進度合併（D07 選項 A）：學習紀錄取聯�
   const old = n(base); old.done.zz4 = day(0); old.done.zz5 = day(1); old.updatedAt = 100;
   const mz = c.mergeStates(Z, old).state;
   ok(!mz.done.zz4 && !Object.keys(base.done).some(k => mz.done[k]) && !!mz.done.zz5 && mz.resetAt === Z.resetAt, "一台重設進度：另一台重設那天以前（含當天）的紀錄不帶回來，之後的才保留");
+  /* 兩台都已經知道同一次重設：重設當天新學的不能被丟掉 */
+  const Z1 = n(c.blank()), Z2 = n(c.blank()); Z1.resetAt = Z2.resetAt = Date.now(); Z1.updatedAt = Z1.resetAt + 10; Z2.updatedAt = Z1.resetAt + 20;
+  Z1.done.zz6 = day(0);
+  const mzz = c.mergeStates(Z1, Z2).state, mzz2 = c.mergeStates(Z2, Z1).state;
+  ok(!!mzz.done.zz6 && !!mzz2.done.zz6, "兩台都已經重設過（重設時間一樣）：重設當天新學的照樣合併，不會被當成重設前的紀錄");
+  /* 這台存檔時間比較新、但少了雲端的紀錄：要回報「本機需要更新」 */
+  const S1 = n(base), S2 = n(base); S2.done.zz7 = day(0); S2.updatedAt = 3000; S1.updatedAt = 4000;
+  const ms = c.mergeStates(S1, S2);
+  ok(!!ms.state.done.zz7 && ms.changed.local && !ms.changed.remote && ms.add.local === 1, "這台存檔時間比較新但少了雲端的紀錄：合併結果補上，並標示這台需要更新");
   /* 舊版網站（沒有 del／resetAt）讀得懂合併後的存檔 */
   if (B) { const back = B.ctx.normalize(clone(m.state)); ok(back.done.zz1 && back.done.zz2, "舊版網站載入合併後的存檔：紀錄都在，多的欄位原樣保留"); }
   else skip("舊版網站相容（找不到 git 基準版本）");
