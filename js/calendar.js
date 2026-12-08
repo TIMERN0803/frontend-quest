@@ -198,7 +198,7 @@ function coTrainItemHTML(ms, it){
     '<label class="hint" for="ct-act-' + k + '">實際執行</label><input class="ct-in" type="date" id="ct-act-' + k + '" data-ct="' + k + '" data-f="act" value="' + (r.act || "") + '"></div>' +
     '<div class="ct-row"><label class="hint" for="ct-note-' + k + '">Mentor 安排備註</label><input class="ct-in ct-note" type="text" id="ct-note-' + k + '" data-ct="' + k + '" data-f="note" maxlength="' + CO_TEXT_MAX + '" placeholder="例如：Git 實機操作等 Mentor 排時間" value="' + esc(r.note || "") + '"></div>' +
     '<p class="hint">原定驗收 ' + ymd(ms.date) + '（不變）· 正式驗收：' + (acc ? "已通過" : "未記錄") + (r.s === "ok" && !acc ? "（執行面已驗收，正式結果請在下面記錄）" : "") + '</p>' +
-    (risk.length ? '<ul class="rules co-risk" role="note">' + risk.map(function(t){ return '<li>' + esc(t) + '</li>'; }).join("") + '</ul>' : "") +
+    (risk.length ? '<ul class="rules co-risk" aria-label="風險提醒">' + risk.map(function(t){ return '<li>' + esc(t) + '</li>'; }).join("") + '</ul>' : "") +
     (hist.length ? '<details class="lv-more"><summary>狀態紀錄（' + hist.length + '）</summary><ul class="rules">' + hist.map(function(h){ return '<li>' + esc(h.at) + ' · ' + CO_TRAIN_STATUS[h.s] + (h.plan ? " · 預計 " + esc(h.plan) : "") + (h.act ? " · 實際 " + esc(h.act) : "") + '</li>'; }).join("") + '</ul></details>' : "") + '</div>';
 }
 function coTrainSection(){

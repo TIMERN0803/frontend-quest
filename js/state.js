@@ -140,6 +140,17 @@ function backupRaw(raw, note){
   } catch(e){}
 }
 function saveLocal(){ if (saveBlocked) return; try { localStorage.setItem(LS_KEY, JSON.stringify(st)); } catch(e){} }
+/* 同步時雲端那份比較新、要取代本機（D07）：算本機有、雲端沒有的紀錄筆數（完成、小測驗、實作、階段挑戰……、公司訓練、記憶複習）。
+   >0 代表這台離線時的進度會被蓋掉，main.js 會先自動備份並提醒。只比對 key，不比內容。 */
+function lostByRemote(local, remote){
+  if (!isObj(local) || !isObj(remote)) return 0;
+  var n = 0, cnt = function(a, b){ if (!isObj(a)) return; Object.keys(a).forEach(function(k){ if (!isObj(b) || !(k in b)) n++; }); };
+  OBJ_FIELDS.forEach(function(k){ cnt(local[k], remote[k]); });
+  cnt(local.coLog, remote.coLog);
+  cnt(local.coTrain && local.coTrain.items, remote.coTrain && remote.coTrain.items);
+  cnt(local.mem && local.mem.items, remote.mem && remote.mem.items);
+  return n;
+}
 function hasProgress(x){ return OBJ_FIELDS.some(function(k){ return x[k] && Object.keys(x[k]).length > 0; }) || !!x.prFlow || !!x.plan3 || memHasData(x.mem) || (isObj(x.coLog) && Object.keys(x.coLog).length > 0) || (isObj(x.gpt) && Array.isArray(x.gpt.days) && x.gpt.days.length > 0) || (isObj(x.coTrain) && isObj(x.coTrain.items) && Object.keys(x.coTrain.items).length > 0); }
 
 var st = loadLocal();

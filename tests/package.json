@@ -1,0 +1,8 @@
+{
+  "name": "frontend-quest-tests",
+  "private": true,
+  "description": "只給測試用的開發套件，不會放進網站。安裝：cd tests && npm install",
+  "devDependencies": {
+    "axe-core": "4.10.2"
+  }
+}

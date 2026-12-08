@@ -130,6 +130,10 @@ node tests/sched-unit.cjs               # 2.0：時間預算、每日建議、�
 node tests/flow-unit.cjs                # 2.0：專注學習的步驟、診斷略過、獨立挑戰的輔助紀錄、階段挑戰（不需要瀏覽器）
 ONLY=flow node tests/verify.cjs         # 2.0：專注學習在瀏覽器裡走完各題型（HTML、CSS、Tailwind、Vue、Storybook、Git、文字）
 ONLY=memory node tests/verify.cjs       # 只跑舊存檔、介面、記憶殿堂
+ONLY=ui node tests/verify.cjs           # 2.0：V2.1 介面、五種寬度不橫向捲動、減少動態效果
+(cd tests && npm install)               # 第一次先裝測試用的 axe-core（只在測試用，不會放進網站）
+node tests/regress.cjs                  # 2.0 上線前回歸：模擬雲端同步、新舊版本同時在線＋rollback 演練、axe 無障礙、鍵盤焦點、連點不重複計分
+ROLLBACK_REF=claude/fq2-gate4-revert node tests/regress.cjs   # 用指定的版本當「舊版」做 rollback 演練
 ```
 
 它會檢查：所有起始程式碼都不能直接通關、正確答案會通過、錯誤答案不會被誤判、`tests/old-save.json`（v1 舊存檔）載入後進度不會遺失、主要介面操作、記憶殿堂的流程、一步步學、PWA 檔案與 GPT 學習規劃、每日回報（`tests/gpt.cjs`）、AI 教練快照不外流（`tests/coach.cjs`）、HTML 快照頁用網站真的產生的快照也不外流（`tests/coach-html.cjs`）、行事曆／學習紀錄／統計／公司訓練彈性管理和 v4 存檔升級（`tests/calendar.cjs`），以及沒有 JavaScript 錯誤。
@@ -233,7 +237,7 @@ match /quest/{code} {
 
 ### 用 Google 帳號同步（建議）
 
-不用記同步代碼：每台裝置登入同一個 Google 帳號，進度存在 Firestore 的 `users/{你的 UID}`，只有你自己的帳號能讀寫。登入後，這台裝置的同步代碼會自動暫停（不會刪掉，卡片上可以「改回同步代碼」）。切換前會先自動備份。每台裝置**第一次**接上時，比較「這台的進度」「同步代碼那份」「Google 帳號那份」，**進度多的那份贏**（避免沒什麼進度、但比較新的裝置蓋掉別台），沒選上的存成備份；之後才是最後更新的那份贏。
+不用記同步代碼：每台裝置登入同一個 Google 帳號，進度存在 Firestore 的 `users/{你的 UID}`，只有你自己的帳號能讀寫。登入後，這台裝置的同步代碼會自動暫停（不會刪掉，卡片上可以「改回同步代碼」）。切換前會先自動備份。每台裝置**第一次**接上時，比較「這台的進度」「同步代碼那份」「Google 帳號那份」，**進度多的那份贏**（避免沒什麼進度、但比較新的裝置蓋掉別台），沒選上的存成備份；之後才是最後更新的那份贏。如果最後更新的那份會蓋掉這台的紀錄（例如兩台都離線各自學習），會先把這台的進度自動備份，並提醒到「設定 → 存檔備份」還原。
 
 - **電腦（Chrome）**：跳出 Google 登入視窗。
 - **iPhone 主畫面 App**：主畫面 App 打不開登入視窗，而且跟 Safari 的資料是分開的，**要在主畫面 App 裡面登入**（在 Safari 登入不會帶過去）。按下去會整頁跳到 Google 登入，選好帳號會自動回到網站。
