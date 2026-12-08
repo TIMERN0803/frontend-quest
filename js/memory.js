@@ -336,8 +336,10 @@ function memDownload(name, text, type){
 /* ---------- 存檔備份與還原（選單） ---------- */
 function renderBackup(){
   var el = document.getElementById("backup"); if (!el) return;
-  var bk = listBackups();
-  el.innerHTML = '<p class="hint">把所有進度（任務、Boss、學習狀態、正式 PR、記憶殿堂、筆記）下載成一個 JSON 檔，或複製成一段文字。換電腦、換網站或清除瀏覽器資料前，先備份一份。</p>' +
+  var bk = listBackups(), bad = listCorrupt();
+  el.innerHTML = (saveBlocked ? '<p class="hint" role="alert" id="save-blocked"><b>本機存檔讀不出來，已暫停存檔。</b>原始內容另外保留了，不會被覆蓋。請從下面的自動備份或備份檔還原；有開同步的話，雲端的進度載入後會自動恢復。也可以先下載原始內容留存。</p>' : "") +
+    (bad.length ? '<div class="row"><button class="btn ghost small" data-act="backup-corrupt-dl">下載讀不出來的原始存檔（' + esc(bad[0].at.replace("T", " ").slice(0, 16)) + '）</button></div>' : "") +
+    '<p class="hint">把所有進度（任務、Boss、學習狀態、正式 PR、記憶殿堂、筆記）下載成一個 JSON 檔，或複製成一段文字。換電腦、換網站或清除瀏覽器資料前，先備份一份。</p>' +
     '<div class="row"><button class="btn ghost small" data-act="backup-dl">下載備份</button><label class="btn ghost small file-btn">從備份檔還原<input type="file" id="backup-file" accept="application/json,.json"></label></div>' +
     '<div class="row"><button class="btn ghost small" data-act="backup-copy">複製備份文字</button><button class="btn ghost small" data-act="backup-paste">貼上備份文字還原</button></div>' +
     (backupUI.mode === "copy" ? '<p class="hint">在 claude.ai 上不能下載檔案時用這個：把下面整段文字複製起來（已經幫你全選，按 Ctrl+C／Cmd+C），到另一個網站按「貼上備份文字還原」貼上。</p><textarea class="gpt-ta" id="backup-text" readonly aria-label="備份文字">' + esc(backupText()) + '</textarea>'
@@ -354,6 +356,7 @@ function memRestore(raw, label){
   if (!isObj(x) || !OBJ_FIELDS.some(function(k){ return isObj(x[k]); })) return "這個檔案看起來不是前端冒險地圖的進度";
   var next = normalize(x);
   backupRaw(JSON.stringify(st), "還原「" + label + "」之前的自動備份");
+  unblockSave();   // 從備份還原：解除「存檔讀不出來」的暫停寫入
   var before = stats(); st = next; st.updatedAt = Date.now(); memSync(st, today()); selected = null;
   commit(before);
   return "";
@@ -383,6 +386,10 @@ document.addEventListener("click", function(e){
     var md0 = memNotesMarkdown(st.mem, memTitle, today());
     if (!memDownload("frontend-quest-notes-" + today() + ".md", md0, "text/markdown")) toast("無法下載，請改用複製");
     return;
+  }
+  if (act === "backup-corrupt-dl"){
+    var cb = listCorrupt()[0]; if (!cb) return;
+    toast(memDownload("frontend-quest-backup-corrupt-" + today() + ".json", cb.raw, "application/json") ? "已下載原始存檔" : "無法下載"); return;
   }
   if (act === "backup-dl"){
     var ok = memDownload("frontend-quest-backup-" + today() + ".json", JSON.stringify({app:"frontend-quest", exportedAt:new Date().toISOString(), saveVersion:SAVE_VER, state:st}, null, 1), "application/json");

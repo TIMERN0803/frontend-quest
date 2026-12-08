@@ -1,0 +1,407 @@
+{
+ "done": {
+  "d1": "2026-11-01",
+  "d2": "2026-11-02",
+  "d4": "2026-11-03",
+  "d5": "2026-11-04",
+  "c1": "2026-11-10",
+  "c2": "2026-11-12",
+  "h6": "2026-11-20"
+ },
+ "bosses": {
+  "lv0": {
+   "date": "2026-11-06",
+   "link": ""
+  }
+ },
+ "mini": {
+  "2026-11-15": true
+ },
+ "quiz": {
+  "d1": "2026-11-01",
+  "d2": "2026-11-02",
+  "d4": "2026-11-03",
+  "c1": "2026-11-10",
+  "c2": "2026-11-12"
+ },
+ "chest": {
+  "2026-11-12": true
+ },
+ "work": {
+  "d1": {
+   "date": "2026-11-01",
+   "code": ""
+  },
+  "c2": {
+   "date": "2026-11-12",
+   "code": "<div class=\"row\"></div>",
+   "indep": "2026-11-14"
+  }
+ },
+ "guide": {
+  "c1": "2026-11-09"
+ },
+ "pr": {},
+ "skip": {},
+ "updatedAt": 1764500000000,
+ "futureTop": {
+  "keep": true,
+  "n": [
+   1,
+   2,
+   3
+  ]
+ },
+ "v": 5,
+ "level": {
+  "c2": {
+   "lv": 4,
+   "date": "2026-11-15",
+   "by": "self",
+   "note": ""
+  }
+ },
+ "explain": {
+  "c2": {
+   "text": "主軸決定 justify-content 的方向。",
+   "date": "2026-11-15"
+  }
+ },
+ "prFlow": {
+  "s": 2,
+  "url": "",
+  "hist": [
+   {
+    "s": 1,
+    "date": "2026-11-25"
+   },
+   {
+    "s": 2,
+    "date": "2026-11-27"
+   }
+  ],
+  "mentor": "",
+  "note": ""
+ },
+ "accept": {
+  "m1": {
+   "date": "2026-12-03",
+   "mentor": "Mentor-A",
+   "note": "匿名測試"
+  }
+ },
+ "checks": {
+  "m1-team": "2026-12-03"
+ },
+ "wrong": {
+  "c2:1": {
+   "first": "2026-11-12",
+   "n": 2,
+   "step": 1,
+   "due": "2026-11-19"
+  }
+ },
+ "plan3": "B",
+ "mem": {
+  "items": {
+   "c2": {
+    "knowledgeId": "c2",
+    "learnedAt": "2026-11-12",
+    "masteryLevel": 3,
+    "cap": 5,
+    "step": 2,
+    "lastReviewedAt": "2026-11-20",
+    "nextReviewAt": "2026-11-27",
+    "reviewCount": 3,
+    "correctCount": 3,
+    "incorrectCount": 0,
+    "assistedCount": 1,
+    "consecutiveCorrect": 2,
+    "relearn": false,
+    "reviewHistory": [
+     {
+      "d": "2026-11-13",
+      "q": "c2:r1",
+      "t": "recall",
+      "r": "assisted",
+      "s": "good",
+      "g": 1,
+      "st": 0,
+      "iv": 0,
+      "gap": 1,
+      "c": "review",
+      "k": 0
+     },
+     {
+      "d": "2026-11-15",
+      "q": "c2:f1",
+      "t": "fill",
+      "r": "correct",
+      "s": "good",
+      "g": 2,
+      "st": 1,
+      "iv": 0,
+      "gap": 2,
+      "c": "review",
+      "k": 1
+     },
+     {
+      "d": "2026-11-20",
+      "q": "c2:p1",
+      "t": "predict",
+      "r": "correct",
+      "s": "good",
+      "g": 2,
+      "st": 2,
+      "iv": 0,
+      "gap": 5,
+      "c": "review",
+      "k": 1
+     }
+    ],
+    "futureItemField": "keep"
+   },
+   "c1": {
+    "knowledgeId": "c1",
+    "learnedAt": "2026-11-10",
+    "masteryLevel": 3,
+    "cap": 5,
+    "step": 2,
+    "lastReviewedAt": "2026-11-20",
+    "nextReviewAt": "2026-11-27",
+    "reviewCount": 3,
+    "correctCount": 3,
+    "incorrectCount": 0,
+    "assistedCount": 1,
+    "consecutiveCorrect": 2,
+    "relearn": false,
+    "reviewHistory": [],
+    "futureItemField": "keep"
+   }
+  },
+  "abyss": {
+   "c2:1": {
+    "n": 1
+   }
+  },
+  "notes": {
+   "c2": {
+    "what": "Flex 主軸",
+    "why": "",
+    "ex": "",
+    "err": "",
+    "at": "2026-11-15"
+   }
+  },
+  "trials": {},
+  "days": {
+   "2026-11-13": {
+    "n": 2
+   },
+   "2026-11-15": {
+    "n": 3
+   },
+   "2026-11-20": {
+    "n": 1
+   }
+  },
+  "snap": {
+   "2026-11-20": {
+    "c2": 3
+   }
+  },
+  "settings": {
+   "cap": 10,
+   "mode": "30"
+  },
+  "lastRebalance": "2026-11-20",
+  "imported": false,
+  "futureMem": {
+   "x": 1
+  }
+ },
+ "daily": {
+  "min": 75,
+  "slot": "am",
+  "weekend": "free",
+  "over": {
+   "2026-12-06": 30
+  },
+  "buf": 15,
+  "slotOver": {
+   "2026-12-07": "pm"
+  },
+  "bufOver": {
+   "2026-12-07": 5
+  },
+  "timeOver": {
+   "2026-12-07": "07:00"
+  }
+ },
+ "coLog": {
+  "2026-12-02": {
+   "did": "跟 Mentor 練習 Git 分支",
+   "issue": "",
+   "fb": "",
+   "next": "PR 說明",
+   "ev": [
+    "h6",
+    "h7"
+   ],
+   "at": "2026-12-02T09:00:00Z",
+   "min": 90
+  }
+ },
+ "gpt": {
+  "v": 2,
+  "at": "2026-12-01",
+  "start": "2026-12-01",
+  "note": "本週：Flex 與 Git",
+  "week": {
+   "start": "2026-12-01",
+   "note": "Flex 與 Git"
+  },
+  "days": [
+   {
+    "date": "2026-12-01",
+    "focus": "Flex",
+    "co": [],
+    "actual": 45,
+    "items": [
+     {
+      "id": "c2",
+      "t": "Flexbox 練習",
+      "min": 30,
+      "s": "done",
+      "done": true,
+      "k": "practice",
+      "act": 35,
+      "t0": "07:00",
+      "t1": "07:35",
+      "dif": 3,
+      "quiz": "pass",
+      "work": "pass",
+      "res": "完成",
+      "sr": "time",
+      "memo": "短句"
+     },
+     {
+      "id": "",
+      "t": "到期複習",
+      "min": 10,
+      "s": "done",
+      "done": true,
+      "k": "review",
+      "act": 10
+     }
+    ],
+    "orig": [
+     {
+      "id": "c2",
+      "t": "Flexbox 練習",
+      "min": 30
+     },
+     {
+      "id": "",
+      "t": "到期複習",
+      "min": 10
+     }
+    ]
+   },
+   {
+    "date": "2026-12-08",
+    "focus": "Auto Layout",
+    "co": [],
+    "items": [
+     {
+      "id": "c7",
+      "t": "Auto Layout 對照",
+      "min": 40,
+      "s": "doing",
+      "done": false,
+      "k": "new",
+      "m0": 30,
+      "from": "2026-12-02"
+     },
+     {
+      "id": "c7",
+      "t": "Auto Layout 對照",
+      "min": 40,
+      "s": "later",
+      "done": false,
+      "moved": "2026-12-09"
+     }
+    ],
+    "orig": [
+     {
+      "id": "c7",
+      "t": "Auto Layout 對照",
+      "min": 30
+     }
+    ]
+   }
+  ],
+  "hist": [
+   {
+    "at": "2026-12-01",
+    "mode": "week",
+    "from": "2026-12-01",
+    "to": "2026-12-07",
+    "n": 2,
+    "note": "",
+    "warn": 0
+   }
+  ],
+  "rev": [
+   {
+    "at": "2026-12-02T12:00:00Z",
+    "d": "2026-12-02",
+    "op": "move",
+    "t": "c7",
+    "to": "2026-12-08"
+   },
+   {
+    "at": "2026-12-08T07:00:00Z",
+    "d": "2026-12-08",
+    "op": "min",
+    "t": "c7",
+    "n": 40,
+    "from": 30
+   }
+  ]
+ },
+ "coach": {
+  "on": false,
+  "token": "",
+  "co": false,
+  "at": "",
+  "html": ""
+ },
+ "coTrain": {
+  "items": {
+   "m3-change": {
+    "s": "doing",
+    "plan": "2026-12-20",
+    "note": "Mentor 安排一起看",
+    "at": "2026-12-05T10:00:00Z"
+   },
+   "m2-op": {
+    "s": "wait"
+   }
+  },
+  "hist": [
+   {
+    "at": "2026-12-05T10:00:00Z",
+    "id": "m3-change",
+    "s": "doing",
+    "plan": "2026-12-20"
+   }
+  ]
+ },
+ "tmr": {
+  "date": "2026-12-08",
+  "i": 0,
+  "t": "Auto Layout 對照",
+  "start": 1765150000000
+ }
+}

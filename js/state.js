@@ -51,6 +51,8 @@ var BADGES = [
    v5（行事曆與學習紀錄）：多了 coTrain（A 軌公司訓練的執行狀態、Mentor 安排、預計／實際執行日期）和 tmr（進行中的學習計時器）；
      daily 多了緩衝和每天的時段、開始時間；計畫項目多了實際學習紀錄、原計畫（orig）和修改紀錄（rev）；coLog 多了公司訓練分鐘數。
      全部都是「新增」欄位，舊資料一筆都不刪；升級前一樣會自動備份。結構見 daily-core.js。
+   Frontend Quest 2.0（仍是 v5，不升版）：多了頂層欄位 learningV2（結構見 fq2-state.js）。放在頂層是因為舊版網站會原樣保留
+     不認得的頂層欄位，但舊欄位裡面只留認得的值；舊欄位一律不動。沒有這個欄位的存檔不會被自動加上。
    存檔 key 不變（frontend-quest-log-v1），不認得的欄位也會原樣保留，舊版網站讀到新存檔不會壞。 */
 var LS_KEY = "frontend-quest-log-v1";
 var SAVE_VER = 5;
@@ -74,6 +76,7 @@ function normalize(x){
   b.coach = coachNormalize(x.coach);    // AI 教練唯讀同步（沒有就是關閉），結構見 coach-core.js
   b.coTrain = coTrainNormalize(x.coTrain);   // v4 以前沒有：公司訓練全部是「尚未安排」，原定驗收日不變
   b.tmr = tmrNormalize(x.tmr);
+  if (x.learningV2 !== undefined && typeof fq2Normalize === "function") b.learningV2 = fq2Normalize(x.learningV2);   // 2.0 新增，見 fq2-state.js
   migrate(b, typeof x.v === "number" ? x.v : 1);
   b.v = SAVE_VER;
   return b;
@@ -92,13 +95,37 @@ function migrate(b, from){
   }
   return b;
 }
-function loadLocal(){
+/* 存檔讀不出來（JSON 壞掉或格式錯誤）時：原始內容另外留一份（CORRUPT_KEY，不佔用一般備份的 5 個位置），
+   而且暫停寫入（saveBlocked），避免空白進度蓋掉本機的原始存檔或雲端的進度。
+   解除方式：雲端有存檔時載入雲端那份；或在選單「存檔備份」還原；或重設進度。 */
+var CORRUPT_KEY = "frontend-quest-corrupt";
+var CORRUPT_MAX = 2;
+var saveBlocked = "";
+function keepCorrupt(raw, why){
   try {
-    var r = localStorage.getItem(LS_KEY); if (!r) return blank();
+    var a = []; try { a = JSON.parse(localStorage.getItem(CORRUPT_KEY) || "[]"); } catch(e){ a = []; }
+    if (!Array.isArray(a)) a = [];
+    if (!a.length || a[0].raw !== raw) a.unshift({at:new Date().toISOString(), why:String(why || "").slice(0, 200), raw:raw});
+    localStorage.setItem(CORRUPT_KEY, JSON.stringify(a.slice(0, CORRUPT_MAX)));
+    return true;
+  } catch(e){ return false; }
+}
+function listCorrupt(){ try { var a = JSON.parse(localStorage.getItem(CORRUPT_KEY) || "[]"); return Array.isArray(a) ? a.filter(function(c){ return c && typeof c.raw === "string"; }) : []; } catch(e){ return []; } }
+function unblockSave(){ saveBlocked = ""; }
+function loadLocal(){
+  var r = null;
+  try { r = localStorage.getItem(LS_KEY); } catch(e){ return blank(); }   // 瀏覽器不給用 localStorage：沒有東西要保護
+  if (!r) return blank();
+  try {
     var x = JSON.parse(r);
-    if (isObj(x) && (typeof x.v === "number" ? x.v : 1) < SAVE_VER) backupRaw(r, "升級到 v" + SAVE_VER + " 之前的自動備份");
+    if (!isObj(x)) throw new Error("存檔不是物件");
+    if ((typeof x.v === "number" ? x.v : 1) < SAVE_VER) backupRaw(r, "升級到 v" + SAVE_VER + " 之前的自動備份");
     return normalize(x);
-  } catch(e){ return blank(); }
+  } catch(e){
+    keepCorrupt(r, e && e.message);
+    saveBlocked = "corrupt";
+    return blank();
+  }
 }
 /* 自動備份：存檔格式升級前、從備份還原前、匯入 GPT 計畫前，把原本的存檔留一份（最多 5 份），選單裡可以還原 */
 var BACKUP_KEY = "frontend-quest-backup";
@@ -112,7 +139,7 @@ function backupRaw(raw, note){
     localStorage.setItem(BACKUP_KEY, JSON.stringify(a.slice(0, BACKUP_MAX)));
   } catch(e){}
 }
-function saveLocal(){ try { localStorage.setItem(LS_KEY, JSON.stringify(st)); } catch(e){} }
+function saveLocal(){ if (saveBlocked) return; try { localStorage.setItem(LS_KEY, JSON.stringify(st)); } catch(e){} }
 function hasProgress(x){ return OBJ_FIELDS.some(function(k){ return x[k] && Object.keys(x[k]).length > 0; }) || !!x.prFlow || !!x.plan3 || memHasData(x.mem) || (isObj(x.coLog) && Object.keys(x.coLog).length > 0) || (isObj(x.gpt) && Array.isArray(x.gpt.days) && x.gpt.days.length > 0) || (isObj(x.coTrain) && isObj(x.coTrain.items) && Object.keys(x.coTrain.items).length > 0); }
 
 var st = loadLocal();

@@ -111,6 +111,43 @@ const OLD_SAVE = fs.existsSync(path.join(__dirname, "old-save.json")) ? fs.readF
     const res3 = await page.evaluate(require("./account.cjs"));
     res3.forEach(([ok, msg]) => report(ok, msg));
   }
+  if (!ONLY || ONLY === "memory") {
+    console.log("\n[7e] 存檔讀不出來時不覆蓋（2.0 Gate 1）");
+    const FIX5 = fs.readFileSync(path.join(__dirname, "fixtures", "save-v5.json"), "utf8");
+    const openBroken = async () => {
+      const c = await browser.newContext(), p = await c.newPage();
+      p.on("pageerror", e => errors.push("pageerror（壞存檔頁）: " + e.message));
+      await p.addInitScript(() => { if (!sessionStorage.getItem("seeded")) { localStorage.setItem("frontend-quest-log-v1", "{壞掉的存檔"); sessionStorage.setItem("seeded", "1"); } });
+      await p.goto(url, {waitUntil: "load"}); await p.waitForTimeout(400);
+      return {c, p};
+    };
+    const A = await openBroken();
+    const r1 = await A.p.evaluate(async () => {
+      const LS = "frontend-quest-log-v1", o = {};
+      o.blocked = saveBlocked; o.kept = (JSON.parse(localStorage.getItem("frontend-quest-corrupt") || "[]")[0] || {}).raw;
+      renderBackup(); o.alert = !!document.getElementById("save-blocked") && !!document.querySelector('[data-act="backup-corrupt-dl"]');
+      const b = stats(); st.done.d1 = today(); commit(b); o.afterCommit = localStorage.getItem(LS);
+      let sets = 0; const fake = {set(){ sets++; return Promise.resolve(); }, onSnapshot(cb){ cb({metadata:{fromCache:false, hasPendingWrites:false}, exists:false, data:() => ({})}); }};
+      attachCloud(fake, "code"); scheduleRemote(); await new Promise(r => setTimeout(r, 1000)); o.sets = sets;
+      return o;
+    });
+    report(r1.blocked === "corrupt" && r1.kept === "{壞掉的存檔", "壞掉的存檔：暫停存檔，原始內容另外保留");
+    report(r1.alert, "選單「存檔備份」顯示暫停存檔的說明和下載原始存檔的按鈕");
+    report(r1.afterCommit === "{壞掉的存檔", "暫停時操作網站，本機原始存檔不會被空白進度蓋掉");
+    report(r1.sets === 0, "暫停時不會把空白進度上傳到雲端（同步代碼、Google、claude.ai 都走同一個 flush）");
+    const r2 = await A.p.evaluate(fx => { const e = memRestore(fx, "測試備份"); const s = JSON.parse(localStorage.getItem("frontend-quest-log-v1")); return {e, blocked:saveBlocked, c2:s.done.c2, kept:!!localStorage.getItem("frontend-quest-corrupt")}; }, FIX5);
+    report(!r2.e && r2.blocked === "" && r2.c2 === "2026-11-12" && r2.kept, "從備份還原後恢復存檔，原始壞檔仍然保留");
+    await A.c.close();
+    const Bp = await openBroken();
+    const r3 = await Bp.p.evaluate(async fx => {
+      const fake = {set(){ return Promise.resolve(); }, onSnapshot(cb){ cb({metadata:{fromCache:false, hasPendingWrites:false}, exists:true, data:() => ({state:JSON.parse(fx)})}); }};
+      attachCloud(fake, "code"); await new Promise(r => setTimeout(r, 100));
+      const s = JSON.parse(localStorage.getItem("frontend-quest-log-v1") || "null");
+      return {blocked:saveBlocked, c2:st.done.c2, saved:s && s.done && s.done.c2};
+    }, FIX5);
+    report(r3.blocked === "" && r3.c2 === "2026-11-12" && r3.saved === "2026-11-12", "有雲端存檔時：自動改用雲端的進度並恢復存檔");
+    await Bp.c.close();
+  }
   console.log("\n[8] JavaScript 錯誤");
   report(errors.length === 0, errors.length ? errors.join("\n         ") : "沒有錯誤");
   await browser.close(); server.close();
