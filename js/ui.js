@@ -521,10 +521,10 @@ function renderGrowth(s){
 
 /* ---------- Toast ---------- */
 var toastTimer = null;
-function toast(html){
+function toast(html, ms){
   var t = document.getElementById("toast");
   t.innerHTML = html; t.classList.add("show");
-  clearTimeout(toastTimer); toastTimer = setTimeout(function(){ t.classList.remove("show"); }, 2600);
+  clearTimeout(toastTimer); toastTimer = setTimeout(function(){ t.classList.remove("show"); }, ms || 2600);
 }
 
 /* 會橫向捲動的程式碼與表格要能用鍵盤捲動（WCAG：可捲動區域要能取得焦點）。畫面常重畫，所以用 MutationObserver 補上 tabindex。 */

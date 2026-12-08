@@ -318,7 +318,10 @@ function attachCloud(ref, okState){
     var remote = snap.exists ? normalize((snap.data()||{}).state) : null;
     if (remote && (remote.updatedAt > st.updatedAt || (saveBlocked && hasProgress(remote)))){
       if (saveBlocked){ unblockSave(); toast("本機存檔讀不出來，已改用雲端的進度（原始內容另外保留）"); }
+      var lost = saveBlocked ? 0 : lostByRemote(st, remote);
+      if (lost) backupRaw(JSON.stringify(st), "雲端較新的進度取代之前的本機備份（這台有 " + lost + " 筆紀錄雲端沒有）");
       st = remote; memSync(st, today()); saveLocal(); if (sweepAutoComplete()) scheduleRemote(); render();
+      if (lost) toast("另一台裝置的進度比較新，已改用雲端的進度。這台有 " + lost + " 筆紀錄雲端沒有（可能是離線時學的），已自動備份：到「設定 → 存檔備份」可以還原", 12000);
     } else if (first && !snap.metadata.fromCache && hasProgress(st) && (!remote || remote.updatedAt < st.updatedAt)){
       setTimeout(flush, 0);
     }

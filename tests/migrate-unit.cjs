@@ -132,5 +132,18 @@ console.log("\n[5] 升級備份（D04）");
   ok(!D.ls.getItem(BK), "已經是 v5 的存檔不會產生備份");
 }
 
+console.log("\n[6] 雲端較新的一份要取代本機時，算出會被蓋掉的紀錄（D07，Gate 5）");
+{
+  const n = (x) => W.ctx.normalize(clone(x));
+  const base = n(JSON.parse(raw.v5));
+  const L = n(base), R = n(base);
+  ok(W.ctx.lostByRemote(L, R) === 0, "兩份一樣：0 筆，不會提醒");
+  L.done.zz1 = "2026-12-01"; L.quiz.zz1 = "2026-12-01"; L.coLog = Object.assign({}, L.coLog, {"2026-12-01":{m:10}});
+  ok(W.ctx.lostByRemote(L, R) === 3, "本機多了完成、小測驗、公司訓練紀錄：算出 3 筆");
+  R.done.yy2 = "2026-12-02";
+  ok(W.ctx.lostByRemote(L, R) === 3 && W.ctx.lostByRemote(R, L) === 1, "只算本機有、雲端沒有的；雲端多的不算");
+  ok(W.ctx.lostByRemote(n(base), null) === 0 && W.ctx.lostByRemote(null, n(base)) === 0, "其中一份不是物件：0（不誤報）");
+}
+
 console.log("\n" + (fails ? fails + " 項失敗（共 " + count + " 項）" : count + " 項，全部通過") + (skipped ? "；" + skipped + " 項未執行" : ""));
 process.exit(fails || skipped ? 1 : 0);

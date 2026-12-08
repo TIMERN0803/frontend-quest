@@ -86,10 +86,18 @@ const wait = (ms) => new Promise(r => setTimeout(r, ms));
   await doTask(A, "c1"); await wait(30); await doTask(B, "c2"); await wait(100);
   report(await has(A, "c1") && await A.p.evaluate(k => JSON.parse(localStorage.getItem(k)).done.c1 !== undefined, LS), "P04 離線時照常學習，進度先存在這台裝置");
   await online(A, true); await wait(150); await online(B, true); await wait(300);
-  const aKeeps = await has(A, "c1"), bKeeps = await has(B, "c1"), bothC2 = await has(A, "c2") && await has(B, "c2");
-  const lostWarn = await A.p.evaluate(() => /另一台|合併|覆蓋/.test(document.getElementById("toast") ? document.getElementById("toast").textContent : ""));
-  report((aKeeps && bKeeps && bothC2) || lostWarn, "D07 兩台都離線各自學習，重連後兩邊的進度都保留（或至少提醒有進度被蓋掉）" +
-    (aKeeps && bKeeps && bothC2 ? "" : "：實際上 A 離線時完成的 c1 " + (aKeeps ? "還在" : "被 B 那份整個蓋掉，也沒有提示") + "（目前的同步是整份存檔、updatedAt 新的贏）"));
+  /* 同步規則是整份存檔、updatedAt 新的贏（使用者選 B：不改規則，偵測到會蓋掉本機紀錄時先備份＋提醒） */
+  const d07 = await A.p.evaluate(() => {
+    const t = document.getElementById("toast"), b = listBackups()[0] || {};
+    let inBk = false; try { inBk = !!JSON.parse(b.raw).done.c1; } catch(e){}
+    return {c1:!!st.done.c1, c2:!!st.done.c2, warn:t.classList.contains("show") && /另一台裝置的進度比較新/.test(t.textContent) && /存檔備份/.test(t.textContent), inBk, note:b.note || ""};
+  });
+  report(d07.c2 && d07.warn && d07.inBk && /雲端較新的進度取代之前/.test(d07.note), "D07 兩台都離線各自學習、重連：改用比較新的那份時，先把這台的進度自動備份，並提醒到「設定 → 存檔備份」還原" +
+    (d07.warn && d07.inBk ? "" : "（提醒 " + d07.warn + "、備份裡有 c1 " + d07.inBk + "）"));
+  const back = await A.p.evaluate(() => { const b = listBackups().find(x => /雲端較新的進度取代之前/.test(x.note)); const m = memRestore(b.raw, "備份"); return m === "" && !!st.done.c1 && !!st.done.c2 === false; });
+  report(back, "D07 從那份自動備份還原，離線時學的 c1 回來了（還原前的進度也另存一份）");
+  const quiet = await B.p.evaluate(() => !/另一台裝置的進度比較新/.test(document.getElementById("toast").textContent) || !document.getElementById("toast").classList.contains("show"));
+  report(quiet, "D07 沒有紀錄會被蓋掉的那一台不會跳提醒（不製造假警報）");
 
   cloud.deny = true; await doTask(A, "c3"); await wait(300);
   const denied = await syncText(A);
