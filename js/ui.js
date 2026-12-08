@@ -66,7 +66,7 @@ function art(name, alt, cls){ return '<img class="' + (cls || "art") + '" src="i
 /* 第 2 階段的章節圖（world2）跟內容不合，先用章節色帶代替（Gate 4 決定：不使用有問題的圖） */
 function worldArt(li, cls){
   var L = FQ2_LEVELS[li];
-  if (!L || L.world === 2) return '<span class="' + (cls || "art") + ' band band-' + (L ? L.world : 0) + '" aria-hidden="true"><b>' + (li + 1) + '</b></span>';
+  if (!L) return '<span class="' + (cls || "art") + ' band" aria-hidden="true"><b>' + (li + 1) + '</b></span>';
   return art("world" + L.world + ".png", "", cls);
 }
 

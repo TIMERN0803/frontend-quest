@@ -39,7 +39,7 @@ module.exports = async () => {
     /* ---------- 七階段總覽與節點路徑 ---------- */
     const stages = document.querySelectorAll("#stages .stage");
     ok(stages.length === FQ2_LEVELS.length && stages.length === 7, "七階段總覽：7 個階段");
-    ok([...stages].every((b, i) => FQ2_LEVELS[i].world === 2 ? !!b.querySelector(".band") && !b.querySelector("img") : /world\d\.png/.test(b.querySelector("img").src)), "第 2 階段不用 world2 的圖，改用章節色帶；其他階段用各自的章節圖");
+    ok([...stages].every((b, i) => { const im = b.querySelector("img"); return !!im && new RegExp("world" + FQ2_LEVELS[i].world + "\\.png").test(im.src); }), "七個階段都用各自的章節圖（第 2 階段換回原始 world2.png）");
     let pathOk = true;
     for (let li = 0; li < FQ2_LEVELS.length; li++){
       document.querySelector('#stages [data-l="' + li + '"]').click(); await wait(10);
@@ -52,6 +52,11 @@ module.exports = async () => {
     ok(pathOk, "點每個階段，節點路徑照新路徑順序列出那個階段的全部任務，最後是掛在這個階段的階段挑戰（舊 Boss）");
     document.querySelector('#adv-head [data-d="-1"]').click(); await wait(10);
     ok(document.querySelector('#stages [aria-current="true"]').getAttribute("data-l") === "5", "上一個／下一個階段的按鈕可以切換");
+    { /* 節點裡淺色的內層要和圖示同一個中心，不能偏上（原本偏上 7px，看起來兩層沒對齊） */
+      const nd = document.querySelector("#path .node"), ic = nd.querySelector(".ico, svg"), r = nd.getBoundingClientRect(), cs = getComputedStyle(nd, "::before");
+      const t = parseFloat(cs.top), b = parseFloat(cs.bottom), l = parseFloat(cs.left), rr = parseFloat(cs.right), ir = ic.getBoundingClientRect();
+      const hy = r.top + t + (r.height - t - b) / 2, hx = r.left + l + (r.width - l - rr) / 2, iy = ir.top + ir.height / 2, ix = ir.left + ir.width / 2;
+      ok(Math.abs(hy - iy) <= 1 && Math.abs(hx - ix) <= 1, "任務節點：淺色內層和勾勾／圖示同一個中心（兩層對齊）"); }
     pathLevel = null; renderStages(); renderAdventure(); setView("adventure"); await wait(10);
     const cur = curTaskId(), curNode = document.querySelector('#path .node[aria-current="step"]');
     ok(pathLevel === null && curNode && curNode.getAttribute("data-q") === cur && /推薦學習/.test(curNode.getAttribute("aria-label")), "回到路徑時跟著推薦任務：推薦的節點有 aria-current 和文字標示（不只靠顏色）");
