@@ -13,8 +13,19 @@ function fq2AutoTick(){
   if (r.changed){ st.gpt = r.plan; st.tmr = r.tmr; }
   return true;
 }
+/* 任務完成時，計畫裡對應的項目自動打勾（規則見 fq2-sched.js 的 fq2PlanSyncDone）。
+   planDoneSeen 是上次檢查時已完成的任務，只處理之後新完成的。 */
+var planDoneSeen = null;
+function planAutoDone(){
+  var seen = planDoneSeen; planDoneSeen = Object.assign({}, st.done);
+  if (typeof fq2PlanSyncDone !== "function" || !st.gpt || !seen) return 0;
+  var r = fq2PlanSyncDone(st.gpt, st.done, seen);
+  if (r.n) st.gpt = r.plan;
+  return r.n;
+}
 function commit(before){
   memSync(st, today());   // 新通過的小測驗加入複習排程、重算熟練度
+  planAutoDone();
   fq2AutoTick();
   st.updatedAt = Date.now();
   saveLocal(); scheduleRemote();
@@ -71,9 +82,17 @@ document.addEventListener("click", function(e){
   } else if (act === "region"){
     pathLevel = Math.max(0, Math.min(FQ2_LEVELS.length-1, pathLevelIdx() + (+el.getAttribute("data-d")))); renderStages(); renderAdventure();
     var rb = document.querySelector('#adv-head [data-d="'+el.getAttribute("data-d")+'"]'); if (rb && !rb.disabled) rb.focus();
+  } else if (act === "v2-auto"){
+    if (!st.learningV2) return;
+    var on = el.getAttribute("data-v") === "on";
+    if (st.learningV2.auto === on) return;
+    st.learningV2.auto = on;
+    if (!on) st.learningV2.sched = null;   // 關掉後重新打開時，從頭判斷今天要排什麼
+    commit(before);
+    toast(on ? "已開啟自動排程：今天的計畫會照目前進度自動排好" : "已關閉自動排程：計畫不再自動更動，已排的項目都保留");
   } else if (act === "budget-jump"){
     setView("menu");
-    var gs = document.querySelector('#budget-set [aria-pressed="true"]') || document.querySelector("#budget-set button"); if (gs) gs.focus();
+    var gs = document.querySelector('#budget-set [data-act="daily-min"][aria-pressed="true"]') || document.querySelector("#budget-set button"); if (gs) gs.focus();
   } else if (act === "view"){
     if (el.getAttribute("data-v") === "adventure" && view !== "adventure"){ pathLevel = null; renderStages(); renderAdventure(); }
     setView(el.getAttribute("data-v"));
@@ -345,8 +364,9 @@ function attachCloud(ref, okState){
   });
 }
 
+planDoneSeen = Object.assign({}, st.done);
 sweepAutoComplete();
-if (memSync(st, today()) | fq2AutoTick()) saveLocal();
+if (memSync(st, today()) | planAutoDone() | fq2AutoTick()) saveLocal();
 render();
 if (saveBlocked) toast("本機存檔讀不出來，已暫停存檔（原始內容另外保留）。請到選單「存檔備份」還原");
 if (typeof coachInit === "function") coachInit();

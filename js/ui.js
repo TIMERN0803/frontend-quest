@@ -501,7 +501,11 @@ function renderCpList(){
 /* ---------- 設定：每日學習時間（沿用學習規劃的同一組設定按鈕） ---------- */
 function renderBudgetSet(){
   var el = document.getElementById("budget-set"); if (!el || typeof gptSetHTML !== "function") return;
-  el.innerHTML = '<h2 class="set-h">每日學習時間</h2>' + gptSetHTML();
+  var on = !!(st.learningV2 && st.learningV2.auto === true);
+  var seg = '<div class="seg" role="group" aria-label="自動排程">' + [["on","開啟"],["off","關閉"]].map(function(x){ return '<button class="btn ghost small" data-act="v2-auto" data-v="' + x[0] + '" aria-pressed="' + ((x[0] === "on") === on) + '">' + x[1] + '</button>'; }).join("") + '</div>';
+  el.innerHTML = '<h2 class="set-h">每日學習時間</h2>' +
+    '<h3>自動排程</h3><p class="hint">開啟後，網站每天依你的時間、到期複習和進度，自動把今天的項目排進計畫，不用再複製到 ChatGPT 貼回來。你自己加的、已開始或有紀錄的項目都不會被換掉。</p>' + seg +
+    gptSetHTML();
 }
 
 /* ---------- 我的成長 ---------- */

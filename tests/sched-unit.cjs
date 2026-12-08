@@ -265,5 +265,25 @@ if (B){
 const ns = X.normalize(clone(full));
 ok(same(X.normalize(clone(ns)), ns), "存檔再讀回來不變");
 
+console.log("\n[自動打勾] 任務完成時，計畫裡對應的項目自動標成完成");
+{
+  const mk = (date, items) => ({date, items:items.map(it => X.planItemNorm(it))});
+  const plan = Object.assign(X.planBlank(), {days:[
+    mk("2026-12-07", [{id:"d1", t:"昨天排的 d1", min:20, s:"todo"}]),
+    mk(NOW, [{id:"d1", t:"今天的 d1", min:20, s:"doing"}, {id:"d2", t:"卡關的 d2", min:20, s:"stuck"}, {id:"", t:"沒綁任務", min:10, s:"todo"}, {id:"d3", t:"還沒完成的 d3", min:20, s:"todo"}]),
+    mk("2026-12-09", [{id:"d1", t:"明天的 d1", min:20, s:"todo"}, {id:"d4", t:"移走的 d4", min:20, s:"todo", moved:"2026-12-10"}])
+  ]});
+  const before = clone(plan);
+  const r = X.fq2PlanSyncDone(plan, {d1:NOW, d2:NOW, d4:NOW}, {});
+  const st = (date, i) => X.planFind(r.plan, date).items[i].s;
+  ok(st(NOW, 0) === "done" && X.planFind(r.plan, NOW).items[0].done === true && st("2026-12-09", 0) === "done", "完成當天和之後排的同一個任務自動標成完成");
+  ok(st("2026-12-07", 0) === "todo", "完成日之前的日子保留當天的真實狀態");
+  ok(st(NOW, 1) === "stuck" && st(NOW, 2) === "todo" && st(NOW, 3) === "todo" && st("2026-12-09", 1) === "todo", "卡關、沒綁任務、還沒完成、已移走的項目都不動");
+  ok(r.n === 2 && same(plan, before), "回報改了幾項，原本的計畫物件沒被改到");
+  ok(X.fq2PlanSyncDone(plan, {d1:NOW}, {d1:NOW}).n === 0, "早就完成的任務不再處理：手動改回未開始不會被改回去");
+  ok(X.planFind(r.plan, NOW).items.every(it => same(X.planItemNorm(clone(it)), it)), "只改狀態、不加新欄位：舊版網站的整理不會改變它");
+  ok(X.fq2PlanSyncDone(null, {d1:NOW}, {}).n === 0, "沒有計畫時什麼都不做");
+}
+
 console.log("\n" + (fails ? fails + " 項失敗（共 " + count + " 項）" : count + " 項，全部通過") + (skipped ? "；" + skipped + " 項未執行" : ""));
 process.exit(fails || skipped ? 1 : 0);

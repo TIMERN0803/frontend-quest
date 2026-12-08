@@ -311,3 +311,24 @@ function fq2PlanApply(plan, tmr, prop, at, autoKeys){
   planRevAdd(p, {at:at, d:date, op:"auto", t:add.map(function(it){ return it.t; }).join("、"), n:add.length});
   return {plan:p, tmr:tm, auto:autoOut, changed:true};
 }
+
+/* 計畫項目自動打勾：綁了任務 id 的項目，任務完成時自動標成「完成」，不用再回計畫勾一次。
+   - 只改「未開始」「進行中」的項目；卡關、延後、休息是你自己的判斷，不動。
+   - 只改任務完成那一天和之後排的項目；之前的日子保留當天真實的狀態（統計才不會被改寫）。
+   - 已經移到別天的項目（moved）不動。只改狀態，不加新欄位（舊版網站讀得懂）。
+   - 只看「這次新完成」的任務（done 有、seen 沒有）：任務早就完成、你又手動把項目改回未開始的，不會被改回去。
+   done 是 st.done（任務 id → 完成日期），seen 是上次檢查時的 st.done。回傳 {plan, n}：n 是改了幾項，0 就是原物件沒動。 */
+function fq2PlanSyncDone(plan, done, seen){
+  if (!plan || !Array.isArray(plan.days) || !done) return {plan:plan, n:0};
+  var hits = [];
+  plan.days.forEach(function(d, di){
+    (d.items || []).forEach(function(it, ii){
+      var dd = it && it.id && !(seen && seen[it.id]) && done[it.id];
+      if (dd && typeof dd === "string" && !it.moved && (it.s === "todo" || it.s === "doing") && d.date >= dd) hits.push([di, ii]);
+    });
+  });
+  if (!hits.length) return {plan:plan, n:0};
+  var p = JSON.parse(JSON.stringify(plan));
+  hits.forEach(function(h){ planSetStatus(p.days[h[0]].items[h[1]], "done"); });
+  return {plan:p, n:hits.length};
+}

@@ -95,6 +95,18 @@ module.exports = async () => {
     const m30 = document.querySelector('#budget-set [data-act="daily-min"][data-v="30"]');
     m30.click(); await wait(10);
     ok(st.daily.min === 30 && document.querySelector('#budget-set [data-act="daily-min"][data-v="30"]').getAttribute("aria-pressed") === "true" && /30 分鐘/.test(document.getElementById("budget-pill").textContent), "在設定改每日時間，首頁跟著更新");
+    const aOn = document.querySelector('#budget-set [data-act="v2-auto"][data-v="on"]');
+    ok(!!aOn && aOn.getAttribute("aria-pressed") === "false", "設定有「自動排程」開關，預設關閉");
+    aOn.click(); await wait(20);
+    const tdA = planFind(gptPlan(), t);
+    ok(st.learningV2.auto === true && document.querySelector('#budget-set [data-act="v2-auto"][data-v="on"]').getAttribute("aria-pressed") === "true" && !!tdA && tdA.items.length > 0, "打開自動排程後，今天的計畫馬上自動排好");
+    const tdItem = tdA.items.find(x => x.id && QUEST_INDEX[x.id] && !st.done[x.id]);
+    if (tdItem){
+      const bS = stats(); st.done[tdItem.id] = t; commit(bS);
+      ok(planFind(gptPlan(), t).items.find(x => x.id === tdItem.id).s === "done", "任務完成時，計畫裡對應的項目自動打勾");
+    } else ok(true, "（今天的自動計畫沒有綁任務的項目，略過自動打勾）");
+    document.querySelector('#budget-set [data-act="v2-auto"][data-v="off"]').click(); await wait(20);
+    ok(st.learningV2.auto === false && st.learningV2.sched === null && !!planFind(gptPlan(), t), "關掉自動排程：不再自動更動，已排的項目保留");
     ok(document.getElementById("sound-btn") && /關/.test(document.getElementById("sound-btn").textContent) && /關/.test(document.getElementById("music-btn").textContent), "8-bit 音效與背景音樂保留在設定，預設關閉");
     setView("world");
   } catch(e){ ok(false, "例外：" + e.message); }

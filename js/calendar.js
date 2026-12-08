@@ -141,7 +141,7 @@ function calTimerBtn(date, ii, it){
   if (!T && date === today() && it.s !== "done" && it.s !== "rest") return '<button class="linkbtn cal-tmr" data-act="tmr-start" data-date="' + date + '" data-i="' + ii + '" aria-label="開始計時：' + esc(it.t) + '">▶ 計時</button>';
   return "";
 }
-function calClock(){ if (!st.tmr) return ""; var s = Math.max(0, Math.floor((Date.now() - st.tmr.start) / 1000)); return pad(Math.floor(s / 60)) + ":" + pad(s % 60); }
+function calClock(){ if (!st.tmr) return ""; var s = Math.max(0, Math.floor((Date.now() - st.tmr.start) / 1000)); if (s > TMR_MAX_MIN * 60) return "超過 4 小時，按這裡停止"; return pad(Math.floor(s / 60)) + ":" + pad(s % 60); }   // 忘了停止時不顯示很大的數字（停止時本來就不記錄）
 setInterval(function(){ if (!st.tmr) return; var c = calClock(); Array.prototype.forEach.call(document.querySelectorAll(".tmr-clock"), function(el){ el.textContent = c; }); }, 1000);
 function calTimerItem(){
   var T = st.tmr, d = T && planFind(gptPlan(), T.date); if (!d) return null;

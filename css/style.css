@@ -384,6 +384,8 @@ pre, code, textarea, .code, .term, input[type="text"] { font-variant-ligatures: 
 .file-btn input{position:absolute;inset:0;opacity:0;cursor:pointer}
 /* GPT 學習規劃 */
 .gpt-list li{grid-template-columns:28px 1fr auto}
+/* 計時按鈕是第四個子元素：放到第二行、對齊文字欄，不要擠進勾選框那一欄 */
+.gpt-list li>.cal-tmr{grid-column:2 / -1;justify-self:start;margin-left:0}
 .gpt-list .txt{min-width:0;overflow-wrap:anywhere}
 .gpt-st{font:inherit;font-size:12px;padding:2px 4px;border:2px solid var(--edge);background:var(--sunken);color:inherit;max-width:6.5em}
 .gpt-list li.s-stuck .txt{color:var(--red,#c0392b)}
