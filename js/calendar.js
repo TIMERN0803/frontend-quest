@@ -137,11 +137,17 @@ function calSaveItem(d, i){
 /* ---------- 計時器（選用） ---------- */
 function calTimerBtn(date, ii, it){
   var T = st.tmr;
-  if (T && T.date === date && T.i === ii) return '<button class="btn small red cal-tmr" data-act="tmr-stop" aria-label="停止計時：' + esc(it.t) + '">■ <span class="tmr-clock">' + calClock() + '</span></button>';
+  if (T && T.date === date && T.i === ii) return '<button class="btn small red cal-tmr" data-act="tmr-stop" aria-label="停止計時：' + esc(it.t) + (calTimerStale() ? "（超過 4 小時，不會記錄）" : "") + '">■ <span class="tmr-clock">' + calClock() + '</span></button>';
   if (!T && date === today() && it.s !== "done" && it.s !== "rest") return '<button class="linkbtn cal-tmr" data-act="tmr-start" data-date="' + date + '" data-i="' + ii + '" aria-label="開始計時：' + esc(it.t) + '">▶ 計時</button>';
   return "";
 }
-function calClock(){ if (!st.tmr) return ""; var s = Math.max(0, Math.floor((Date.now() - st.tmr.start) / 1000)); return pad(Math.floor(s / 60)) + ":" + pad(s % 60); }
+/* 超過 4 小時視為忘了停止：停止時不記錄，畫面也不再顯示一長串分鐘數 */
+function calTimerStale(){ return !!st.tmr && (Date.now() - st.tmr.start) / 60000 > TMR_MAX_MIN; }
+function calClock(){
+  if (!st.tmr) return "";
+  if (calTimerStale()) return "超過 4 小時，按這裡停止";
+  var s = Math.max(0, Math.floor((Date.now() - st.tmr.start) / 1000)); return pad(Math.floor(s / 60)) + ":" + pad(s % 60);
+}
 setInterval(function(){ if (!st.tmr) return; var c = calClock(); Array.prototype.forEach.call(document.querySelectorAll(".tmr-clock"), function(el){ el.textContent = c; }); }, 1000);
 function calTimerItem(){
   var T = st.tmr, d = T && planFind(gptPlan(), T.date); if (!d) return null;
@@ -193,11 +199,13 @@ function statsHTML(){
 function coTrainItemHTML(ms, it){
   var r = coTrainRec(st.coTrain, it.id), acc = !!(st.accept && st.accept[ms.id]), risk = coTrainRisk(ms.date, r, acc, today()), k = it.id;
   var hist = (st.coTrain.hist || []).filter(function(h){ return h.id === k; }).slice(0, 5);
-  return '<div class="ct-box"><div class="ct-row"><label class="hint" for="ct-s-' + k + '">執行狀態</label><select class="ct-in" id="ct-s-' + k + '" data-ct="' + k + '" data-f="s">' + calOpt(CO_TRAIN_KEYS.map(function(x){ return [x, CO_TRAIN_STATUS[x]]; }), r.s) + '</select>' +
+  var sum = '執行狀態：' + CO_TRAIN_STATUS[r.s] + (r.plan ? " · 預計 " + md(r.plan) : "") + (r.act ? " · 實際 " + md(r.act) : "") + (r.note ? " · 有備註" : "");
+  /* 欄位收在「編輯」裡，平常只看一行狀態；有風險時直接展開 */
+  return '<div class="ct-box"><details class="ct-edit"' + (risk.length ? " open" : "") + '><summary>' + esc(sum) + '<span class="ct-edit-lbl">編輯</span></summary><div class="ct-row"><label class="hint" for="ct-s-' + k + '">執行狀態</label><select class="ct-in" id="ct-s-' + k + '" data-ct="' + k + '" data-f="s">' + calOpt(CO_TRAIN_KEYS.map(function(x){ return [x, CO_TRAIN_STATUS[x]]; }), r.s) + '</select>' +
     '<label class="hint" for="ct-plan-' + k + '">預計執行</label><input class="ct-in" type="date" id="ct-plan-' + k + '" data-ct="' + k + '" data-f="plan" value="' + (r.plan || "") + '">' +
     '<label class="hint" for="ct-act-' + k + '">實際執行</label><input class="ct-in" type="date" id="ct-act-' + k + '" data-ct="' + k + '" data-f="act" value="' + (r.act || "") + '"></div>' +
     '<div class="ct-row"><label class="hint" for="ct-note-' + k + '">Mentor 安排備註</label><input class="ct-in ct-note" type="text" id="ct-note-' + k + '" data-ct="' + k + '" data-f="note" maxlength="' + CO_TEXT_MAX + '" placeholder="例如：Git 實機操作等 Mentor 排時間" value="' + esc(r.note || "") + '"></div>' +
-    '<p class="hint">原定驗收 ' + ymd(ms.date) + '（不變）· 正式驗收：' + (acc ? "已通過" : "未記錄") + (r.s === "ok" && !acc ? "（執行面已驗收，正式結果請在下面記錄）" : "") + '</p>' +
+    '<p class="hint">原定驗收 ' + ymd(ms.date) + '（不變）· 正式驗收：' + (acc ? "已通過" : "未記錄") + (r.s === "ok" && !acc ? "（執行面已驗收，正式結果請在下面記錄）" : "") + '</p></details>' +
     (risk.length ? '<ul class="rules co-risk" aria-label="風險提醒">' + risk.map(function(t){ return '<li>' + esc(t) + '</li>'; }).join("") + '</ul>' : "") +
     (hist.length ? '<details class="lv-more"><summary>狀態紀錄（' + hist.length + '）</summary><ul class="rules">' + hist.map(function(h){ return '<li>' + esc(h.at) + ' · ' + CO_TRAIN_STATUS[h.s] + (h.plan ? " · 預計 " + esc(h.plan) : "") + (h.act ? " · 實際 " + esc(h.act) : "") + '</li>'; }).join("") + '</ul></details>' : "") + '</div>';
 }

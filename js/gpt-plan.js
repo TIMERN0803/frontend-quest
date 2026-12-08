@@ -279,6 +279,20 @@ function gptCoItems(date){
   return out;
 }
 
+/* 依實際進度自動更新計畫項目（規則在 daily-core.js 的 planAutoSync）。存在 st.planSync（頂層欄位，舊版網站會原樣保留） */
+function gptReviewed(date){
+  var dd = st.mem && st.mem.days && st.mem.days[date], n = dd ? dd.n || 0 : 0;
+  if (!n) return false;
+  return date < today() || (typeof memDueCount === "function" && memDueCount() === 0);
+}
+function gptAutoSync(){
+  var g = gptPlan(); if (!g) return false;
+  var r = planAutoSync(g, st.planSync, {now:today(), done:function(id){ return !!st.done[id]; }, quiz:function(id){ return !!st.quiz[id]; }, reviewed:gptReviewed});
+  if (!r.changed) return false;
+  st.planSync = r.seen;
+  return true;
+}
+
 /* ---------- 共用：一個項目（勾選＋狀態） ---------- */
 function gptItemHTML(date, ii, it, opt){
   var lbl = esc(it.t) + (it.min ? '<span class="hint"> · ' + it.min + ' 分</span>' : "") + (it.act != null ? '<span class="hint"> · 實際 ' + it.act + ' 分</span>' : "") + (it.moved ? '<span class="hint"> · 已移到 ' + gptMd(it.moved) + '</span>' : "");
@@ -304,6 +318,9 @@ function renderGptCard(){
   var html = '<h3>今日學習計畫</h3>';
   var ms = gptMsAhead(now)[0];
   if (ms){ var left = memDiff(now, ms.date); html += '<p class="gpt-ms"><span class="tag">驗收</span> ' + ms.date.slice(5).replace("-", "/") + ' ' + esc(ms.t) + ' <b>' + (left ? "剩 " + left + " 天" : "就是今天") + '</b></p>'; }
+  /* AI 每日排程寫回的摘要（48 小時內才顯示） */
+  var AN = st.coach && st.coach.aiNote;
+  if (AN && AN.at && Date.now() - Date.parse(AN.at) < 48 * 3600 * 1000) html += '<div class="ai-note"><p class="hint"><span class="tag">AI 教練</span> ' + esc(coachLocalAt(AN.at)) + (AN.err ? ' · 這次的計畫沒有匯入：' + esc(AN.err) : ' · 已更新 ' + AN.n + ' 天的計畫') + '</p>' + (AN.text ? '<p class="g-say">' + esc(AN.text) + '</p>' : "") + '</div>';
   /* B 軌 */
   html += '<h4 class="gpt-h">個人學習（B 軌）<span class="hint"> · ' + (b.free ? "假日自由安排" : b.min ? "今天 " + b.min + " 分鐘・" + DAILY_SLOTS[b.slot] + (b.time ? " " + b.time : "") + (b.buf ? "・緩衝 " + b.buf + " 分" : "") : "今天不排課") + '</span></h4>';
   if (td && td.rest) html += '<p class="hint">今天是休息日。好好休息，明天再繼續。</p>';

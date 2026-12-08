@@ -460,6 +460,7 @@ pre, code, textarea, .code, .term, input[type="text"] { font-variant-ligatures: 
   .st-bars li{grid-template-columns:6em minmax(0,1fr) auto}
 }
 .cal-list .cal-tmr,.cal-list .cal-edit{margin:0 8px}
+.gpt-list li .cal-tmr{grid-column:2 / -1;justify-self:start;margin-left:0}   /* 計時鈕換到下一行時對齊文字，不擠進勾選框那一欄 */
 @media (min-width:641px){
   .cal-day-set .rp-grid,.cal-editor .rp-grid,.cal-day-add .rp-grid{grid-template-columns:max-content minmax(0,1fr);align-items:center;column-gap:12px}
 }
@@ -879,3 +880,12 @@ table.lt th,table.lt td{border-bottom:2px solid #F1F2F3}
 .streakstat{color:#B45309}
 .day b{color:#61676E}
 .kcard.locked .kt{color:#61676E}
+
+/* 驗收頁精簡：其他驗收收起來、執行狀態的欄位收在「編輯」裡 */
+.ms-fold>summary,.ct-edit>summary{cursor:pointer;font-size:13.5px;color:var(--muted);padding:4px 0}
+.ms-fold[open]>summary{margin-bottom:8px}
+.ct-edit>summary{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center}
+.ct-edit-lbl{color:#11729F;font-weight:700}
+.ct-edit[open] .ct-edit-lbl{display:none}
+.ai-note{margin:6px 0 10px;padding:8px 10px;border-radius:10px;background:#F1F7FF}
+.ai-note .g-say{font-size:14px;line-height:1.7;margin:4px 0 0}

@@ -16,6 +16,7 @@ function fq2AutoTick(){
 function commit(before){
   memSync(st, today());   // 新通過的小測驗加入複習排程、重算熟練度
   fq2AutoTick();
+  if (typeof gptAutoSync === "function") gptAutoSync();   // 計畫項目依實際進度自動更新
   st.updatedAt = Date.now();
   saveLocal(); scheduleRemote();
   if (typeof coachSchedule === "function") coachSchedule();   // AI 教練快照（有開、有登入才會發布）
@@ -346,7 +347,7 @@ function attachCloud(ref, okState){
 }
 
 sweepAutoComplete();
-if (memSync(st, today()) | fq2AutoTick()) saveLocal();
+if (memSync(st, today()) | fq2AutoTick() | gptAutoSync()) saveLocal();
 render();
 if (saveBlocked) toast("本機存檔讀不出來，已暫停存檔（原始內容另外保留）。請到選單「存檔備份」還原");
 if (typeof coachInit === "function") coachInit();

@@ -50,6 +50,13 @@ module.exports = async () => {
   ok(/公司訓練（A 軌）/.test(card.textContent) && /個人學習（B 軌）/.test(card.textContent), "卡片分開顯示 A 軌和 B 軌");
   const nextMs = gptMsAhead(t)[0];
   ok(!nextMs || (card.querySelector(".gpt-ms") && card.querySelector(".gpt-ms").textContent.includes(nextMs.t)), "卡片顯示最近的公司驗收與倒數");
+  /* 計畫項目會依實際進度自動更新：今天的到期複習已經做完時，「到期複習」會自動完成。
+     這裡要測手動勾選，先手動改回未開始（自動改過又被手動改回去的，之後不會再自動改） */
+  if (st.gpt.days[0].items[0].s === "done"){
+    ok(gptReviewed(t), "今天的到期複習做完了：「到期複習」項目自動完成");
+    planSetStatus(st.gpt.days[0].items[0], "todo"); commit(stats());
+    ok(st.gpt.days[0].items[0].s === "todo", "手動改回未開始後，不會又被自動改成完成");
+  }
   card.querySelector('[data-act="gpt-done"]').click();
   ok(st.gpt.days[0].items[0].done === true && st.gpt.days[0].items[0].s === "done" && document.querySelector('#gptplan .gpt-list li.ok'), "勾選項目會記成完成");
   const sel = document.querySelectorAll("#gptplan .gpt-st")[1];

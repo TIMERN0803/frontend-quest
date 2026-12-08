@@ -330,6 +330,7 @@ function sweepAutoComplete(){
     Object.keys(QUEST_INDEX).forEach(function(id){ if (tryAutoQuest(id)) again = changed = true; });
     STAGES.forEach(function(sg, i){ if (tryAutoBoss(i)){ st.bosses[sg.id].date = st.work["boss-" + sg.id].date || today(); again = changed = true; } });
   }
+  if (typeof gptAutoSync === "function" && gptAutoSync()) changed = true;   // 雲端進度載入後，計畫項目也跟著更新
   if (changed){ st.updatedAt = Date.now(); saveLocal(); }
   return changed;
 }
