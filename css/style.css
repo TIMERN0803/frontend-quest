@@ -899,3 +899,14 @@ table.co-table{min-width:680px}
 .ct-edit[open] .ct-edit-lbl{display:none}
 .ai-note{margin:6px 0 10px;padding:8px 10px;border-radius:10px;background:#F1F7FF}
 .ai-note .g-say{font-size:14px;line-height:1.7;margin:4px 0 0}
+/* ---------- 回想提示（小測驗、記憶複習） ---------- */
+.btn.hint-btn{color:#7A4A00;background:#FFF4D6;border:2px solid #E8C98A;box-shadow:0 2px 0 #E8C98A;min-height:40px;padding:6px 14px}
+.btn.hint-btn:hover:not(:disabled){background:#FFEBB8}
+.qhint-row{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;margin-top:8px}
+.qhints:empty{display:none}
+.hintbox{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline;margin-top:8px;padding:10px 12px;border-radius:10px;background:#FFF8E6;border-left:4px solid #D9A441;font-size:14.5px;line-height:1.7;outline:none}
+.hintbox b{color:#7A4A00;white-space:nowrap}
+.hintbox span{flex:1 1 220px}
+.qopt.elim{opacity:.45;text-decoration:line-through;background:#F3F4F5}
+.hint-flash{outline:3px solid #D9A441;outline-offset:4px;border-radius:6px;background:#FFF8E6}
+.quiz-back{margin:10px 0}
