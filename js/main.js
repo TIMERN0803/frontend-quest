@@ -324,6 +324,9 @@ function attachCloud(ref, okState){
       var M = mergeStates(st, remote), remoteNewer = remote.updatedAt > st.updatedAt;
       if (!M.changed.remote){
         if (remoteNewer){ st = remote; memSync(st, today()); saveLocal(); if (sweepAutoComplete()) scheduleRemote(); render(); }
+        else if (M.changed.local){   // 這台存檔時間比較新（例如一打開就自動存檔），但少了雲端的紀錄：補上，設定留這台的，再送上去
+          st = M.state; st.updatedAt = Date.now(); memSync(st, today()); saveLocal(); sweepAutoComplete(); setTimeout(flush, 0); render();
+        }
       } else if (!M.changed.local){
         if (first || remoteNewer){ if (remoteNewer) st.updatedAt = Date.now(); saveLocal(); setTimeout(flush, 0); }   // 本機已經包含雲端的全部：把本機這份送上去
       } else {
