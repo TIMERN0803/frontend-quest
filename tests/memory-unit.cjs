@@ -208,5 +208,30 @@ console.log("\n[11] 資料正規化、筆記匯出");
   ok(/# 學習筆記/.test(md) && /## 標題 c1/.test(md) && /### 它與 Figma/.test(md) && !/標題 c2/.test(md) && !/### 為什麼需要它/.test(md), "Markdown 匯出：只匯出有內容的筆記和欄位");
 }
 
+console.log("\n[回想提示] 兩段式：線索 → 回到課本");
+{
+  const L = C.LESSONS, all = [];
+  Object.keys(L).forEach(k => (L[k].quiz || []).forEach((q, i) => all.push({k, i, q, lad: C.hintLadder(L[k], {kind:"mc", q:q.q, o:q.o, a:q.a, why:q.why}, {seed:i})})));
+  ok(all.length > 150 && all.every(x => x.lad.length >= 1 && x.lad.length <= 2), "每一題小測驗都有 1～2 段提示（共 " + all.length + " 題）");
+  ok(all.every(x => x.lad.every(s => s.kind !== "elim" || (s.oi !== x.q.a && s.oi >= 0 && s.oi < x.q.o.length))), "刪掉的選項一定是錯的");
+  const withSec = all.filter(x => x.lad.some(s => s.kind === "lesson" && s.bi >= 0));
+  ok(withSec.length / all.length > 0.9, "九成以上的題目能指回課程裡的段落（" + withSec.length + " / " + all.length + "）");
+  const leak = all.filter(x => { const r = C.hintPlain(x.q.o[x.q.a]).toLowerCase(); return r.length >= 2 && x.lad.some(s => s.kind === "lesson" && C.hintPlain(s.text).toLowerCase().indexOf(r) >= 0); });
+  ok(leak.length === 0, "回到課本的原句不會直接出現答案（答案會挖空）" + (leak.length ? "：" + leak.slice(0, 3).map(x => x.k + "#" + x.i).join("、") : ""));
+  const box = all.find(x => x.k === "c1" && x.i === 0), s2 = box.lad.find(s => s.kind === "lesson");
+  ok(!!s2 && s2.bi >= 0 && L.c1.blocks[s2.bi] && !L.c1.blocks[s2.bi].h, "c1「內距叫做？」指到課程裡的內文段落，不是標題（bi=" + (s2 && s2.bi) + "）");
+  ok(C.hintElim(["a", "b"], 0, 3) === -1 && C.hintElim(["a", "b", "c"], 0, 5, [1]) === -1, "只剩一個錯的選項時不刪，不然等於直接給答案");
+  ok(C.hintElim(["a", "b", "c", "d"], 2, 7, [0]) !== 0 && C.hintElim(["a", "b", "c", "d"], 2, 7, [0]) !== 2, "已經選錯的選項不會被當成提示再刪一次");
+  const tx = C.hintLadder(L.c1, {kind:"text", q:"盒子寬度包含 padding 和 border，要寫？", show:"border-box", why:""}, {seed:1});
+  ok(tx[0].kind === "clue" && /開頭是「b」/.test(tx[0].text) && /10 個字元/.test(tx[0].text), "填答題沒有寫提示時，給開頭和字數");
+  const own = C.hintLadder(L.c1, {kind:"text", q:"x", show:"border-box", hint:"兩個英文單字，用 - 連起來"}, {seed:1});
+  ok(own[0].text === "兩個英文單字，用 - 連起來", "題目自己有寫提示時，第一段用題目的提示");
+  ok(C.hintMask("想要有編號的清單，就把 ul 換成 ol。", "ol") === "想要有編號的清單，就把 ul 換成 ＿\u2060＿。", "原句挖空：答案換成＿＿");
+  const card = C.hintLadder(L.c1, {kind:"mc", q:"「padding」是什麼意思？", o:["內距，內容和邊框之間的空間", "段落", "外距", "陣列"], a:0}, {seed:1, noElim:true});
+  ok(card[0].kind === "clue" && /開頭是「內」/.test(card[0].text), "要先在心裡回想的題目不刪選項，改給答案開頭");
+  ok(card.every(s => s.kind !== "lesson" || !/內容和邊框之間的空間/.test(s.text)), "原句幾乎就是答案時，只給段落位置、不給原句");
+  ok(C.hintLadder(null, {kind:"mc", q:"?", o:["a","b"], a:0})[0].kind === "lesson", "沒有課程內容、也刪不了選項時，至少給一句回想的方向");
+}
+
 console.log("\n" + n + " 項，" + (fails ? fails + " 項失敗" : "全部通過"));
 process.exit(fails ? 1 : 0);

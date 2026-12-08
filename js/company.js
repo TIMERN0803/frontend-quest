@@ -228,16 +228,29 @@ function renderWrongBook(){
     }).join("") + '</ul></details></div>';
 }
 function openReview(){ var ks = dueReviews(); if (!ks.length){ toast("今天沒有要複習的題目"); return; } dlgOpener = document.activeElement; dlgState = {t:"review", ks:ks, i:0, pick:null, right:0}; showDlg(); }
+/* 錯題本的回想提示：跟小測驗同一套（memory-bank.js 的 hintLadder） */
+function reviewLadder(k){
+  var R = dlgState;
+  if (!R.lad || R.lad.k !== k){ var it = wrongItem(k), id = k.split(":")[0]; R.lad = {k:k, steps:hintLadder(LESSONS[id], {kind:"mc", q:it.q, o:it.o, a:it.a, why:it.why}, {seed:k.length + R.i})}; }
+  return R.lad.steps;
+}
 function renderReviewDlg(box, closeBtn){
   var R = dlgState, k = R.ks[R.i];
   var head = '<div class="dlg-top"><div><span class="px-label gold">REVIEW · ' + Math.min(R.i + 1, R.ks.length) + ' / ' + R.ks.length + '</span><h3 id="dlg-title">錯題複習</h3></div>' + closeBtn + '</div>';
   if (!k){ box.innerHTML = head + '<p>複習完了！答對 ' + R.right + ' / ' + R.ks.length + ' 題。答對的題目一週後會再出現一次；答錯的明天再複習。</p><button class="btn" data-act="close-dlg">關閉</button>'; return; }
   var it = wrongItem(k), id = k.split(":")[0], picked = R.pick !== null;
+  var lad = reviewLadder(k), hn = R.hintN || 0, elim = lad.slice(0, hn).filter(function(x){ return x.kind === "elim"; }).map(function(x){ return x.oi; });
+  var hints = picked ? "" : lad.slice(0, hn).map(function(sp, i){
+      return '<div class="hintbox"><b>提示 ' + (i + 1) + '．' + (sp.kind === "lesson" ? "回到課本" : "線索") + '</b><span>' +
+        (sp.kind === "lesson" ? (sp.h ? "課程的「" + esc(sp.h) + "」這一段" : "課程裡講過") + (sp.text ? "：" + fmt(sp.text) : "，回去想想怎麼說的。") : fmt(sp.text)) + '</span></div>'; }).join("") +
+    '<div class="row qhint-row">' + (hn < lad.length ? '<button class="btn ghost small hint-btn" data-act="review-hint">' + (hn ? "再給一點提示（" + (hn + 1) + " / " + lad.length + "）" : "想不起來？給我提示") + '</button>' : "") +
+    '<span class="hint">' + (hn ? "用了提示答對的話，明天會再複習一次。" : "用提示也沒關係，答對後明天會再複習一次。") + '</span></div>';
+  var ok = R.pick === it.a;
   box.innerHTML = head + '<p class="hint">出自：' + esc(QUEST_INDEX[id].q.t) + '。先自己想答案，再選。</p>' +
     '<div class="quiz"><div class="qitem"><div class="qq">' + fmt(it.q) + '</div><div class="qopts">' + it.o.map(function(o, oi){
-      var cls = picked && oi === it.a ? " ok" : (picked && oi === R.pick ? " bad" : "");
-      return '<button class="qopt' + cls + '" data-act="review-pick" data-oi="' + oi + '"' + (picked ? " disabled" : "") + '>' + fmt(o) + '</button>'; }).join("") + '</div>' +
-    (picked ? '<div class="qfb' + (R.pick === it.a ? " ok" : "") + '">' + (R.pick === it.a ? "答對了！" : "還不對，明天再複習一次。") + fmt(it.why) + '</div><div class="row"><button class="btn small" data-act="review-next">下一題</button><button class="btn ghost small" data-act="lesson" data-q="' + id + '">回課程看看</button></div>' : "") +
+      var cls = picked && oi === it.a ? " ok" : (picked && oi === R.pick ? " bad" : ""), el = !picked && elim.indexOf(oi) >= 0;
+      return '<button class="qopt' + cls + (el ? " elim" : "") + '" data-act="review-pick" data-oi="' + oi + '"' + (picked || el ? " disabled" : "") + (el ? ' aria-label="' + esc(o) + '（提示：不是答案）"' : "") + '>' + fmt(o) + '</button>'; }).join("") + '</div>' + hints +
+    (picked ? '<div class="qfb' + (ok ? " ok" : "") + '">' + (ok ? (hn ? "答對了！用了提示，明天再複習一次。" : "答對了！") : "還不對，明天再複習一次。") + fmt(it.why) + '</div><div class="row"><button class="btn small" data-act="review-next">下一題</button><button class="btn ghost small" data-act="lesson" data-q="' + id + '">回課程看看</button></div>' : "") +
     '</div></div>';
 }
 
@@ -251,11 +264,13 @@ document.addEventListener("click", function(e){
     if (!dlgState || dlgState.t !== "review" || dlgState.pick !== null) return;
     var R = dlgState, k = R.ks[R.i], w = st.wrong[k], oi = +el.getAttribute("data-oi");
     before = stats(); R.pick = oi;
-    if (oi === wrongItem(k).a){ R.right++; w.step = (w.step || 0) + 1; w.due = shift(today(), 7); sfx("correct"); }
+    if (oi === wrongItem(k).a && R.hintN){ R.right++; w.due = shift(today(), 1); sfx("correct"); }   // 靠提示答對：還不算記住，明天再來
+    else if (oi === wrongItem(k).a){ R.right++; w.step = (w.step || 0) + 1; w.due = shift(today(), 7); sfx("correct"); }
     else { w.n++; w.step = 0; w.due = shift(today(), 1); sfx("wrong"); }
     commit(before); return;
   }
-  if (act === "review-next"){ if (dlgState && dlgState.t === "review"){ dlgState.i++; dlgState.pick = null; renderDlg(); } return; }
+  if (act === "review-next"){ if (dlgState && dlgState.t === "review"){ dlgState.i++; dlgState.pick = null; dlgState.hintN = 0; renderDlg(); } return; }
+  if (act === "review-hint"){ if (dlgState && dlgState.t === "review" && dlgState.pick === null){ dlgState.hintN = Math.min((dlgState.hintN || 0) + 1, reviewLadder(dlgState.ks[dlgState.i]).length); renderDlg(); var hb = document.querySelector("#dlg-box .hintbox:last-of-type"); if (hb){ hb.setAttribute("tabindex", "-1"); hb.focus(); } } return; }
   if (act === "explain-save"){
     id = el.getAttribute("data-q"); var ta = document.getElementById("explain-" + id), fb = document.getElementById("explain-fb-" + id), txt = ta ? ta.value.trim() : "";
     var prob = explainProblem(id, txt);

@@ -225,7 +225,7 @@ function memOpenSession(kind){
   dlgState = {t:"mem", kind:kind, ctx:ctx, title:title, list:list, i:0, q:null, ph:"ask", salt:Date.now() % 100000, log:[]};
   memResetQ(); showDlg();
 }
-function memResetQ(){ var S = dlgState; S.q = null; S.ph = "ask"; S.reveal = false; S.hint = false; S.peek = false; S.pick = -1; S.text = ""; S.res = ""; S.reason = ""; S.pickMix = ""; }
+function memResetQ(){ var S = dlgState; S.q = null; S.ph = "ask"; S.reveal = false; S.hint = false; S.hintN = 0; S.lad = null; S.peek = false; S.pick = -1; S.text = ""; S.res = ""; S.reason = ""; S.pickMix = ""; }
 function memCurQ(){
   var S = dlgState, e = S.list[S.i]; if (!e) return null;
   if (!S.q){
@@ -244,21 +244,23 @@ function renderMemDlg(box, closeBtn){
     head += '<div class="trial-hp"><span class="px-label red">遺忘魔像 HP</span><span class="xpbar"><b style="width:' + hp + '%"></b></span></div>';
   }
   if (!Q){ box.innerHTML = head + memSessionEnd(); return; }
-  var it = st.mem.items[Q.kid], done = S.ph === "done";
-  var body = '<p class="hint"><span class="tag">' + esc(MEM_TYPES[Q.t]) + '</span> ' + (done || S.hint ? "出自：" + esc(memTitle(Q.kid)) + "（" + esc(memRegion(Q.kid)) + "）" : "先自己想，再作答。") + '</p>' +
+  var it = st.mem.items[Q.kid], done = S.ph === "done", steps = memHintSteps(Q), elim = steps.slice(0, S.hintN).filter(function(x){ return x.kind === "elim"; }).map(function(x){ return x.oi; });
+  var body = '<p class="hint"><span class="tag">' + esc(MEM_TYPES[Q.t]) + '</span> ' + (done ? "出自：" + esc(memTitle(Q.kid)) + "（" + esc(memRegion(Q.kid)) + "）" : "先自己想，再作答。") + '</p>' +
     '<div class="quiz"><div class="qitem"><div class="qq">' + fmt(Q.q) + '</div>' + memCode(Q.code);
   if (Q.kind === "mc"){
     if (Q.t === "recall" && !S.reveal && !done) body += '<div class="row"><button class="btn small" data-act="mem-reveal">我想好了，顯示選項</button></div>';
     else body += '<div class="qopts">' + Q.o.map(function(o, oi){
-      var cls = done && oi === Q.a ? " ok" : (done && oi === S.pick ? " bad" : "");
-      return '<button class="qopt' + cls + '" data-act="mem-pick" data-oi="' + oi + '"' + (done ? " disabled" : "") + '>' + fmt(o) + '</button>'; }).join("") + '</div>';
+      var cls = done && oi === Q.a ? " ok" : (done && oi === S.pick ? " bad" : ""), el = !done && elim.indexOf(oi) >= 0;
+      return '<button class="qopt' + cls + (el ? " elim" : "") + '" data-act="mem-pick" data-oi="' + oi + '"' + (done || el ? " disabled" : "") + (el ? ' aria-label="' + esc(o) + '（提示：不是答案）"' : "") + '>' + fmt(o) + '</button>'; }).join("") + '</div>';
   } else {
     body += '<div class="row"><input type="text" id="mem-text" class="mem-text" autocomplete="off" spellcheck="false" aria-label="你的答案" value="' + esc(S.text) + '"' + (done ? " disabled" : "") + '>' +
       (done ? "" : '<button class="btn small" data-act="mem-submit">送出答案</button>') + '</div>';
   }
   if (!done){
-    body += '<div class="row">' + (S.hint ? '<span class="hint">提示：' + fmt(Q.hint || "回想「" + memTitle(Q.kid) + "」這一課。") + '（這題會記成「輔助完成」）</span>' : '<button class="linkbtn" data-act="mem-hint">給我一點提示</button>') +
-      '<button class="linkbtn" data-act="mem-peek">我不會，直接看答案</button></div>';
+    body += steps.slice(0, S.hintN).map(function(sp, i){ return memHintStepHTML(sp, i + 1, Q); }).join("");
+    body += '<div class="row qhint-row">' + (S.hintN < steps.length ? '<button class="btn ghost small hint-btn" data-act="mem-hint">' + (S.hintN ? "再給一點提示（" + (S.hintN + 1) + " / " + steps.length + "）" : "想不起來？給我提示") + '</button>' : "") +
+      '<button class="linkbtn" data-act="mem-peek">我不會，直接看答案</button></div>' +
+      (S.hintN ? '<p class="hint">用了提示，這題會記成「輔助完成」，不會提升熟練度。</p>' : '<p class="hint">用提示也沒關係，只是這題會記成「輔助完成」，不會提升熟練度。</p>');
   } else {
     var lab = S.res === "correct" ? "答對了！" : S.res === "assisted" ? (S.peek ? "看了答案：記成「輔助完成」，會放進錯題練習。" : "答對了，但用了提示：記成「輔助完成」，不會提升熟練度。") : "答錯了，這題會放進錯題練習，明天換一題變化題。";
     body += '<div class="qfb ' + (S.res === "correct" ? "ok" : "bad") + '">' + lab + '</div>' +
@@ -270,6 +272,20 @@ function renderMemDlg(box, closeBtn){
   }
   body += '</div></div>';
   box.innerHTML = head + body;
+}
+/* 回想提示（兩段式，見 memory-bank.js 的 hintLadder）。題目換了才重算，同一題的提示不會變 */
+function memHintSteps(Q){
+  var S = dlgState;
+  if (!S.lad || S.lad.id !== Q.id + ":" + Q.seed) S.lad = {id:Q.id + ":" + Q.seed, steps:hintLadder(typeof LESSONS !== "undefined" ? LESSONS[Q.kid] : null, Q, {seed:Q.seed, noElim:Q.t === "recall"})};
+  return S.lad.steps;
+}
+function memHintStepHTML(sp, n, Q){
+  if (sp.kind === "lesson"){
+    /* 課名本身就是答案時（例如問「盒模型」這個名詞），不寫課名 */
+    var r = hintPlain(memRightText(Q)).toLowerCase(), tt = memTitle(Q.kid), src = r.length >= 2 && hintPlain(tt).toLowerCase().indexOf(r) >= 0 ? "出自這一課" : "出自「" + esc(tt) + "」";
+    return '<div class="hintbox"><b>提示 ' + n + '．回到課本</b><span>' + src + (sp.h ? "的「" + esc(sp.h) + "」" : "") + (sp.text ? "：" + fmt(sp.text) : (sp.h ? "那一段。想想課程裡怎麼解釋。" : "。想想課程裡怎麼解釋。")) + '</span></div>';
+  }
+  return '<div class="hintbox"><b>提示 ' + n + '．線索</b><span>' + fmt(sp.text) + '</span></div>';
 }
 function memSessionEnd(){
   var S = dlgState, right = S.log.filter(function(x){ return x.r === "correct"; }).length, up = S.log.filter(function(x){ return x.out && x.out.after > x.out.before; }), down = S.log.filter(function(x){ return x.out && x.out.after < x.out.before; });
@@ -419,7 +435,7 @@ document.addEventListener("click", function(e){
   }
   if (!S || S.t !== "mem") return;
   if (act === "mem-reveal"){ S.reveal = true; renderDlg(); return; }
-  if (act === "mem-hint"){ S.hint = true; renderDlg(); return; }
+  if (act === "mem-hint"){ S.hintN = Math.min((S.hintN || 0) + 1, memHintSteps(S.q).length); S.hint = true; renderDlg(); var hb = document.querySelector("#dlg-box .hintbox:last-of-type"); if (hb){ hb.setAttribute("tabindex", "-1"); hb.focus(); } return; }
   if (act === "mem-peek"){ S.peek = true; S.ph = "done"; S.res = "assisted"; S.ans = "（看了答案）"; if (S.q.kind === "mc") S.pick = -1; renderDlg(); return; }
   if (act === "mem-pick"){ if (S.ph !== "ask") return; var oi = +el.getAttribute("data-oi"); S.pick = oi; memAnswer(oi === S.q.a, S.q.o[oi], oi); return; }
   if (act === "mem-submit"){ if (S.ph !== "ask") return; var inp = document.getElementById("mem-text"), v = inp ? inp.value : "";

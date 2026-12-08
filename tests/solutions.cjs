@@ -306,12 +306,32 @@ module.exports.ui = async function(){
   const q0 = LESSONS.d1.quiz[0], wrongIdx = q0.a === 0 ? 1 : 0;
   click('#lesson-panel [data-act="answer"][data-qi="0"][data-oi="' + wrongIdx + '"]'); await wait(50);
   ok(st.wrong["d1:0"] && st.wrong["d1:0"].due === shift(today(), 1), "答錯的題目收進錯題本，隔天複習");
+  const qh = () => document.querySelectorAll("#qh-0 .hintbox");
+  ok(qh().length === 1, "小測驗答錯：自動多給一段提示");
+  click('#lesson-panel [data-act="quiz-hint"][data-qi="0"]'); await wait(20);
+  ok(qh().length === 2 && /回到課本/.test(document.getElementById("qh-0").textContent) && document.getElementById("qhr-0").hidden, "再按提示：第二段指回課程，給完就收起提示按鈕");
+  const elimB = document.querySelector('#lesson-panel .qopt.elim[data-qi="0"]');
+  ok(!elimB || (elimB.disabled && +elimB.getAttribute("data-oi") !== q0.a && +elimB.getAttribute("data-oi") !== wrongIdx), "提示刪掉的選項是錯的，而且不是剛剛選過的那個");
+  const go = document.querySelector('#lesson-panel [data-act="quiz-goto"][data-qi="0"]');
+  if (go){ click('#lesson-panel [data-act="quiz-goto"][data-qi="0"]'); await wait(20);
+    ok(document.querySelectorAll("#lesson-panel .hint-flash").length === 1 && document.querySelector("#lesson-panel .quiz-back button"), "捲到課程那一段：標出段落，旁邊有「回到第 1 題」");
+    click('#lesson-panel [data-act="quiz-back"]'); await wait(20);
+    ok(!document.querySelector("#lesson-panel .quiz-back") && !document.querySelector("#lesson-panel .hint-flash"), "回到題目後，標記和按鈕都收掉"); }
+  click('#lesson-panel [data-act="answer"][data-qi="0"][data-oi="' + q0.a + '"]'); await wait(50);
+  ok(!document.querySelector("#qh-0 .hintbox") && document.getElementById("qhr-0").hidden, "答對後提示收起來");
   closeLesson();
   ok(dueReviews().indexOf("d1:0") < 0, "今天還不用複習剛答錯的題目");
   st.wrong["d1:0"].due = today(); render();
   openReview(); await wait(20);
+  click('#dlg-box [data-act="review-hint"]'); await wait(20);
+  ok(document.querySelectorAll("#dlg-box .hintbox").length === 1, "錯題本複習也可以要提示");
   click('#dlg-box [data-act="review-pick"][data-oi="' + q0.a + '"]'); await wait(50);
-  ok(st.wrong["d1:0"].step === 1 && st.wrong["d1:0"].due === shift(today(), 7), "隔日複習答對，排到一週後");
+  ok(st.wrong["d1:0"].step === 0 && st.wrong["d1:0"].due === shift(today(), 1) && /用了提示/.test(document.getElementById("dlg-box").textContent), "靠提示答對：還不算記住，明天再複習");
+  closeDlg();
+  st.wrong["d1:0"].due = today(); render();
+  openReview(); await wait(20);
+  click('#dlg-box [data-act="review-pick"][data-oi="' + q0.a + '"]'); await wait(50);
+  ok(st.wrong["d1:0"].step === 1 && st.wrong["d1:0"].due === shift(today(), 7), "隔日複習不靠提示答對，排到一週後");
   closeDlg();
 
   /* 6. 原本的 Boss 還能打 */
@@ -386,7 +406,11 @@ module.exports.memory = async function(){
   Q = dlgState.q || memCurQ(); const kid3 = Q.kid;
   if (Q.kind === "mc" && document.querySelector('[data-act="mem-reveal"]')) { click('[data-act="mem-reveal"]'); await wait(10); }
   click('[data-act="mem-hint"]'); await wait(10);
-  ok(/提示：/.test(box().textContent), "可以要提示");
+  ok(/提示 1．/.test(box().textContent) && box().querySelectorAll(".hintbox").length === 1, "可以要提示：一次給一段");
+  const more = box().querySelector('[data-act="mem-hint"]');
+  if (more){ click('[data-act="mem-hint"]'); await wait(10); }
+  ok(!more || (box().querySelectorAll(".hintbox").length === 2 && /回到課本/.test(box().textContent) && !box().querySelector('[data-act="mem-hint"]')), "再要一次：第二段「回到課本」，給完就沒有提示按鈕");
+  ok(Array.prototype.every.call(box().querySelectorAll(".qopt.elim"), b => b.disabled && +b.getAttribute("data-oi") !== Q.a), "被提示刪掉的選項是錯的，而且不能按");
   await answer(true);
   ok(/用了提示/.test(box().textContent), "用了提示才答對：記成輔助完成");
   click('[data-act="mem-rate"][data-s="good"]'); await wait(20);

@@ -213,6 +213,7 @@ document.addEventListener("click", function(e){
       el.classList.add("ok");
       Array.prototype.forEach.call(el.parentNode.querySelectorAll(".qopt"), function(b){ b.disabled = true; });
       fb.className = "qfb ok"; fb.innerHTML = "答對了！" + fmt(item.why);
+      quizHintRender(qi);
       sfx("correct");
       if (Object.keys(quizSession.ok).length === LESSONS[lid].quiz.length && !st.quiz[lid]){
         st.quiz[lid] = today();
@@ -225,10 +226,19 @@ document.addEventListener("click", function(e){
       } else refreshLesson();
     } else {
       el.classList.add("bad"); el.disabled = true;
-      fb.className = "qfb bad"; fb.textContent = "不太對，再想想看。這一題已收進錯題本，明天會再複習一次。";
+      (quizSession.bad[qi] = quizSession.bad[qi] || {})[oi] = 1;
+      var more = (quizSession.hint[qi] || 0) < quizLadder(qi).length;
+      fb.className = "qfb bad"; fb.textContent = "不太對，再想想看。" + (more ? "下面多給你一段提示。" : "") + "這一題已收進錯題本，明天會再複習一次。";
+      if (more) quizHint(qi, true);
       noteWrong(lid, qi); memNoteQuizWrong(lid, qi, oi); commit(before);
       sfx("wrong");
     }
+  } else if (act === "quiz-hint"){
+    if (lessonOpen) quizHint(+el.getAttribute("data-qi"));
+  } else if (act === "quiz-goto"){
+    if (lessonOpen) quizGoto(+el.getAttribute("data-qi"), +el.getAttribute("data-bi"));
+  } else if (act === "quiz-back"){
+    if (lessonOpen) quizBack(+el.getAttribute("data-qi"));
   } else if (act === "reset"){
     resetArmed = true; renderReset();
   } else if (act === "reset-no"){
