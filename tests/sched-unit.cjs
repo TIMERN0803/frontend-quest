@@ -265,5 +265,23 @@ if (B){
 const ns = X.normalize(clone(full));
 ok(same(X.normalize(clone(ns)), ns), "存檔再讀回來不變");
 
+console.log("\n[S12] AI 教練匯入階段驗收目標日（PR #25 併進 2.0）");
+s = fresh();
+let im = X.fq2CpImport(s, [{id:"fq2-cp-css", targetDate:"2026-12-16", why:"先打底"}, {id:"fq2-cp-x", targetDate:"2026-12-20"}, {id:"fq2-cp-vue", targetDate:"2026-12-01"}, {id:"fq2-cp-ds", targetDate:"12/30"}], NOW, "t1");
+ok(im.changes.length === 1 && im.changes[0].id === "fq2-cp-css" && im.cps["fq2-cp-css"].confirmed && im.cps["fq2-cp-css"].hist[0].why === "AI 教練：先打底", "只套用存在的驗收、合法且不早於今天的日期；原因標「AI 教練」");
+ok(im.skipped.length === 3, "不存在的 id、過去的日期、格式錯的日期都跳過並說明");
+ok(!(s.learningV2 && s.learningV2.checkpoints && s.learningV2.checkpoints["fq2-cp-css"]), "fq2CpImport 不直接改存檔");
+s.learningV2 = X.fq2Normalize({checkpoints:im.cps});
+ok(X.fq2CpImport(s, [{id:"fq2-cp-css", targetDate:"2026-12-16"}], NOW, "t2").cps === null, "同一個已確認的日期：沒有變動、不留紀錄");
+let im2 = X.fq2CpImport(s, [{id:"fq2-cp-css", targetDate:"2026-12-19"}], NOW, "t2");
+ok(im2.cps === null && /原因/.test(im2.skipped[0].why), "改已確認的日期沒寫 why：跳過");
+im2 = X.fq2CpImport(s, [{id:"fq2-cp-css", targetDate:"2026-12-19", why:"進度比預期慢"}, {id:"fq2-cp-vue", targetDate:"2026-12-22", why:"x"}], NOW, "t2");
+ok(im2.cps["fq2-cp-css"].hist.length === 2 && im2.cps["fq2-cp-css"].hist[0].from === "2026-12-16" && im2.cps["fq2-cp-vue"].date === "2026-12-22", "一次調整多個：每個都留下舊日期、新日期、原因");
+let im3 = X.fq2CpImport(s, [{id:"fq2-cp-ds", targetDate:"2027-01-05", why:"Mentor 延後"}], NOW, "t3");
+ok(im3.changes.length === 1 && im3.warns.length === 1 && /公司驗收日不會改/.test(im3.warns[0]), "晚於關聯的公司驗收日：可以存，但提醒公司驗收日不會改");
+ok(X.MS_INDEX.m3.date === "2026-12-29", "公司驗收日（m3）沒有被動到");
+s.learningV2 = X.fq2Normalize({checkpoints:{"fq2-cp-css":{date:"2026-12-01", confirmed:true}}});
+ok(/不代表公司驗收失敗/.test(X.fq2Checkpoints(s, env()).find(c => c.id === "fq2-cp-css").reasons.join("")), "已過階段目標日：說明只要重新評估，不代表公司驗收失敗");
+
 console.log("\n" + (fails ? fails + " 項失敗（共 " + count + " 項）" : count + " 項，全部通過") + (skipped ? "；" + skipped + " 項未執行" : ""));
 process.exit(fails || skipped ? 1 : 0);

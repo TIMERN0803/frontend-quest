@@ -28,6 +28,8 @@ module.exports = async () => {
   ok(ps && ps.type === "object" && ps.required[0] === "days" && its.maxItems === PLAN_DAY_ITEMS && its.items.properties.min.maximum === 240 && !("$schema" in ps), "快照附上計畫匯入的 JSON Schema（跟匯入規則一致，不含網址）");
   const ex = JSON.parse(snap.planFormat.replace("day|week", "day")), parsed = gptParse("```json\n" + JSON.stringify(Object.assign(ex, {days:[Object.assign(ex.days[0], {date:t})]})) + "\n```");
   ok(parsed.plan && parsed.plan.days.length === 1, "照 planFormat 寫的計畫可以匯入");
+  const cpS = ps.properties.checkpoints;
+  ok(cpS && cpS.items.properties.id.enum.length === 3 && parsed.plan.cps && parsed.plan.cps[0].id === "fq2-cp-css" && snap.planFormatNote && /不代表公司驗收失敗/.test(snap.rules.join("")), "planFormat／planSchema 有選填的 checkpoints（只能用三個階段驗收 id）");
   ok(snap.quests.length === Object.keys(QUEST_INDEX).length && snap.quests.find(q => q.id === "d1").explained && snap.quests.find(q => q.id === "h6").level === 5, "任務進度：全部任務、學習狀態，只標示「有寫解釋」");
   ok(snap.milestones.length === MILESTONES.length && snap.milestones.every(m => "daysLeft" in m && "remainingMinutes" in m) && snap.milestones[0].accepted === t, "公司驗收：倒數、剩餘時間、是否驗收（不含 Mentor 名字）");
   ok(snap.prStage === PR_STEPS[3].n, "正式 PR 只給階段，不給連結");

@@ -157,6 +157,7 @@ function flowCpHTML(){
       return '<section class="lsec flow-card"><h3>' + esc(c.n) + '</h3><p><span class="px-label' + (c.risk === "pass" ? " green" : "") + '">' + esc(FQ2_RISK_LABEL[c.risk]) + '</span> ' +
         (c.deadline ? "目標日 " + esc(md(c.deadline)) + (c.deadlineKind === "soft" ? "（12/24 建議送審日的前一天）" : "") : "目標日還沒確認") + '</p>' +
         (c.reasons.length ? '<p class="hint">' + esc(c.reasons.join("；")) + '</p>' : "") +
+        (c.passed ? "" : flowCpDateHTML(c)) +
         (gaps.length ? '<ul class="rules">' + gaps.map(function(g){ return '<li>' + esc(g) + '</li>'; }).join("") + '</ul>' : "") +
         '<p><b>綜合挑戰</b>（不看提示重做階段挑戰，' + (c.challenge ? "已通過" : "還差 " + left.length + " 個") + '）</p><div class="flow-cta">' +
         boss.map(function(k){
@@ -164,6 +165,34 @@ function flowCpHTML(){
           return '<button class="btn ' + (ok ? "ghost" : "sky") + ' small" data-act="flow-boss" data-k="' + k + '">' + esc(workMeta(k).title) + (ok ? "（已通過）" : I.assisted ? "（今天用了提示，明天再挑戰）" : "") + '</button>';
         }).join("") + '</div></section>';
     }).join("");
+}
+
+/* 確認或調整目標日（PR #25 併進 2.0）：第一次確認不用原因，改已確認的日期一定要寫原因；舊日期留在修改紀錄 */
+var flowCpErr = {}, flowCpDraft = {};   // 沒存成功時保留使用者輸入的日期和原因
+function flowCpDateHTML(c){
+  var rec = fq2CpRecord(st, c.id), confirmed = !!(rec.confirmed && rec.date), dr = flowCpDraft[c.id] || {}, val = dr.date || c.deadline || c.estimate || c.suggest || "", hist = Array.isArray(rec.hist) ? rec.hist : [];
+  return '<div class="cp-date"><div class="row"><label class="cp-f">' + (confirmed ? "調整目標日" : "確認目標日") + ' <input type="date" id="cpd-' + c.id + '" value="' + esc(val) + '" min="' + today() + '"></label>' +
+    '<label class="cp-f">原因' + (confirmed ? "（必填）" : "（選填）") + ' <input type="text" id="cpw-' + c.id + '" maxlength="100" placeholder="例如：公司專案臨時加需求" value="' + esc(dr.why || "") + '"' + (flowCpErr[c.id] ? ' aria-describedby="cpe-' + c.id + '"' : "") + '></label>' +
+    '<button class="btn small" data-act="flow-cp-date" data-id="' + c.id + '">' + (confirmed ? "儲存新日期" : "確認") + '</button></div>' +
+    (flowCpErr[c.id] ? '<p class="hint gpt-err" role="alert" id="cpe-' + c.id + '">' + esc(flowCpErr[c.id]) + '</p>' : "") +
+    (hist.length ? '<details class="lv-more"><summary>修改紀錄（' + hist.length + '）</summary><ul class="rules">' + hist.slice(0, 10).map(function(h){
+      return '<li>' + esc(String(h.at || "").slice(0, 16)) + '：' + (h.from ? esc(md(h.from)) + ' → ' : "確認 ") + esc(md(h.to)) + (h.why ? '（' + esc(h.why) + '）' : "") + '</li>'; }).join("") + '</ul></details>' : "") +
+    '<p class="hint">超過目標日只代表要重新評估，不代表公司驗收失敗；公司驗收日不會改。AI 教練也可以在計畫 JSON 裡建議新的目標日。</p></div>';
+}
+function flowCpSaveDate(id){
+  var d = document.getElementById("cpd-" + id), w = document.getElementById("cpw-" + id), date = d ? d.value : "", why = w ? w.value : "";
+  var rec = fq2CpRecord(st, id);
+  if (!memIsDate(date)) flowCpErr[id] = "請選一個日期。";
+  else if (date < today()) flowCpErr[id] = "目標日不能早於今天。";
+  else if (rec.confirmed && rec.date === date) flowCpErr[id] = "跟目前的目標日一樣，不用改。";
+  else {
+    var cps = fq2CpSetDate(st, id, date, why, gptStamp());
+    if (!cps) flowCpErr[id] = "改已確認的日期要寫原因。";
+    else { delete flowCpErr[id]; delete flowCpDraft[id]; backupRaw(JSON.stringify(st), "修改階段驗收目標日之前的自動備份"); flowV2().checkpoints = cps; flowSave(); toast("目標日已更新為 " + md(date)); }
+  }
+  if (flowCpErr[id]) flowCpDraft[id] = {date:date, why:why};
+  renderFlow();
+  var f = document.getElementById(flowCpErr[id] ? "cpw-" + id : "cpd-" + id); if (f) f.focus();
 }
 
 /* ---------- 每日入口 ---------- */
@@ -219,6 +248,7 @@ document.addEventListener("click", function(e){
     else if (k === "indep") openWork(id, {indep:true});
     return;
   }
+  if (act === "flow-cp-date"){ flowCpSaveDate(el.getAttribute("data-id")); return; }
   if (act === "flow-boss"){ openWork(el.getAttribute("data-k"), {indep:true, cp:true}); return; }
 });
 function flowToQuiz(){
