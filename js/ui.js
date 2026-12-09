@@ -232,21 +232,24 @@ function renderWorld(s){
   var allCleared = STAGES.every(function(x,i){ return stageState(i) === "cleared"; });
   var nid = nextQuestId(ci);
   homeCta = typeof flowTodayCta === "function" ? flowTodayCta() : {kind:"none", reason:""};
-  var fc = homeCta, id = fc.kind === "flow" ? fc.id : null;
+  var fc = homeCta, id = fc.kind === "flow" || fc.kind === "review" ? fc.id : null;
   var eyebrow, title, sub, img, acts = "", side = "";
-  if (fc.kind === "review"){
-    eyebrow = "今日複習"; title = "先喚醒之前學過的知識"; sub = "記憶複習有 " + memDueCount() + " 題到期，複習完再開始新課。"; img = "hero.png";
-  } else if (id){
+  var FROM = {today:"今日清單 · 下一項", resume:"繼續上次", ahead:"今天的清單做完了 · 明天的第一項", site:"推薦學習"};
+  if (id){
     var e = FQ2_Q[id], q = QUEST_INDEX[id].q;
-    eyebrow = "推薦學習" + (e ? " · LEVEL " + pad2(e.li + 1) : ""); title = q.t; sub = (flowUnitName(id) ? flowUnitName(id) + "。" : "") + (fc.label.indexOf("繼續") === 0 ? "從上次停下的地方接續。" : "一步一步帶你做完。");
+    eyebrow = (FROM[fc.from] || "推薦學習") + (e ? " · LEVEL " + pad2(e.li + 1) : ""); title = q.t;
+    sub = (flowUnitName(id) ? flowUnitName(id) + "。" : "") +
+      (fc.kind === "review" ? "開始前先複習 " + fc.rev.n + " 題（約 " + fc.rev.min + " 分），喚醒之前學過的，再學這一課。" : fc.from === "resume" ? "從上次停下的地方接續。" : "一步一步帶你做完。");
     img = "hero.png";
+  } else if (fc.kind === "review"){
+    eyebrow = "今日複習"; title = "先喚醒之前學過的知識"; sub = "記憶複習有 " + memDueCount() + " 題到期，複習完再開始新課。"; img = "hero.png";
   } else if (allCleared){
     eyebrow = "全部完成"; title = "你已經走完七個能力階段了！"; sub = "回頭看看作品，想想下一步想學什麼。"; img = "celebrate.png";
   } else {
     eyebrow = "今天"; title = "今天可以休息"; sub = fc.reason || "今天沒有建議的項目。"; img = "rest.png";
   }
   if (fc.kind !== "none"){
-    var est = id ? metaOf(id).min : 0;
+    var est = (id ? metaOf(id).min : 0) + (fc.kind === "review" && fc.rev ? fc.rev.min : 0);
     acts = '<button class="btn big green" data-act="flow-today">' + ICON.play + '<span>' + esc(fc.label) + '</span></button>' + (est ? '<small>約 ' + est + ' 分鐘</small>' : "");
   }
   if (!nid && !allCleared && stageState(ci) === "open") side += '<button class="btn ghost sm" data-act="bossdlg" data-s="' + ci + '">階段挑戰：' + esc(STAGES[ci].boss.t) + '</button>';
