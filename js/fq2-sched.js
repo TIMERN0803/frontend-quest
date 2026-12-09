@@ -64,7 +64,7 @@ function fq2Split(min, buf){
 function fq2DayBudget(s, date){
   s = fq2S(s);
   var v2 = fq2V2(s), bud = v2 && v2.budget ? v2.budget : {};
-  var b = dailyBudget(s.daily, date, bud.wk != null ? +bud.wk : null);
+  var b = dailyBudget(s.daily, date, bud.wk != null ? bud.wk : null);
   var dayBuf = s.daily && s.daily.bufOver && s.daily.bufOver.hasOwnProperty(date);
   var min = b.min, src = b.set ? "over" : b.free ? "free" : "daily";
   if (b.wk) src = "wk";   // 假日另外設定的時間

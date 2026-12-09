@@ -464,13 +464,21 @@ function gptHistHTML(){
   if (g) html += '<div class="row"><button class="linkbtn" data-act="gpt-clear">刪除所有計畫（會先自動備份）</button></div>';
   return html;
 }
-/* 假日（週六、週日）要不要學習、學多久：設定頁和時程頁的全程規劃共用。單一天（例如放假日）到行事曆點那一天調整 */
-function weekendCur(){ var wk = st.learningV2 && st.learningV2.budget ? st.learningV2.budget.wk : null; return st.daily.weekend === "free" ? "free" : (DAILY_WK_OPTS.indexOf(wk) >= 0 ? String(wk) : "same"); }
+/* 週六、週日各自要不要學習、學多久：設定頁和時程頁的全程規劃共用。單一天（例如放假日）到行事曆點那一天調整 */
+function weekendNow(){
+  var wk = st.learningV2 && st.learningV2.budget ? fq2WkNorm(st.learningV2.budget.wk) : null;
+  if (st.daily.weekend === "free") return {sat:0, sun:0};
+  return wk || {sat:null, sun:null};
+}
 function weekendSetHTML(){
-  var cur = weekendCur();
-  return '<h3>假日（週六、週日）</h3><p class="hint">選擇假日要不要學習。要學習的話，自動排程會把假日也排進進度。單獨某一天（例如放假或有事）到「行事曆」點那一天調整。</p>' +
-    '<div class="seg" role="group" aria-label="假日學習">' + [["free","不學習"],["same","和平日一樣（" + st.daily.min + " 分）"]].concat(DAILY_WK_OPTS.map(function(n){ return [String(n), n + " 分"]; })).map(function(x){
-      return '<button class="btn ghost small" data-act="v2-weekend" data-v="' + x[0] + '" aria-pressed="' + (cur === x[0]) + '">' + x[1] + '</button>'; }).join("") + '</div>';
+  var W = weekendNow();
+  var row = function(d, n){
+    var cur = W[d] === 0 ? "free" : W[d] == null ? "same" : String(W[d]);
+    return '<p class="wk-day"><b>' + n + '</b></p><div class="seg" role="group" aria-label="' + n + '的學習時間">' + [["free","不學習"],["same","和平日一樣（" + st.daily.min + " 分）"]].concat(DAILY_WK_OPTS.map(function(x){ return [String(x), x + " 分"]; })).map(function(x){
+      return '<button class="btn ghost small" data-act="v2-weekend" data-d="' + d + '" data-v="' + x[0] + '" aria-pressed="' + (cur === x[0]) + '">' + x[1] + '</button>'; }).join("") + '</div>';
+  };
+  return '<h3>假日（週六、週日分開設定）</h3><p class="hint">選擇週六、週日要不要學習、各學多久。要學習的話，自動排程會把那天也排進進度。單獨某一天（例如放假或有事）到「行事曆」點那一天調整。</p>' +
+    row("sat", "週六") + row("sun", "週日");
 }
 function gptSetHTML(){
   var D = st.daily, mode = MEM_MODES[(st.mem.settings && st.mem.settings.mode) || "60"] || MEM_MODES["60"];

@@ -73,17 +73,24 @@ function dailyNormalize(x){
 }
 function dcWeekend(date){ var w = memParse(date).getDay(); return w === 0 || w === 6; }
 /* 那一天 B 軌可以用的分鐘數。free：假日自由安排，不排必做的課 */
-/* 假日（週六、週日）要學習時的分鐘數另外設定（存在 learningV2.budget.wk，舊版網站不認得 daily 的新欄位）。
+/* 週六、週日的學習時間分開設定（存在 learningV2.budget.wk，舊版網站不認得 daily 的新欄位）。
+   wk 是 {sat, sun}：0 不學習（假日自由）、null 和平日一樣、30/60/90/120 分鐘；舊格式的一個數字代表兩天一樣。
+   daily.weekend 是 "free" 時（舊版網站也能設）兩天都不學習。
    wk 沒傳時問 dailyWkHook（網站在 main.js 設定：只對目前存檔的 daily 回答）；沒有就照平日時間。 */
 var dailyWkHook = null;
 var DAILY_WK_OPTS = [30, 60, 90, 120];
+function dailyWkOf(wk, date){
+  if (wk == null) return null;
+  var v = typeof wk === "object" ? wk[memParse(date).getDay() === 6 ? "sat" : "sun"] : wk;
+  return v === 0 || DAILY_WK_OPTS.indexOf(v) >= 0 ? v : null;
+}
 function dailyBudget(daily, date, wk){
   daily = daily || dailyBlank();
   if (wk === undefined) wk = typeof dailyWkHook === "function" ? dailyWkHook(daily) : null;
-  var r;
+  var r, wv = dcWeekend(date) ? dailyWkOf(wk, date) : null;
   if (daily.over && daily.over.hasOwnProperty(date)) r = {min:daily.over[date], free:false, set:true};
-  else if (dcWeekend(date) && daily.weekend === "free") r = {min:0, free:true};
-  else if (dcWeekend(date) && DAILY_WK_OPTS.indexOf(wk) >= 0) r = {min:wk, free:false, wk:true};
+  else if (dcWeekend(date) && (daily.weekend === "free" || wv === 0)) r = {min:0, free:true};
+  else if (wv) r = {min:wv, free:false, wk:true};
   else r = {min:daily.min, free:false};
   /* 行事曆：這天的時段、開始時間、緩衝。plan 是扣掉緩衝之後可以排課的分鐘數 */
   var buf = daily.bufOver && daily.bufOver.hasOwnProperty(date) ? daily.bufOver[date] : (daily.buf == null ? DAILY_BUF_DEFAULT : daily.buf);

@@ -10,7 +10,7 @@
 
    結構（ver 1）：
      ver          這個欄位的格式版本
-     budget       單一時間入口 {min, buf, wk}：wk 是假日（週六日）要學習時的分鐘數（30/60/90/120，null 照平日）；min 是 null（沿用 daily）或 0/10/30/60/75/90；buf 是 null（沿用 daily.buf）或 0–30。
+     budget       單一時間入口 {min, buf, wk}：wk 是週六、週日各自的學習時間 {sat, sun}（0 不學習、null 和平日一樣、30/60/90/120 分）；min 是 null（沿用 daily）或 0/10/30/60/75/90；buf 是 null（沿用 daily.buf）或 0–30。
                   10 分鐘是新的忙碌模式，舊的 daily 表達不了，所以存在這裡；daily 本身不動。
      resume       專注學習的接續點 {q, unit, step, attempts, hints, assisted, startedAt, at}，沒有就是 null。
                   草稿本身仍然在程式實作原本的 localStorage key，這裡不存程式碼。
@@ -43,13 +43,20 @@ function fq2RoadNorm(x){
   });
   return {date:x.date, fp:typeof x.fp === "string" ? x.fp.slice(0, 20) : "", keys:keys};
 }
+/* {sat, sun}：0 不學習、null 和平日一樣、30/60/90/120 分鐘；舊格式的一個數字（兩天一樣）轉成兩天各自的值 */
+function fq2WkNorm(x){
+  var ok = function(v){ v = v == null ? null : +v; return v === 0 || (typeof DAILY_WK_OPTS !== "undefined" && DAILY_WK_OPTS.indexOf(v) >= 0) ? v : null; };
+  if (x == null) return null;
+  if (!fq2Obj(x)){ var n = ok(x); return n == null ? null : {sat:n, sun:n}; }
+  return {sat:ok(x.sat), sun:ok(x.sun)};
+}
 function fq2BudgetNorm(x){
   var o = {min:null, buf:null};
   if (!fq2Obj(x)) return o;
   Object.keys(x).forEach(function(k){ if (k !== "min" && k !== "buf") o[k] = x[k]; });
   if (x.min != null && FQ2_BUDGET_MIN.indexOf(+x.min) >= 0) o.min = +x.min;
   if (x.buf != null && typeof DAILY_BUF_OPTS !== "undefined" && DAILY_BUF_OPTS.indexOf(+x.buf) >= 0) o.buf = +x.buf;
-  if (x.wk !== undefined) o.wk = typeof DAILY_WK_OPTS !== "undefined" && DAILY_WK_OPTS.indexOf(+x.wk) >= 0 ? +x.wk : null;   // 假日（週六日）要學習時的分鐘數；null 是照平日
+  if (x.wk !== undefined) o.wk = fq2WkNorm(x.wk);   // 週六、週日各自的學習時間
   return o;
 }
 function fq2ResumeNorm(x){
