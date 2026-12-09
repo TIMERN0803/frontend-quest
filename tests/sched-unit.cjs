@@ -338,7 +338,17 @@ console.log("\n[S13] 全程規劃：排到最後一個驗收日，每天依進�
     ok(X.dailyBudget(sw.daily, SATD, 120).min === 120 && X.dailyBudget(sw.daily, SATD).min === 75 && X.dailyBudget(Object.assign({}, sw.daily, {weekend:"free"}), SATD, 120).free, "行事曆也看得到假日的時間；選「不學習」時假日自由");
     sw.daily.over[SATD] = 0;
     ok(!X.fq2Roadmap(sw, E).days.some(d => d.date === SATD), "單獨某一天（行事曆設 0 分）優先：那天不排");
-    ok(X.fq2Normalize({budget:{wk:45}}).budget.wk === null && X.fq2Normalize({budget:{wk:60}}).budget.wk === 60 && !("wk" in X.fq2Normalize(undefined).budget), "假日分鐘數只接受 30／60／90／120；沒有設定時不多加欄位");
+    ok(X.fq2Normalize({budget:{wk:45}}).budget.wk === null && same(X.fq2Normalize({budget:{wk:60}}).budget.wk, {sat:60, sun:60}) && !("wk" in X.fq2Normalize(undefined).budget), "假日分鐘數只接受 30／60／90／120；舊格式（一個數字）轉成週六、週日各自的值；沒有設定時不多加欄位");
+    /* 週六、週日分開設定 */
+    const sp = fresh(); sp.daily.weekend = "plan";
+    sp.learningV2 = X.fq2Normalize({budget:{wk:{sat:120, sun:0}}});
+    ok(X.fq2DayBudget(sp, SATD).min === 120 && X.fq2DayBudget(sp, SUND).free && X.fq2DayBudget(sp, "2026-12-14").min === 75, "週六 120 分、週日不學習：各自照設定，平日不變");
+    const Rs = X.fq2Roadmap(sp, E);
+    ok(Rs.days.some(d => d.date === SATD) && !Rs.days.some(d => d.date === SUND), "全程規劃：週六排、週日不排");
+    sp.learningV2 = X.fq2Normalize({budget:{wk:{sat:null, sun:30}}});
+    ok(X.fq2DayBudget(sp, SATD).min === 75 && X.fq2DayBudget(sp, SUND).min === 30, "週六和平日一樣、週日 30 分");
+    ok(X.dailyBudget(Object.assign({}, sp.daily, {weekend:"free"}), SUND, {sat:null, sun:30}).free, "舊版網站把假日改成自由安排時，兩天都不學習");
+    ok(same(X.fq2Normalize({budget:{wk:{sat:"60", sun:7}}}).budget.wk, {sat:60, sun:null}), "不合法的值回到「和平日一樣」");
   }
 
   /* 每天只有 30 分鐘（新課 12 分鐘）：大單元拆成好幾天，不會卡住 */

@@ -938,3 +938,4 @@ table.co-table{min-width:680px}
 .road-ms li.bad-ink small{color:var(--red)}
 .road-days summary{cursor:pointer;font-weight:700;margin:6px 0}
 .road-days ul{margin:6px 0;padding-left:18px;display:grid;gap:4px;font-size:14px}
+.wk-day{margin:10px 0 4px;font-size:14px}
