@@ -338,3 +338,122 @@ function fq2PlanApply(plan, tmr, prop, at, autoKeys){
   planRevAdd(p, {at:at, d:date, op:"auto", t:add.map(function(it){ return it.t; }).join("、"), n:add.length});
   return {plan:p, tmr:tm, auto:autoOut, changed:true};
 }
+
+/* ---------- 全程規劃（到最後一個公司驗收日）＋每天滾動調整 ----------
+   今天由 fq2Propose／fq2PlanApply 負責；這裡排「明天以後」每一天的新課，直到必要任務都排完或到最後一個驗收日。
+   每次重排都從頭模擬，所以「每天檢視成果後滾動調整」就是：
+   - 已完成的任務拿掉；之前排了、還沒完成的任務（含進行中、卡關）優先接續；
+   - 接續時如果明天已經有一個重的單元（≥ 50 分鐘），就不再加第二個重的，往後一天延；
+   - 依前置順序：前置要在「更早的一天」排完才排下一個（前置 ≤ 20 分鐘可以同一天接著做），
+     路徑順序照新的七個能力階段（FQ2_ORDER），這就是學習曲線：先打底、再進階；
+   - 每天最多 3 個新項目，只用那天扣掉緩衝和複習後的新課時間（只差 10 分鐘以內、而且有緩衝時可以吃掉一點緩衝，免得拆出很零碎的尾巴）；
+     放不下的大單元剩 ≥ 15 分鐘（那天的新課時間本來就不到 15 分鐘時，用整天的時間）時拆成幾天；
+   - 你自己（或 AI 匯入）排在某一天的任務保留在那一天，佔用那天的時間，不重複排。
+   回傳 {from, end, days:[{date, items:[{id, kind, t, min, why, part}]}], ms:[{id, date, t, n, last, late, open}], unplaced:[{id, t, why}], total, fp} */
+var FQ2_ROAD = {maxItems:3, heavy:50, chain:20, horizon:120};
+function fq2Roadmap(s, env, opt){
+  env = fq2Env(env); s = fq2S(s); opt = opt || {};
+  var now = env.now, done = s.done || {}, idx = QUEST_INDEX_FQ2(), autoKeys = opt.autoKeys || {};
+  var lastMs = MILESTONES.reduce(function(a, m){ return m.date > a ? m.date : a; }, now);
+  var end = opt.end || lastMs, from = memAdd(now, 1);
+  if (memDiff(now, end) > FQ2_ROAD.horizon) end = memAdd(now, FQ2_ROAD.horizon);
+  var blocked = coTrainBlocked(MILESTONES, s.coTrain, env.isCompany);
+  var meta = function(id){ return fq2Meta(id); };
+  var title = function(id){ return idx[id] ? idx[id].q.t : id; };
+  var isDone = function(id){ if (done[id]) return true; var a = fq2AltOf(id); return !!(a && done[a]); };
+  /* 計畫裡已經有的：今天的全部、明天以後不是自動排的（你自己或 AI 排的） */
+  var fixed = {}, fixedDay = {}, carried = {};
+  (s.gpt ? s.gpt.days : []).forEach(function(d){
+    var auto = {}; (autoKeys[d.date] || []).forEach(function(k){ auto[k] = 1; });
+    d.items.forEach(function(it){
+      if (!it.id || it.moved || !idx[it.id] || isDone(it.id)) return;
+      if (d.date < now){ if (it.s === "todo" || it.s === "doing" || it.s === "stuck") carried[it.id] = 1; return; }
+      if (it.s === "done" || it.s === "rest" || it.s === "later") return;
+      if (d.date > now && auto[fq2ItemKey(it)] && it.s === "todo" && it.act == null) return;   // 上次自動排的：這次重排
+      if (!fixed[it.id] || d.date < fixed[it.id]) fixed[it.id] = d.date;
+      (fixedDay[d.date] = fixedDay[d.date] || []).push({id:it.id, min:it.min || meta(it.id).min});
+    });
+  });
+  var v2 = fq2V2(s);
+  if (v2 && v2.resume && v2.resume.q && idx[v2.resume.q] && !isDone(v2.resume.q)) carried[v2.resume.q] = 1;
+  /* 要排的：必要任務＋它們還沒完成的前置（含選修前置）；已完成、等待 Mentor 的不排 */
+  var want = {};
+  var need = function(id){ if (want[id] || isDone(id) || !idx[id]) return; want[id] = 1; meta(id).pre.forEach(need); };
+  Object.keys(QUEST_META_RAW).forEach(function(id){ if (meta(id).req) need(id); });
+  Object.keys(carried).forEach(need);
+  var ord = function(id){ return FQ2_Q[id] ? FQ2_Q[id].order : 900 + Object.keys(QUEST_META_RAW).indexOf(id); };
+  var queue = Object.keys(want).filter(function(id){ return !fixed[id]; }).sort(function(a, b){ return (carried[b] ? 1 : 0) - (carried[a] ? 1 : 0) || ord(a) - ord(b); });
+  var unplaced = [];
+  queue = queue.filter(function(id){ if (blocked[id]){ unplaced.push({id:id, t:title(id), why:"等待 Mentor 安排（" + blocked[id] + "）"}); return false; } return true; });
+  var at = {};   // 任務 id → 排完的那一天
+  Object.keys(fixed).forEach(function(id){ at[id] = fixed[id]; });
+  var preOk = function(id, date){
+    return meta(id).pre.every(function(p){
+      if (isDone(p)) return true;
+      var a = fq2AltOf(p), d = at[p] || (a ? at[a] : "");
+      if (!d) return false;
+      return d < date || (d === date && meta(p).min <= FQ2_ROAD.chain);
+    });
+  };
+  var days = [], cont = null, total = 0;
+  for (var date = from; date <= end && (queue.length || cont); date = memAdd(date, 1)){
+    var b = fq2DayBudget(s, date), cap = b.learn, items = [], heavy = 0;
+    (fixedDay[date] || []).forEach(function(f){ cap -= f.min; if (f.min >= FQ2_ROAD.heavy) heavy++; });
+    if (cap < FQ2_EST.minItem) continue;
+    if (cont){
+      var m1 = cont.left - cap < FQ2_EST.minItem ? cont.left : Math.min(cont.left, cap);   // 只剩幾分鐘的尾巴就一起做完
+      items.push({id:cont.id, kind:"resume", t:cont.t, min:m1, why:"接續前一天沒做完的部分（第 " + (cont.part + 1) + " 天）", part:cont.part + 1});
+      cap -= m1; heavy++;
+      if (cont.left > m1){ cont = {id:cont.id, t:cont.t, left:cont.left - m1, part:cont.part + 1}; }
+      else { at[cont.id] = date; cont = null; }
+    }
+    for (var qi = 0; !cont && qi < queue.length && cap >= FQ2_EST.minItem && items.length < FQ2_ROAD.maxItems; qi++){
+      var id = queue[qi], mn = meta(id).min, hv = mn >= FQ2_ROAD.heavy;
+      if (!preOk(id, date)) continue;
+      if (hv && heavy) continue;   // 一天最多一個重的單元：太重就延到下一天
+      var why = carried[id] ? "之前排了還沒完成：接續" : (FQ2_Q[id] ? fq2LevelName(FQ2_Q[id].level) + "：照前置順序" : "照前置順序");
+      if (mn <= cap + Math.min(10, b.buf)){ items.push({id:id, kind:carried[id] ? "resume" : "new", t:title(id), min:mn, why:why}); cap -= mn; at[id] = date; if (hv) heavy++; }
+      else if (cap >= Math.min(FQ2_EST.splitMin, b.learn) && !items.length){ items.push({id:id, kind:carried[id] ? "resume" : "new", t:title(id), min:cap, why:why + "（今天先做 " + cap + " 分鐘，隔天接續）", part:1}); cont = {id:id, t:title(id), left:mn - cap, part:1}; cap = 0; heavy++; }
+      else continue;
+      queue.splice(qi, 1); qi--;
+    }
+    if (items.length){ days.push({date:date, items:items}); items.forEach(function(it){ total += it.min; }); }
+  }
+  if (cont) queue.unshift(cont.id);
+  queue.forEach(function(id){ unplaced.push({id:id, t:title(id), why:"到 " + fq2Md(end) + " 前排不下：需要增加每天的時間" }); });
+  /* 各個公司驗收：必要任務最晚排到哪天 */
+  var ms = MILESTONES.filter(function(m){ return m.date >= now; }).map(function(m){
+    var ids = Object.keys(QUEST_META_RAW).filter(function(id){ return meta(id).req && meta(id).due === m.id; });
+    var open = ids.filter(function(id){ return !isDone(id); }), last = "", miss = 0;
+    open.forEach(function(id){ if (at[id]){ if (at[id] > last) last = at[id]; } else miss++; });
+    return {id:m.id, date:m.date, t:m.t, n:ids.length, open:open.length, last:last, miss:miss, late:miss > 0 || (!!last && last > m.date)};
+  });
+  var out = {from:from, end:end, days:days, ms:ms, unplaced:unplaced, total:total};
+  out.fp = fq2Hash(JSON.stringify([now, days.map(function(d){ return [d.date, d.items.map(function(i){ return [i.id, i.min]; })]; })]));
+  return out;
+}
+function fq2Md(d){ return +d.slice(5, 7) + "/" + d.slice(8); }
+function fq2LevelName(lid){ for (var i = 0; i < FQ2_LEVELS.length; i++) if (FQ2_LEVELS[i].id === lid) return FQ2_LEVELS[i].n || FQ2_LEVELS[i].name || lid; return lid; }
+
+/* 把全程規劃寫進計畫：每一天都用 fq2PlanApply 的規則（只換上次自動排、還沒開始的項目），
+   上次有自動排、這次不排的日子，自動排的未開始項目拿掉。修改紀錄只留一筆。
+   回傳 {plan, tmr, keys:{date:[key]}, changed, n}；keys 存在 learningV2.road.keys */
+function fq2RoadApply(plan, tmr, road, prevKeys, at){
+  prevKeys = prevKeys || {};
+  var p = plan, tm = tmr, keys = {}, changed = false, n = 0, by = {};
+  road.days.forEach(function(d){ by[d.date] = d; });
+  var dates = Object.keys(by).concat(Object.keys(prevKeys).filter(function(k){ return !by[k] && k >= road.from; })).sort();
+  var rev0 = p && Array.isArray(p.rev) ? p.rev.length : 0;
+  dates.forEach(function(date){
+    var d = by[date], prop = {date:date, review:null, items:d ? d.items : []};
+    var r = fq2PlanApply(p, tm, prop, at, prevKeys[date]);
+    if (r.changed){ p = r.plan; tm = r.tmr; changed = true; }
+    if (r.auto.length) keys[date] = r.auto;
+    if (d) n += d.items.length;
+  });
+  if (changed){
+    p.rev = (p.rev || []).slice((p.rev || []).length - rev0);
+    planRevAdd(p, {at:at, d:road.from, op:"auto", t:"全程規劃重排：" + road.days.length + " 天、" + n + " 項", n:n});
+  }
+  return {plan:p, tmr:tm, keys:keys, changed:changed, n:n};
+}

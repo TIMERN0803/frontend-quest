@@ -154,7 +154,7 @@ function schedWeekHTML(){
     '<div class="row sched-acts"><button class="btn sky small" data-act="gpt-open" data-tab="plan" data-start="' + memAdd(now, 1) + '">規劃明天</button><button class="btn small" data-act="rp-open">今日回報</button><button class="btn ghost small" data-act="gpt-open" data-tab="hist">歷史</button><button class="btn ghost small" data-act="gpt-open" data-tab="set">時間設定</button></div>' +
     (wk ? '<p class="hint">本週時間預算：可排 ' + wk.plan + ' 分 · 已安排 ' + wk.scheduled + ' 分 · 剩餘 ' + wk.remaining + ' 分 · 實際 ' + wk.actual + ' 分</p>' : "") +
     (typeof gptWeekHTML === "function" ? gptWeekHTML().replace(/<div class="row"><button class="btn small" data-act="gpt-tab"[\s\S]*$/, "").replace(/data-act="gpt-tab" data-tab="plan"/g, 'data-act="gpt-open" data-tab="plan"') : "") +
-    '</div>';
+    '</div>' + roadHTML();
   return html;
 }
 
@@ -546,10 +546,36 @@ function renderCpList(){
     }).join("")+'</ul>';
 }
 
+/* ---------- 自動排程開關（設定頁和時程頁共用） ---------- */
+function autoSchedOn(){ return !!(st.learningV2 && st.learningV2.auto === true); }
+function autoSchedHTML(){
+  var on = autoSchedOn();
+  return '<h3>自動排程</h3><p class="hint">開啟後，網站依你每天的時間、到期複習、前置順序和難度，把今天到最後一個驗收日的學習都排好；每天依實際完成狀況重排：沒做完的接續，隔天太重就往後延。你自己加的、已開始或有紀錄的項目都不會被換掉。</p>' +
+    '<div class="seg" role="group" aria-label="自動排程">' + [["on","開啟"],["off","關閉"]].map(function(x){ return '<button class="btn ghost small" data-act="v2-auto" data-v="' + x[0] + '" aria-pressed="' + ((x[0] === "on") === on) + '">' + x[1] + '</button>'; }).join("") + '</div>';
+}
+/* 時程頁：全程規劃的摘要（各個驗收來不來得及、接下來兩週排了什麼、排不下的） */
+function roadHTML(){
+  if (typeof fq2Roadmap !== "function") return "";
+  var html = '<div class="card panel sched-card road-card"><h3>全程規劃</h3>';
+  if (!autoSchedOn()) return html + '<p class="hint">目前只有你自己（或 AI）排的計畫。打開自動排程，網站會把到最後一個驗收日的學習都排好，並且每天依進度重排。</p><div class="row"><button class="btn sky small" data-act="v2-auto" data-v="on">開啟自動排程</button></div></div>';
+  var rd = st.learningV2.road, R = fq2Roadmap(st, fq2LiveEnv(), {autoKeys:rd && rd.keys ? rd.keys : {}}), now = today();
+  html += '<p class="hint">排到 ' + esc(md(R.days.length ? R.days[R.days.length - 1].date : now)) + '，共 ' + R.days.length + ' 天、' + R.total + ' 分鐘。每次有進度變化都會重排。</p>';
+  html += '<ul class="road-ms">' + R.ms.map(function(m){
+    var st2 = !m.open ? "必要任務都完成了" : m.miss ? m.miss + " 個任務排不進去" : (m.last > m.date ? "預計 " + md(m.last) + " 才排完，晚 " + memDiff(m.date, m.last) + " 天" : "預計 " + md(m.last) + " 排完，來得及");
+    return '<li class="' + (m.late ? "bad-ink" : "") + '"><b>' + esc(md(m.date)) + '</b> ' + esc(m.t) + '<small> · ' + (m.n ? st2 : "公司安排的項目，不排進個人學習") + '</small></li>';
+  }).join("") + '</ul>';
+  var soon = R.days.filter(function(d){ return memDiff(now, d.date) <= 14; });
+  if (soon.length) html += '<details class="road-days"><summary>接下來兩週</summary><ul>' + soon.map(function(d){
+    return '<li><b>' + esc(md(d.date)) + '</b> ' + d.items.map(function(it){ return esc(it.t) + '<span class="hint">（' + it.min + ' 分' + (it.part ? '，第 ' + it.part + ' 天' : "") + '）</span>'; }).join("、") + '</li>';
+  }).join("") + '</ul></details>';
+  if (R.unplaced.length) html += '<p class="hint bad-ink">排不進去：' + R.unplaced.slice(0, 6).map(function(u){ return esc(u.t) + "（" + esc(u.why) + "）"; }).join("、") + (R.unplaced.length > 6 ? " 等 " + R.unplaced.length + " 項" : "") + '</p>';
+  return html + '</div>';
+}
+
 /* ---------- 設定：每日學習時間（沿用學習規劃的同一組設定按鈕） ---------- */
 function renderBudgetSet(){
   var el = document.getElementById("budget-set"); if (!el || typeof gptSetHTML !== "function") return;
-  el.innerHTML = '<h2 class="set-h">每日學習時間</h2>' + gptSetHTML();
+  el.innerHTML = '<h2 class="set-h">每日學習時間</h2>' + autoSchedHTML() + gptSetHTML();
 }
 
 /* ---------- 我的成長 ---------- */

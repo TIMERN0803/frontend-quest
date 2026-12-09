@@ -283,5 +283,66 @@ ok(X.MS_INDEX.m3.date === "2026-12-29", "公司驗收日（m3）沒有被動到"
 s.learningV2 = X.fq2Normalize({checkpoints:{"fq2-cp-css":{date:"2026-12-01", confirmed:true}}});
 ok(/不代表公司驗收失敗/.test(X.fq2Checkpoints(s, env()).find(c => c.id === "fq2-cp-css").reasons.join("")), "已過階段目標日：說明只要重新評估，不代表公司驗收失敗");
 
+console.log("\n[S13] 全程規劃：排到最後一個驗收日，每天依進度滾動重排");
+{
+  const N = "2026-12-09";   // 星期三
+  const E = Object.assign({}, env(), {now:N});
+  let s0 = fresh();
+  let R = X.fq2Roadmap(s0, E);
+  const flat = []; R.days.forEach(d => d.items.forEach(it => flat.push(Object.assign({date:d.date}, it))));
+  const firstAt = {}, lastAt = {}; flat.forEach(it => { if (!firstAt[it.id]) firstAt[it.id] = it.date; lastAt[it.id] = it.date; });
+  ok(R.days.length > 20 && R.days[0].date === "2026-12-10" && R.days.every(d => d.date > N && d.date <= "2027-03-04"), "從明天排到最後一個驗收日（今天交給每日自動排程）");
+  ok(flat.every(it => X.fq2Meta(it.id).pre.every(p => !lastAt[p] || lastAt[p] < it.date || (lastAt[p] === it.date && X.fq2Meta(p).min <= 20))), "前置一定排在更早的一天（20 分鐘以內的前置可以同一天接著做）");
+  ok(R.days.every(d => d.items.filter(it => X.fq2Meta(it.id).min >= 50).length <= 1), "一天最多一個重的單元（≥ 50 分鐘）");
+  ok(R.days.every(d => { const b = X.fq2DayBudget(s0, d.date); return d.items.reduce((a, it) => a + it.min, 0) <= b.learn + Math.min(10, b.buf) && d.items.length <= 3; }), "每天不超過新課時間（最多吃掉 10 分鐘緩衝）、最多 3 項");
+  ok(R.days.every(d => !X.fq2DayBudget(s0, d.date).free), "假日自由安排：不排");
+  const req = Object.keys(X.QUEST_META_RAW).filter(id => X.fq2Meta(id).req);
+  ok(req.every(id => lastAt[id]) && R.unplaced.length === 0, "必要任務全部排進去（" + req.length + " 項）");
+  const m3 = R.ms.find(m => m.id === "m3");
+  ok(m3 && m3.n > 0 && m3.last && m3.late === (m3.last > m3.date), "各個公司驗收：算出必要任務最晚排到哪天、會不會超過驗收日");
+  const split = flat.filter(it => it.part);
+  ok(split.every(it => it.part === 1 || flat.some(o => o.id === it.id && o.part === it.part - 1 && o.date < it.date)), "放不下的大單元拆成連續幾天（第 1 天、第 2 天…）");
+
+  /* 滾動：昨天排了沒做完的，接續排在最前面 */
+  s0 = fresh(); s0.done = {d1:"2026-12-01", d2:"2026-12-01", d4:"2026-12-01"};
+  s0.gpt = Object.assign(X.planBlank(), {days:[{date:"2026-12-08", focus:"", co:[], items:[X.planItemNorm({id:"d5", t:"CSS", min:30, s:"todo"})]}]});
+  R = X.fq2Roadmap(s0, E);
+  ok(R.days[0].items[0].id === "d5" && R.days[0].items[0].kind === "resume", "昨天沒完成的項目：隔天優先接續");
+  s0.gpt.days[0].items[0] = X.planItemNorm({id:"c2", t:"重的", min:60, s:"doing"});
+  s0.gpt.days.push({date:"2026-12-10", focus:"", co:[], items:[X.planItemNorm({id:"c3", t:"自己排的重單元", min:60, s:"todo"})]});
+  s0.done = Object.assign(s0.done, {d5:"2026-12-02", c1:"2026-12-03", h2:"2026-12-03"});
+  R = X.fq2Roadmap(s0, E);
+  const c2 = R.days.find(d => d.items.some(it => it.id === "c2"));
+  ok(c2 && c2.date === "2026-12-11" && !R.days.some(d => d.items.some(it => it.id === "c3")), "隔天已經有重的單元（自己排的 c3）：沒做完的重單元延到後天；自己排的不重複排");
+  ok(!(R.days.find(d => d.date === "2026-12-10") || {items:[]}).items.some(it => X.fq2Meta(it.id).min >= 50), "自己排的項目佔用那天的時間和「重單元」名額");
+
+  /* 每天只有 30 分鐘（新課 12 分鐘）：大單元拆成好幾天，不會卡住 */
+  s0 = fresh(); s0.daily.min = 30;
+  R = X.fq2Roadmap(s0, E);
+  ok(R.days.length > 20 && R.days.slice(0, 10).every(d => d.items.reduce((a, it) => a + it.min, 0) <= 22), "每天時間很少時，大單元拆成好幾天接續，不會卡住");
+
+  /* 寫進計畫：同一份不重寫；完成任務後重排只換自動排、還沒開始的 */
+  s0 = fresh(); R = X.fq2Roadmap(s0, E);
+  let A = X.fq2RoadApply(null, null, R, {}, "2026-12-09T00:00:00Z");
+  ok(A.changed && R.days.every(d => X.planFind(A.plan, d.date).items.length === d.items.length) && A.plan.rev.length === 1, "寫進計畫：每一天都排好，修改紀錄只留一筆");
+  const A2 = X.fq2RoadApply(A.plan, null, R, A.keys, "2026-12-09T01:00:00Z");
+  ok(!A2.changed && A2.plan === A.plan, "同一份規劃套第二次：完全不變");
+  const s1 = fresh(); s1.gpt = clone(A.plan);
+  const d1 = R.days[1].date, started = X.planFind(s1.gpt, d1).items[0]; X.planSetStatus(started, "doing");
+  const man = X.planItemNorm({id:"", t:"自己加的待辦", min:10, s:"todo"}); X.planFind(s1.gpt, R.days[2].date).items.push(man);
+  s1.done = {d1:"2026-12-09", d2:"2026-12-09"};
+  const R2 = X.fq2Roadmap(s1, E, {autoKeys:A.keys});
+  const A3 = X.fq2RoadApply(s1.gpt, null, R2, A.keys, "2026-12-10T00:00:00Z");
+  const all3 = []; A3.plan.days.forEach(d => d.items.forEach(it => { if (it.s === "todo") all3.push(it.id); }));
+  ok(A3.changed && all3.indexOf("d1") < 0 && all3.indexOf("d2") < 0, "完成的任務重排後拿掉（不會留在後面的日子）");
+  ok(X.planFind(A3.plan, d1).items.some(it => it.s === "doing" && it.id === started.id) && X.planFind(A3.plan, R.days[2].date).items.some(it => it.t === "自己加的待辦"), "已開始的、自己加的項目保留在原位");
+  ok(A3.plan.days.every(d => { const ids = d.items.filter(it => it.id && !it.moved).map(it => it.id); return new Set(ids).size === ids.length; }), "同一天不會有重複的任務");
+
+  /* 存檔格式 */
+  const L3 = X.fq2Normalize({road:{date:N, fp:"x", keys:{"2026-12-10":["q:d1", 3], bad:["q:x"]}}});
+  ok(same(L3.road, {date:N, fp:"x", keys:{"2026-12-10":["q:d1"]}}) && X.fq2Normalize({road:{date:"no"}}).road === null && !("road" in X.fq2Normalize(undefined)), "learningV2.road 整理正確；沒有時不多加欄位");
+  if (B) ok(same(B.ctx.normalize(Object.assign(fresh(), {learningV2:L3})).learningV2.road, L3.road), "舊版網站讀到 learningV2.road 原樣保留");
+}
+
 console.log("\n" + (fails ? fails + " 項失敗（共 " + count + " 項）" : count + " 項，全部通過") + (skipped ? "；" + skipped + " 項未執行" : ""));
 process.exit(fails || skipped ? 1 : 0);

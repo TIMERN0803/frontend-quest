@@ -98,6 +98,23 @@ module.exports = async () => {
     const m30 = document.querySelector('#budget-set [data-act="daily-min"][data-v="30"]');
     m30.click(); await wait(10);
     ok(st.daily.min === 30 && document.querySelector('#budget-set [data-act="daily-min"][data-v="30"]').getAttribute("aria-pressed") === "true" && /30 分鐘/.test(document.getElementById("budget-pill").textContent), "在設定改每日時間，首頁跟著更新");
+    const aOn = document.querySelector('#budget-set [data-act="v2-auto"][data-v="on"]');
+    ok(!!aOn && aOn.getAttribute("aria-pressed") === "false", "設定有「自動排程」開關，預設關閉");
+    aOn.click(); await wait(20);
+    const fut = gptPlan() ? gptPlan().days.filter(d => d.date > t && d.items.length) : [];
+    ok(st.learningV2.auto === true && !!planFind(gptPlan(), t) && fut.length >= 10 && !!st.learningV2.road && Object.keys(st.learningV2.road.keys).length === fut.length, "打開自動排程：今天和之後每一天都排好（全程規劃）");
+    setView("plan"); await wait(10);
+    ok(!!document.querySelector("#sched-body .road-card .road-ms li") && !/開啟自動排程/.test(document.querySelector("#sched-body .road-card").textContent), "時程頁顯示全程規劃：各個驗收來不來得及");
+    const nd = fut[0], nid = nd.items.find(x => x.id && !st.done[x.id]);
+    if (nid){ const bS = stats(); st.done[nid.id] = t; commit(bS); }
+    ok(!nid || !gptPlan().days.some(d => d.date > t && d.items.some(x => x.id === nid.id && x.s === "todo")), "提早完成明天的任務：重排後不會留在之後的日子");
+    setView("menu");
+    const futN = gptPlan().days.filter(d => d.date > t && d.items.length).length;
+    document.querySelector('#budget-set [data-act="v2-auto"][data-v="off"]').click(); await wait(20);
+    ok(st.learningV2.auto === false && !st.learningV2.road && gptPlan().days.filter(d => d.date > t && d.items.length).length === futN, "關掉自動排程：不再自動更動，已排的項目保留");
+    setView("plan"); await wait(10);
+    ok(!!document.querySelector('#sched-body .road-card [data-act="v2-auto"][data-v="on"]'), "自動排程關著時，時程頁提供「開啟自動排程」");
+    setView("menu");
     ok(document.getElementById("sound-btn") && /關/.test(document.getElementById("sound-btn").textContent) && /關/.test(document.getElementById("music-btn").textContent), "8-bit 音效與背景音樂保留在設定，預設關閉");
     setView("world");
   } catch(e){ ok(false, "例外：" + e.message); }

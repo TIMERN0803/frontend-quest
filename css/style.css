@@ -931,3 +931,10 @@ table.co-table{min-width:680px}
 .menu-group{font-size:15px;color:var(--muted);margin:22px 0 10px}
 .menu-group:first-of-type{margin-top:4px}
 #view-map .stages{margin-bottom:18px}
+/* 全程規劃（時程頁） */
+.road-ms{list-style:none;margin:8px 0;padding:0;display:grid;gap:6px}
+.road-ms li{font-size:14px;overflow-wrap:anywhere}
+.road-ms small{color:var(--muted)}
+.road-ms li.bad-ink small{color:var(--red)}
+.road-days summary{cursor:pointer;font-weight:700;margin:6px 0}
+.road-days ul{margin:6px 0;padding-left:18px;display:grid;gap:4px;font-size:14px}

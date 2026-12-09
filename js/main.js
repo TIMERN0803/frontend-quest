@@ -13,10 +13,23 @@ function fq2AutoTick(){
   if (r.changed){ st.gpt = r.plan; st.tmr = r.tmr; }
   return true;
 }
+/* 全程規劃：自動排程開著時，明天到最後一個驗收日的每一天也排好；每次有進度變化就從頭重排（滾動調整）。
+   只換上次自動排、還沒開始的項目；你自己或 AI 排的、已開始的都保留。結果沒變（指紋相同）就不動。回傳有沒有改存檔 */
+function fq2RoadTick(){
+  if (typeof fq2Roadmap !== "function" || !st.learningV2 || st.learningV2.auto !== true) return false;
+  var now = today(), rd = st.learningV2.road, keys = rd && rd.keys ? rd.keys : {};
+  var R = fq2Roadmap(st, fq2LiveEnv(), {autoKeys:keys});
+  if (rd && rd.date === now && rd.fp === R.fp) return false;
+  var r = fq2RoadApply(st.gpt, st.tmr, R, keys, new Date().toISOString());
+  st.learningV2.road = {date:now, fp:R.fp, keys:r.keys};
+  if (r.changed){ st.gpt = r.plan; st.tmr = r.tmr; }
+  return true;
+}
 function commit(before){
   memSync(st, today());   // 新通過的小測驗加入複習排程、重算熟練度
   fq2AutoTick();
   if (typeof gptAutoSync === "function") gptAutoSync();   // 計畫項目依實際進度自動更新
+  fq2RoadTick();   // 全程規劃依最新進度滾動重排
   st.updatedAt = Date.now();
   saveLocal(); scheduleRemote();
   if (typeof coachSchedule === "function") coachSchedule();   // AI 教練快照（有開、有登入才會發布）
@@ -72,9 +85,18 @@ document.addEventListener("click", function(e){
   } else if (act === "region"){
     pathLevel = Math.max(0, Math.min(FQ2_LEVELS.length-1, pathLevelIdx() + (+el.getAttribute("data-d")))); renderStages(); renderAdventure();
     var rb = document.querySelector('#adv-head [data-d="'+el.getAttribute("data-d")+'"]'); if (rb && !rb.disabled) rb.focus();
+  } else if (act === "v2-auto"){
+    if (typeof fq2Normalize !== "function") return;
+    if (!st.learningV2) st.learningV2 = fq2Normalize(undefined);   // 2.0 之前的存檔還沒有這個欄位
+    var on = el.getAttribute("data-v") === "on";
+    if (st.learningV2.auto === on) return;
+    st.learningV2.auto = on;
+    if (!on){ st.learningV2.sched = null; st.learningV2.road = null; }   // 關掉後重新打開時，從頭判斷要排什麼
+    commit(before);
+    toast(on ? "已開啟自動排程：今天和到驗收前的每一天都排好了，每天會依進度重排" : "已關閉自動排程：計畫不再自動更動，已排的項目都保留");
   } else if (act === "budget-jump"){
     setView("menu");
-    var gs = document.querySelector('#budget-set [aria-pressed="true"]') || document.querySelector("#budget-set button"); if (gs) gs.focus();
+    var gs = document.querySelector('#budget-set [data-act="daily-min"][aria-pressed="true"]') || document.querySelector("#budget-set button"); if (gs) gs.focus();
   } else if (act === "me-ref"){
     /* 「我的」裡的參考資料：課程總表在時程 › 驗收的最下面，學習規則在設定的最下面 */
     var k = el.getAttribute("data-k");
@@ -363,7 +385,7 @@ function attachCloud(ref, okState){
 }
 
 sweepAutoComplete();
-if (memSync(st, today()) | fq2AutoTick() | gptAutoSync()) saveLocal();
+if (memSync(st, today()) | fq2AutoTick() | gptAutoSync() | fq2RoadTick()) saveLocal();
 render();
 if (saveBlocked) toast("本機存檔讀不出來，已暫停存檔（原始內容另外保留）。請到選單「存檔備份」還原");
 if (typeof coachInit === "function") coachInit();

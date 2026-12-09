@@ -17,6 +17,7 @@
      checkpoints  階段能力驗收 {id: {date, confirmed, hist:[{at, from, to, why}], challenge:{date, assisted}, bosses:{階段挑戰 key: date}}}（fq2-sched.js、fq2-flow.js）
      auto         自動排程是否寫進每日計畫（預設 false：只顯示建議，不改計畫）
      sched        自動排程上次寫進計畫的紀錄 {date, fp, auto:[項目 key]}：哪些未開始項目是自動排的，重排時只換這些
+     road         全程規劃（明天以後）上次寫進計畫的紀錄 {date, fp, keys:{日期:[項目 key]}}：每天重排時只換這些（fq2-sched.js 的 fq2Roadmap）
      indep        獨立挑戰的這一次 {任務id: {date, n, assisted, hints, by, passed, earned}}：看了提示或切去看課程，這次就不算獨立（fq2-flow.js）
      seen         專注學習裡看過課程的日期 {任務id: date}（略過診斷時判斷「觀念」那步做過了沒）
    不認得的欄位一律原樣保留；ver 比這版新的話整份原樣保留、不做任何修正（較新的網站寫的，交給它處理）。 */
@@ -33,6 +34,15 @@ function fq2SchedNorm(x){
   return {date:x.date, fp:typeof x.fp === "string" ? x.fp.slice(0, 20) : "", auto:(Array.isArray(x.auto) ? x.auto : []).filter(function(k){ return typeof k === "string" && k.length <= 100; }).slice(0, 20)};
 }
 
+function fq2RoadNorm(x){
+  if (!fq2Obj(x) || typeof x.date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(x.date)) return null;
+  var keys = {};
+  if (fq2Obj(x.keys)) Object.keys(x.keys).filter(function(d){ return /^\d{4}-\d{2}-\d{2}$/.test(d) && Array.isArray(x.keys[d]); }).sort().slice(-130).forEach(function(d){
+    var a = x.keys[d].filter(function(k){ return typeof k === "string" && k.length <= 100; }).slice(0, 20);
+    if (a.length) keys[d] = a;
+  });
+  return {date:x.date, fp:typeof x.fp === "string" ? x.fp.slice(0, 20) : "", keys:keys};
+}
 function fq2BudgetNorm(x){
   var o = {min:null, buf:null};
   if (!fq2Obj(x)) return o;
@@ -67,6 +77,7 @@ function fq2Normalize(x){
   o.checkpoints = fq2Obj(x.checkpoints) ? x.checkpoints : {};
   o.auto = x.auto === true;
   o.sched = fq2SchedNorm(x.sched);
+  if (x.road !== undefined) o.road = fq2RoadNorm(x.road);
   if (typeof fq2IndepNorm === "function"){ o.indep = fq2IndepNorm(x.indep); o.seen = fq2SeenNorm(x.seen); }   // Gate 3：獨立挑戰的輔助紀錄、看過的課程（fq2-flow.js）
   return o;
 }
