@@ -115,6 +115,14 @@ module.exports = async () => {
     setView("plan"); await wait(10);
     ok(!!document.querySelector('#sched-body .road-card [data-act="v2-auto"][data-v="on"]'), "自動排程關著時，時程頁提供「開啟自動排程」");
     setView("menu");
+    const wk90 = document.querySelector('#budget-set [data-act="v2-weekend"][data-v="90"]');
+    ok(!!wk90 && document.querySelector('#budget-set [data-act="v2-weekend"][data-v="free"]').getAttribute("aria-pressed") === "true", "設定有「假日（週六、週日）」：預設不學習");
+    wk90.click(); await wait(10);
+    const sat = [1,2,3,4,5,6,7].map(k => memAdd(t, k)).find(d => [0,6].indexOf(memParse(d).getDay()) >= 0);
+    ok(st.daily.weekend === "plan" && st.learningV2.budget.wk === 90 && dailyBudget(st.daily, sat).min === 90 && document.querySelector('#budget-set [data-act="v2-weekend"][data-v="90"]').getAttribute("aria-pressed") === "true", "選假日 90 分：週六日每天 90 分（行事曆也一樣）");
+    document.querySelector('#budget-set [data-act="v2-weekend"][data-v="free"]').click(); await wait(10);
+    ok(st.daily.weekend === "free" && dailyBudget(st.daily, sat).free, "改回假日不學習");
+    setView("menu");
     ok(document.getElementById("sound-btn") && /關/.test(document.getElementById("sound-btn").textContent) && /關/.test(document.getElementById("music-btn").textContent), "8-bit 音效與背景音樂保留在設定，預設關閉");
     setView("world");
   } catch(e){ ok(false, "例外：" + e.message); }

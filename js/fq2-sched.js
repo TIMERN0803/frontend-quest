@@ -63,10 +63,12 @@ function fq2Split(min, buf){
 }
 function fq2DayBudget(s, date){
   s = fq2S(s);
-  var b = dailyBudget(s.daily, date), v2 = fq2V2(s), bud = v2 && v2.budget ? v2.budget : {};
+  var v2 = fq2V2(s), bud = v2 && v2.budget ? v2.budget : {};
+  var b = dailyBudget(s.daily, date, bud.wk != null ? +bud.wk : null);
   var dayBuf = s.daily && s.daily.bufOver && s.daily.bufOver.hasOwnProperty(date);
   var min = b.min, src = b.set ? "over" : b.free ? "free" : "daily";
-  if (!b.set && !b.free && bud.min != null){ min = bud.min; src = "v2"; }
+  if (b.wk) src = "wk";   // 假日另外設定的時間
+  else if (!b.set && !b.free && bud.min != null){ min = bud.min; src = "v2"; }
   var buf = dayBuf ? b.buf : (bud.buf != null ? bud.buf : (s.daily && s.daily.buf != null ? s.daily.buf : DAILY_BUF_DEFAULT));
   var o = fq2Split(min, buf);
   o.free = !!b.free; o.busy = min === 10; o.src = src; o.date = date;
@@ -349,7 +351,9 @@ function fq2PlanApply(plan, tmr, prop, at, autoKeys){
    - 每天最多 3 個新項目，只用那天扣掉緩衝和複習後的新課時間（只差 10 分鐘以內、而且有緩衝時可以吃掉一點緩衝，免得拆出很零碎的尾巴）；
      放不下的大單元剩 ≥ 15 分鐘（那天的新課時間本來就不到 15 分鐘時，用整天的時間）時拆成幾天；
    - 你自己（或 AI 匯入）排在某一天的任務保留在那一天，佔用那天的時間，不重複排。
-   回傳 {from, end, days:[{date, items:[{id, kind, t, min, why, part}]}], ms:[{id, date, t, n, last, late, open}], unplaced:[{id, t, why}], total, fp} */
+   - 每天的時間：有到期複習的日子先保留複習時間並排一筆「到期複習」，沒有的日子複習時間還給新課（跟今天的規則一樣），
+     所以「已安排」會等於那天扣掉緩衝後可以排的時間。
+   回傳 {from, end, days:[{date, review:{n, min}|null, items:[{id, kind, t, min, why, part}]}], ms:[{id, date, t, n, last, late, open}], unplaced:[{id, t, why}], total, fp} */
 var FQ2_ROAD = {maxItems:3, heavy:50, chain:20, horizon:120};
 function fq2Roadmap(s, env, opt){
   env = fq2Env(env); s = fq2S(s); opt = opt || {};
@@ -395,9 +399,18 @@ function fq2Roadmap(s, env, opt){
       return d < date || (d === date && meta(p).min <= FQ2_ROAD.chain);
     });
   };
+  /* 那天會不會有到期複習：記憶殿堂已經排在那天的，加上前面排的新課（有小測驗的）照第 1、3、7、14 天會回來複習。
+     有的話保留複習時間、排一筆「到期複習」；沒有的話照 Gate 2 規則把複習的時間還給新課。 */
+  var memDays = {}, learnedOn = {};
+  Object.keys((s.mem && s.mem.items) || {}).forEach(function(k){ var d = s.mem.items[k].nextReviewAt; if (typeof d === "string") memDays[d < from ? from : d] = (memDays[d < from ? from : d] || 0) + 1; });
+  var reviewOn = function(date){
+    var n = memDays[date] || 0;
+    [1, 3, 7, 14].forEach(function(k){ n += learnedOn[memAdd(date, -k)] || 0; });
+    return n;
+  };
   var days = [], cont = null, total = 0;
   for (var date = from; date <= end && (queue.length || cont); date = memAdd(date, 1)){
-    var b = fq2DayBudget(s, date), cap = b.learn, items = [], heavy = 0;
+    var b = fq2DayBudget(s, date), rvN = b.review > 0 ? reviewOn(date) : 0, cap = rvN ? b.learn : b.learn + b.review, items = [], heavy = 0;
     (fixedDay[date] || []).forEach(function(f){ cap -= f.min; if (f.min >= FQ2_ROAD.heavy) heavy++; });
     if (cap < FQ2_EST.minItem) continue;
     if (cont){
@@ -417,7 +430,11 @@ function fq2Roadmap(s, env, opt){
       else continue;
       queue.splice(qi, 1); qi--;
     }
-    if (items.length){ days.push({date:date, items:items}); items.forEach(function(it){ total += it.min; }); }
+    items.forEach(function(it){ if (it.kind === "new" && env.hasQuiz(it.id)) learnedOn[date] = (learnedOn[date] || 0) + 1; });
+    if (items.length){
+      var rv = rvN ? {n:Math.min(rvN, FQ2_REVIEW_ITEMS.hasOwnProperty(b.min) ? FQ2_REVIEW_ITEMS[b.min] : 10), min:b.review} : null;
+      days.push({date:date, review:rv, items:items}); items.forEach(function(it){ total += it.min; });
+    }
   }
   if (cont) queue.unshift(cont.id);
   queue.forEach(function(id){ unplaced.push({id:id, t:title(id), why:"到 " + fq2Md(end) + " 前排不下：需要增加每天的時間" }); });
@@ -429,7 +446,7 @@ function fq2Roadmap(s, env, opt){
     return {id:m.id, date:m.date, t:m.t, n:ids.length, open:open.length, last:last, miss:miss, late:miss > 0 || (!!last && last > m.date)};
   });
   var out = {from:from, end:end, days:days, ms:ms, unplaced:unplaced, total:total};
-  out.fp = fq2Hash(JSON.stringify([now, days.map(function(d){ return [d.date, d.items.map(function(i){ return [i.id, i.min]; })]; })]));
+  out.fp = fq2Hash(JSON.stringify([now, days.map(function(d){ return [d.date, d.review ? d.review.min : 0, d.items.map(function(i){ return [i.id, i.min]; })]; })]));
   return out;
 }
 function fq2Md(d){ return +d.slice(5, 7) + "/" + d.slice(8); }
@@ -445,11 +462,11 @@ function fq2RoadApply(plan, tmr, road, prevKeys, at){
   var dates = Object.keys(by).concat(Object.keys(prevKeys).filter(function(k){ return !by[k] && k >= road.from; })).sort();
   var rev0 = p && Array.isArray(p.rev) ? p.rev.length : 0;
   dates.forEach(function(date){
-    var d = by[date], prop = {date:date, review:null, items:d ? d.items : []};
+    var d = by[date], prop = {date:date, review:d && d.review ? d.review : null, items:d ? d.items : []};
     var r = fq2PlanApply(p, tm, prop, at, prevKeys[date]);
     if (r.changed){ p = r.plan; tm = r.tmr; changed = true; }
     if (r.auto.length) keys[date] = r.auto;
-    if (d) n += d.items.length;
+    if (d) n += d.items.length + (d.review ? 1 : 0);
   });
   if (changed){
     p.rev = (p.rev || []).slice((p.rev || []).length - rev0);

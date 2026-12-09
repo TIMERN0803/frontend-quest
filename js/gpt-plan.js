@@ -464,6 +464,14 @@ function gptHistHTML(){
   if (g) html += '<div class="row"><button class="linkbtn" data-act="gpt-clear">刪除所有計畫（會先自動備份）</button></div>';
   return html;
 }
+/* 假日（週六、週日）要不要學習、學多久：設定頁和時程頁的全程規劃共用。單一天（例如放假日）到行事曆點那一天調整 */
+function weekendCur(){ var wk = st.learningV2 && st.learningV2.budget ? st.learningV2.budget.wk : null; return st.daily.weekend === "free" ? "free" : (DAILY_WK_OPTS.indexOf(wk) >= 0 ? String(wk) : "same"); }
+function weekendSetHTML(){
+  var cur = weekendCur();
+  return '<h3>假日（週六、週日）</h3><p class="hint">選擇假日要不要學習。要學習的話，自動排程會把假日也排進進度。單獨某一天（例如放假或有事）到「行事曆」點那一天調整。</p>' +
+    '<div class="seg" role="group" aria-label="假日學習">' + [["free","不學習"],["same","和平日一樣（" + st.daily.min + " 分）"]].concat(DAILY_WK_OPTS.map(function(n){ return [String(n), n + " 分"]; })).map(function(x){
+      return '<button class="btn ghost small" data-act="v2-weekend" data-v="' + x[0] + '" aria-pressed="' + (cur === x[0]) + '">' + x[1] + '</button>'; }).join("") + '</div>';
+}
 function gptSetHTML(){
   var D = st.daily, mode = MEM_MODES[(st.mem.settings && st.mem.settings.mode) || "60"] || MEM_MODES["60"];
   var seg = function(act, list, cur){ return '<div class="seg" role="group">' + list.map(function(x){ return '<button class="btn ghost small" data-act="' + act + '" data-v="' + x[0] + '" aria-pressed="' + (String(cur) === String(x[0])) + '">' + x[1] + '</button>'; }).join("") + '</div>'; };
@@ -473,7 +481,7 @@ function gptSetHTML(){
     seg("daily-buf", DAILY_BUF_OPTS.map(function(n){ return [n, n + " 分"]; }), D.buf) +
     '<h3>主要時段</h3>' + seg("daily-slot", Object.keys(DAILY_SLOTS).map(function(k){ return [k, DAILY_SLOTS[k]]; }), D.slot) +
     '<p class="hint">晚上主要留給健身與休息，下班後只排短的、彈性的項目。</p>' +
-    '<h3>假日</h3>' + seg("daily-weekend", [["free","自由安排（不強制）"],["plan","照平日時間排"]], D.weekend) +
+    weekendSetHTML() +
     '<h3>記憶殿堂的複習模式</h3><p class="hint">跟學習時間分開設定。目前是「' + esc(mode.n) + '」，到期複習每天約 ' + mode.review + ' 分鐘，規劃時會算進 B 軌時間。</p>' +
     '<div class="row"><button class="btn ghost small" data-act="gpt-to-mem">到記憶殿堂調整</button></div>';
 }

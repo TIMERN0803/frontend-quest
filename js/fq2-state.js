@@ -10,7 +10,7 @@
 
    結構（ver 1）：
      ver          這個欄位的格式版本
-     budget       單一時間入口 {min, buf}：min 是 null（沿用 daily）或 0/10/30/60/75/90；buf 是 null（沿用 daily.buf）或 0–30。
+     budget       單一時間入口 {min, buf, wk}：wk 是假日（週六日）要學習時的分鐘數（30/60/90/120，null 照平日）；min 是 null（沿用 daily）或 0/10/30/60/75/90；buf 是 null（沿用 daily.buf）或 0–30。
                   10 分鐘是新的忙碌模式，舊的 daily 表達不了，所以存在這裡；daily 本身不動。
      resume       專注學習的接續點 {q, unit, step, attempts, hints, assisted, startedAt, at}，沒有就是 null。
                   草稿本身仍然在程式實作原本的 localStorage key，這裡不存程式碼。
@@ -49,6 +49,7 @@ function fq2BudgetNorm(x){
   Object.keys(x).forEach(function(k){ if (k !== "min" && k !== "buf") o[k] = x[k]; });
   if (x.min != null && FQ2_BUDGET_MIN.indexOf(+x.min) >= 0) o.min = +x.min;
   if (x.buf != null && typeof DAILY_BUF_OPTS !== "undefined" && DAILY_BUF_OPTS.indexOf(+x.buf) >= 0) o.buf = +x.buf;
+  if (x.wk !== undefined) o.wk = typeof DAILY_WK_OPTS !== "undefined" && DAILY_WK_OPTS.indexOf(+x.wk) >= 0 ? +x.wk : null;   // 假日（週六日）要學習時的分鐘數；null 是照平日
   return o;
 }
 function fq2ResumeNorm(x){

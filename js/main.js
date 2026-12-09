@@ -13,6 +13,8 @@ function fq2AutoTick(){
   if (r.changed){ st.gpt = r.plan; st.tmr = r.tmr; }
   return true;
 }
+/* 假日另外設定的分鐘數只屬於目前的存檔（行事曆、統計用 dailyBudget 時才看得到） */
+dailyWkHook = function(daily){ var b = typeof st !== "undefined" && st && daily === st.daily && st.learningV2 && st.learningV2.budget; return b && b.wk != null ? +b.wk : null; };
 /* 全程規劃：自動排程開著時，明天到最後一個驗收日的每一天也排好；每次有進度變化就從頭重排（滾動調整）。
    只換上次自動排、還沒開始的項目；你自己或 AI 排的、已開始的都保留。結果沒變（指紋相同）就不動。回傳有沒有改存檔 */
 function fq2RoadTick(){
@@ -94,6 +96,14 @@ document.addEventListener("click", function(e){
     if (!on){ st.learningV2.sched = null; st.learningV2.road = null; }   // 關掉後重新打開時，從頭判斷要排什麼
     commit(before);
     toast(on ? "已開啟自動排程：今天和到驗收前的每一天都排好了，每天會依進度重排" : "已關閉自動排程：計畫不再自動更動，已排的項目都保留");
+  } else if (act === "v2-weekend"){
+    if (typeof fq2Normalize !== "function") return;
+    var wv = el.getAttribute("data-v"), wn = +wv;
+    if (!st.learningV2) st.learningV2 = fq2Normalize(undefined);
+    st.daily.weekend = wv === "free" ? "free" : "plan";   // 舊版網站看得懂：要學習就是「照平日時間排」
+    st.learningV2.budget = Object.assign({}, st.learningV2.budget, {wk:DAILY_WK_OPTS.indexOf(wn) >= 0 ? wn : null});
+    commit(before);
+    toast(wv === "free" ? "假日不排學習" : "假日每天學習 " + (DAILY_WK_OPTS.indexOf(wn) >= 0 ? wn : st.daily.min) + " 分鐘" + (autoSchedOn() ? "，已經重新排好" : ""));
   } else if (act === "budget-jump"){
     setView("menu");
     var gs = document.querySelector('#budget-set [data-act="daily-min"][aria-pressed="true"]') || document.querySelector("#budget-set button"); if (gs) gs.focus();

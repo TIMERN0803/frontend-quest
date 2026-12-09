@@ -558,6 +558,7 @@ function roadHTML(){
   if (typeof fq2Roadmap !== "function") return "";
   var html = '<div class="card panel sched-card road-card"><h3>全程規劃</h3>';
   if (!autoSchedOn()) return html + '<p class="hint">目前只有你自己（或 AI）排的計畫。打開自動排程，網站會把到最後一個驗收日的學習都排好，並且每天依進度重排。</p><div class="row"><button class="btn sky small" data-act="v2-auto" data-v="on">開啟自動排程</button></div></div>';
+  html += weekendSetHTML().replace('<h3>', '<h4 class="gpt-h">').replace('</h3>', '</h4>');
   var rd = st.learningV2.road, R = fq2Roadmap(st, fq2LiveEnv(), {autoKeys:rd && rd.keys ? rd.keys : {}}), now = today();
   html += '<p class="hint">排到 ' + esc(md(R.days.length ? R.days[R.days.length - 1].date : now)) + '，共 ' + R.days.length + ' 天、' + R.total + ' 分鐘。每次有進度變化都會重排。</p>';
   html += '<ul class="road-ms">' + R.ms.map(function(m){
@@ -566,7 +567,7 @@ function roadHTML(){
   }).join("") + '</ul>';
   var soon = R.days.filter(function(d){ return memDiff(now, d.date) <= 14; });
   if (soon.length) html += '<details class="road-days"><summary>接下來兩週</summary><ul>' + soon.map(function(d){
-    return '<li><b>' + esc(md(d.date)) + '</b> ' + d.items.map(function(it){ return esc(it.t) + '<span class="hint">（' + it.min + ' 分' + (it.part ? '，第 ' + it.part + ' 天' : "") + '）</span>'; }).join("、") + '</li>';
+    return '<li><b>' + esc(md(d.date)) + '</b> ' + (d.review ? '複習<span class="hint">（' + d.review.min + ' 分）</span>、' : "") + d.items.map(function(it){ return esc(it.t) + '<span class="hint">（' + it.min + ' 分' + (it.part ? '，第 ' + it.part + ' 天' : "") + '）</span>'; }).join("、") + '</li>';
   }).join("") + '</ul></details>';
   if (R.unplaced.length) html += '<p class="hint bad-ink">排不進去：' + R.unplaced.slice(0, 6).map(function(u){ return esc(u.t) + "（" + esc(u.why) + "）"; }).join("、") + (R.unplaced.length > 6 ? " 等 " + R.unplaced.length + " 項" : "") + '</p>';
   return html + '</div>';
