@@ -73,11 +73,17 @@ function dailyNormalize(x){
 }
 function dcWeekend(date){ var w = memParse(date).getDay(); return w === 0 || w === 6; }
 /* 那一天 B 軌可以用的分鐘數。free：假日自由安排，不排必做的課 */
-function dailyBudget(daily, date){
+/* 假日（週六、週日）要學習時的分鐘數另外設定（存在 learningV2.budget.wk，舊版網站不認得 daily 的新欄位）。
+   wk 沒傳時問 dailyWkHook（網站在 main.js 設定：只對目前存檔的 daily 回答）；沒有就照平日時間。 */
+var dailyWkHook = null;
+var DAILY_WK_OPTS = [30, 60, 90, 120];
+function dailyBudget(daily, date, wk){
   daily = daily || dailyBlank();
+  if (wk === undefined) wk = typeof dailyWkHook === "function" ? dailyWkHook(daily) : null;
   var r;
   if (daily.over && daily.over.hasOwnProperty(date)) r = {min:daily.over[date], free:false, set:true};
   else if (dcWeekend(date) && daily.weekend === "free") r = {min:0, free:true};
+  else if (dcWeekend(date) && DAILY_WK_OPTS.indexOf(wk) >= 0) r = {min:wk, free:false, wk:true};
   else r = {min:daily.min, free:false};
   /* 行事曆：這天的時段、開始時間、緩衝。plan 是扣掉緩衝之後可以排課的分鐘數 */
   var buf = daily.bufOver && daily.bufOver.hasOwnProperty(date) ? daily.bufOver[date] : (daily.buf == null ? DAILY_BUF_DEFAULT : daily.buf);

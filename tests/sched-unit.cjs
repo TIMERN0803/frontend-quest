@@ -325,6 +325,22 @@ console.log("\n[S13] 全程規劃：排到最後一個驗收日，每天依進�
   ok(c2 && c2.date === "2026-12-11" && !R.days.some(d => d.items.some(it => it.id === "c3")), "隔天已經有重的單元（自己排的 c3）：沒做完的重單元延到後天；自己排的不重複排");
   ok(!(R.days.find(d => d.date === "2026-12-10") || {items:[]}).items.some(it => X.fq2Meta(it.id).min >= 50), "自己排的項目佔用那天的時間和「重單元」名額");
 
+  /* 假日：不學習／和平日一樣／另外設定分鐘數 */
+  {
+    const SATD = "2026-12-12", SUND = "2026-12-13";
+    const sw = fresh(); sw.daily.weekend = "plan";
+    let Rw = X.fq2Roadmap(sw, E);
+    ok(Rw.days.some(d => d.date === SATD) && X.fq2DayBudget(sw, SATD).min === sw.daily.min, "假日和平日一樣：週六日也排進度，時間照平日");
+    sw.learningV2 = X.fq2Normalize({budget:{wk:120}});
+    Rw = X.fq2Roadmap(sw, E);
+    const sat = Rw.days.find(d => d.date === SATD), b = X.fq2DayBudget(sw, SUND);
+    ok(b.min === 120 && b.src === "wk" && X.fq2DayBudget(sw, NOW).min === 75 && sat && sat.items.reduce((a, it) => a + it.min, 0) + (sat.review ? sat.review.min : 0) > 75, "假日另外設定 120 分：只有週六日用 120 分，平日不變");
+    ok(X.dailyBudget(sw.daily, SATD, 120).min === 120 && X.dailyBudget(sw.daily, SATD).min === 75 && X.dailyBudget(Object.assign({}, sw.daily, {weekend:"free"}), SATD, 120).free, "行事曆也看得到假日的時間；選「不學習」時假日自由");
+    sw.daily.over[SATD] = 0;
+    ok(!X.fq2Roadmap(sw, E).days.some(d => d.date === SATD), "單獨某一天（行事曆設 0 分）優先：那天不排");
+    ok(X.fq2Normalize({budget:{wk:45}}).budget.wk === null && X.fq2Normalize({budget:{wk:60}}).budget.wk === 60 && !("wk" in X.fq2Normalize(undefined).budget), "假日分鐘數只接受 30／60／90／120；沒有設定時不多加欄位");
+  }
+
   /* 每天只有 30 分鐘（新課 12 分鐘）：大單元拆成好幾天，不會卡住 */
   s0 = fresh(); s0.daily.min = 30;
   R = X.fq2Roadmap(s0, E);
