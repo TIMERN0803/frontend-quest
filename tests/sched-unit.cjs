@@ -294,7 +294,16 @@ console.log("\n[S13] 全程規劃：排到最後一個驗收日，每天依進�
   ok(R.days.length > 20 && R.days[0].date === "2026-12-10" && R.days.every(d => d.date > N && d.date <= "2027-03-04"), "從明天排到最後一個驗收日（今天交給每日自動排程）");
   ok(flat.every(it => X.fq2Meta(it.id).pre.every(p => !lastAt[p] || lastAt[p] < it.date || (lastAt[p] === it.date && X.fq2Meta(p).min <= 20))), "前置一定排在更早的一天（20 分鐘以內的前置可以同一天接著做）");
   ok(R.days.every(d => d.items.filter(it => X.fq2Meta(it.id).min >= 50).length <= 1), "一天最多一個重的單元（≥ 50 分鐘）");
-  ok(R.days.every(d => { const b = X.fq2DayBudget(s0, d.date); return d.items.reduce((a, it) => a + it.min, 0) <= b.learn + Math.min(10, b.buf) && d.items.length <= 3; }), "每天不超過新課時間（最多吃掉 10 分鐘緩衝）、最多 3 項");
+  ok(R.days.every(d => { const b = X.fq2DayBudget(s0, d.date); return d.items.reduce((a, it) => a + it.min, 0) <= b.learn + (d.review ? 0 : b.review) + Math.min(10, b.buf) && d.items.length <= 3; }), "每天不超過新課時間（最多吃掉 10 分鐘緩衝）、最多 3 項");
+  ok(R.days.every(d => !d.review || d.review.min === X.fq2DayBudget(s0, d.date).review) && R.days.some(d => d.review) && R.days.some(d => !d.review), "有到期複習的日子保留複習時間；沒有的日子複習時間還給新課");
+  {
+    const s30 = fresh(); s30.daily.min = 30; s30.daily.buf = 10;
+    const R30 = X.fq2Roadmap(s30, E);
+    ok(R30.days.slice(0, 10).every(d => { const used = d.items.reduce((a, it) => a + it.min, 0) + (d.review ? d.review.min : 0); return used >= 15 && used <= 30; }), "每天 30 分鐘、緩衝 10 分：新課＋複習排滿約 20 分（不會只排 12 分）");
+    const s2 = fresh(); s2.mem = X.memBlank(); const it = X.memNewItem("d1", "2026-12-08"); it.nextReviewAt = "2026-12-10"; s2.mem.items.d1 = it;
+    const R2 = X.fq2Roadmap(s2, E), A0 = X.fq2RoadApply(null, null, R2, {}, "t");
+    ok(R2.days[0].date === "2026-12-10" && R2.days[0].review && X.planFind(A0.plan, "2026-12-10").items[0].k === "review", "記憶殿堂排在那天的複習：計畫裡多一筆「到期複習」");
+  }
   ok(R.days.every(d => !X.fq2DayBudget(s0, d.date).free), "假日自由安排：不排");
   const req = Object.keys(X.QUEST_META_RAW).filter(id => X.fq2Meta(id).req);
   ok(req.every(id => lastAt[id]) && R.unplaced.length === 0, "必要任務全部排進去（" + req.length + " 項）");
@@ -319,12 +328,12 @@ console.log("\n[S13] 全程規劃：排到最後一個驗收日，每天依進�
   /* 每天只有 30 分鐘（新課 12 分鐘）：大單元拆成好幾天，不會卡住 */
   s0 = fresh(); s0.daily.min = 30;
   R = X.fq2Roadmap(s0, E);
-  ok(R.days.length > 20 && R.days.slice(0, 10).every(d => d.items.reduce((a, it) => a + it.min, 0) <= 22), "每天時間很少時，大單元拆成好幾天接續，不會卡住");
+  ok(R.days.length > 20 && R.days.slice(0, 10).every(d => d.items.reduce((a, it) => a + it.min, 0) <= 30), "每天時間很少時，大單元拆成好幾天接續，不會卡住");
 
   /* 寫進計畫：同一份不重寫；完成任務後重排只換自動排、還沒開始的 */
   s0 = fresh(); R = X.fq2Roadmap(s0, E);
   let A = X.fq2RoadApply(null, null, R, {}, "2026-12-09T00:00:00Z");
-  ok(A.changed && R.days.every(d => X.planFind(A.plan, d.date).items.length === d.items.length) && A.plan.rev.length === 1, "寫進計畫：每一天都排好，修改紀錄只留一筆");
+  ok(A.changed && R.days.every(d => X.planFind(A.plan, d.date).items.length === d.items.length + (d.review ? 1 : 0)) && A.plan.rev.length === 1, "寫進計畫：每一天都排好，修改紀錄只留一筆");
   const A2 = X.fq2RoadApply(A.plan, null, R, A.keys, "2026-12-09T01:00:00Z");
   ok(!A2.changed && A2.plan === A.plan, "同一份規劃套第二次：完全不變");
   const s1 = fresh(); s1.gpt = clone(A.plan);

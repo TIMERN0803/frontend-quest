@@ -566,7 +566,7 @@ function roadHTML(){
   }).join("") + '</ul>';
   var soon = R.days.filter(function(d){ return memDiff(now, d.date) <= 14; });
   if (soon.length) html += '<details class="road-days"><summary>接下來兩週</summary><ul>' + soon.map(function(d){
-    return '<li><b>' + esc(md(d.date)) + '</b> ' + d.items.map(function(it){ return esc(it.t) + '<span class="hint">（' + it.min + ' 分' + (it.part ? '，第 ' + it.part + ' 天' : "") + '）</span>'; }).join("、") + '</li>';
+    return '<li><b>' + esc(md(d.date)) + '</b> ' + (d.review ? '複習<span class="hint">（' + d.review.min + ' 分）</span>、' : "") + d.items.map(function(it){ return esc(it.t) + '<span class="hint">（' + it.min + ' 分' + (it.part ? '，第 ' + it.part + ' 天' : "") + '）</span>'; }).join("、") + '</li>';
   }).join("") + '</ul></details>';
   if (R.unplaced.length) html += '<p class="hint bad-ink">排不進去：' + R.unplaced.slice(0, 6).map(function(u){ return esc(u.t) + "（" + esc(u.why) + "）"; }).join("、") + (R.unplaced.length > 6 ? " 等 " + R.unplaced.length + " 項" : "") + '</p>';
   return html + '</div>';
