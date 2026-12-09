@@ -344,9 +344,10 @@ function gptDayHTML(d, opt){
 function renderGptCard(){
   var el = document.getElementById("gptplan"); if (!el) return;
   var g = gptPlan(), now = today(), td = planFind(g, now), b = dailyBudget(st.daily, now), D = st.daily;
-  var html = '<h3>今日學習計畫</h3>';
+  var html = '<h3>今日清單</h3>';
   var ms = gptMsAhead(now)[0];
-  if (ms){ var left = memDiff(now, ms.date); html += '<p class="gpt-ms"><span class="tag">驗收</span> ' + ms.date.slice(5).replace("-", "/") + ' ' + esc(ms.t) + ' <b>' + (left ? "剩 " + left + " 天" : "就是今天") + '</b></p>'; }
+  /* 14 天內的公司驗收倒數已經在今天頁頂端的提醒；更遠的才在這裡顯示一行 */
+  if (ms && memDiff(now, ms.date) > 14){ var left = memDiff(now, ms.date); html += '<p class="gpt-ms"><span class="tag">驗收</span> ' + ms.date.slice(5).replace("-", "/") + ' ' + esc(ms.t) + ' <b>剩 ' + left + ' 天</b></p>'; }
   /* AI 每日排程寫回的摘要（48 小時內才顯示） */
   var AN = st.coach && st.coach.aiNote;
   if (AN && AN.at && Date.now() - Date.parse(AN.at) < 48 * 3600 * 1000) html += '<div class="ai-note"><p class="hint"><span class="tag">AI 教練</span> ' + esc(coachLocalAt(AN.at)) + (AN.err ? ' · 這次的計畫沒有匯入：' + esc(AN.err) : ' · 已更新 ' + AN.n + ' 天的計畫') + '</p>' + (AN.text ? '<p class="g-say">' + esc(AN.text) + '</p>' : "") + '</div>';
@@ -368,10 +369,9 @@ function renderGptCard(){
     '<p class="hint">' + (log ? "今天的工作紀錄已回報 ✓" : "下班前花 2 分鐘回報今天的進度和 Mentor 回饋。") + '</p>';
   var y = planOpenBefore(g, memAdd(now, -1), now).length;
   if (y) html += '<p class="hint">昨天有 ' + y + ' 項沒完成：規劃明天時會請 GPT 重新評估，不會變成欠債。</p>';
-  var wk = planWeek(g, D, memWeekKey(now));
-  html += '<p class="hint">本週時間預算：可排 ' + wk.plan + ' 分 · 已安排 ' + wk.scheduled + ' 分 · 剩餘 ' + wk.remaining + ' 分 · 實際 ' + wk.actual + ' 分</p>';
-  html += '<div class="row"><button class="btn small" data-act="rp-open">今日回報</button><button class="btn sky small" data-act="gpt-open" data-tab="plan" data-start="' + memAdd(now, 1) + '">規劃明天</button><button class="btn ghost small" data-act="gpt-open" data-tab="week">本週計畫／歷史</button><button class="btn ghost small" data-act="gpt-open" data-tab="cal">行事曆</button><button class="btn ghost small" data-act="gpt-open" data-tab="stats">統計</button></div>' +
-    '<p class="hint">平日 ' + D.min + ' 分鐘 · ' + DAILY_SLOTS[D.slot] + ' · 緩衝 ' + D.buf + ' 分 · 假日' + (D.weekend === "free" ? "自由" : "照排") + ' <button class="linkbtn" data-act="gpt-open" data-tab="set">調整</button></p>';
+  /* 本週預算、行事曆、統計、時間設定都搬到「時程」和「我的」；這裡只留今天會用到的兩個動作 */
+  html += '<div class="row"><button class="btn small" data-act="rp-open">今日回報</button><button class="btn sky small" data-act="gpt-open" data-tab="plan" data-start="' + memAdd(now, 1) + '">規劃明天</button></div>' +
+    '<p class="hint"><button class="linkbtn" data-act="view" data-v="plan">看本週計畫和行事曆 →</button></p>';
   el.innerHTML = html;
 }
 
@@ -567,7 +567,12 @@ document.addEventListener("change", function(e){
 document.addEventListener("click", function(e){
   var el = e.target.closest("[data-act]"); if (!el || el.disabled) return;
   var act = el.getAttribute("data-act"), before, v;
-  if (act === "gpt-open"){ gptOpen(el.getAttribute("data-tab"), el.getAttribute("data-start")); return; }
+  if (act === "gpt-open"){
+    /* 本週和行事曆在「時程」頁、統計在「我的」頁；從頁面上的按鈕打開時直接換頁，不另開視窗 */
+    var pg = {week:"plan", cal:"calendar", stats:"badges"}[el.getAttribute("data-tab")];
+    if (pg && !el.closest("#dlg")){ setView(pg); return; }
+    gptOpen(el.getAttribute("data-tab"), el.getAttribute("data-start")); return;
+  }
   if (act === "gpt-tab"){ gptUI.tab = el.getAttribute("data-tab"); gptUI.preview = null; renderDlg(); return; }
   if (act === "gpt-mode"){ gptUI.mode = el.getAttribute("data-m"); renderDlg(); return; }
   if (act === "gpt-start"){ gptUI.start = el.getAttribute("data-d"); renderDlg(); return; }

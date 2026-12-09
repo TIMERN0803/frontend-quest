@@ -75,6 +75,12 @@ document.addEventListener("click", function(e){
   } else if (act === "budget-jump"){
     setView("menu");
     var gs = document.querySelector('#budget-set [aria-pressed="true"]') || document.querySelector("#budget-set button"); if (gs) gs.focus();
+  } else if (act === "me-ref"){
+    /* 「我的」裡的參考資料：課程總表在時程 › 驗收的最下面，學習規則在設定的最下面 */
+    var k = el.getAttribute("data-k");
+    setView(k === "table" ? "company" : "menu");
+    var tgt = k === "table" ? document.getElementById("course-table-h") : document.getElementById("rules-h");
+    if (tgt && tgt.scrollIntoView) tgt.scrollIntoView({block:"start"});
   } else if (act === "view"){
     if (el.getAttribute("data-v") === "adventure" && view !== "adventure"){ pathLevel = null; renderStages(); renderAdventure(); }
     setView(el.getAttribute("data-v"));
