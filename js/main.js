@@ -13,20 +13,23 @@ function fq2AutoTick(){
   if (r.changed){ st.gpt = r.plan; st.tmr = r.tmr; }
   return true;
 }
-/* 任務完成時，計畫裡對應的項目自動打勾（規則見 fq2-sched.js 的 fq2PlanSyncDone）。
-   planDoneSeen 是上次檢查時已完成的任務，只處理之後新完成的。 */
-var planDoneSeen = null;
-function planAutoDone(){
-  var seen = planDoneSeen; planDoneSeen = Object.assign({}, st.done);
-  if (typeof fq2PlanSyncDone !== "function" || !st.gpt || !seen) return 0;
-  var r = fq2PlanSyncDone(st.gpt, st.done, seen);
-  if (r.n) st.gpt = r.plan;
-  return r.n;
+/* 全程規劃：自動排程開著時，明天到最後一個驗收日的每一天也排好；每次有進度變化就從頭重排（滾動調整）。
+   只換上次自動排、還沒開始的項目；你自己或 AI 排的、已開始的都保留。結果沒變（指紋相同）就不動。回傳有沒有改存檔 */
+function fq2RoadTick(){
+  if (typeof fq2Roadmap !== "function" || !st.learningV2 || st.learningV2.auto !== true) return false;
+  var now = today(), rd = st.learningV2.road, keys = rd && rd.keys ? rd.keys : {};
+  var R = fq2Roadmap(st, fq2LiveEnv(), {autoKeys:keys});
+  if (rd && rd.date === now && rd.fp === R.fp) return false;
+  var r = fq2RoadApply(st.gpt, st.tmr, R, keys, new Date().toISOString());
+  st.learningV2.road = {date:now, fp:R.fp, keys:r.keys};
+  if (r.changed){ st.gpt = r.plan; st.tmr = r.tmr; }
+  return true;
 }
 function commit(before){
   memSync(st, today());   // 新通過的小測驗加入複習排程、重算熟練度
-  planAutoDone();
   fq2AutoTick();
+  if (typeof gptAutoSync === "function") gptAutoSync();   // 計畫項目依實際進度自動更新
+  fq2RoadTick();   // 全程規劃依最新進度滾動重排
   st.updatedAt = Date.now();
   saveLocal(); scheduleRemote();
   if (typeof coachSchedule === "function") coachSchedule();   // AI 教練快照（有開、有登入才會發布）
@@ -83,16 +86,23 @@ document.addEventListener("click", function(e){
     pathLevel = Math.max(0, Math.min(FQ2_LEVELS.length-1, pathLevelIdx() + (+el.getAttribute("data-d")))); renderStages(); renderAdventure();
     var rb = document.querySelector('#adv-head [data-d="'+el.getAttribute("data-d")+'"]'); if (rb && !rb.disabled) rb.focus();
   } else if (act === "v2-auto"){
-    if (!st.learningV2) return;
+    if (typeof fq2Normalize !== "function") return;
+    if (!st.learningV2) st.learningV2 = fq2Normalize(undefined);   // 2.0 之前的存檔還沒有這個欄位
     var on = el.getAttribute("data-v") === "on";
     if (st.learningV2.auto === on) return;
     st.learningV2.auto = on;
-    if (!on) st.learningV2.sched = null;   // 關掉後重新打開時，從頭判斷今天要排什麼
+    if (!on){ st.learningV2.sched = null; st.learningV2.road = null; }   // 關掉後重新打開時，從頭判斷要排什麼
     commit(before);
-    toast(on ? "已開啟自動排程：今天的計畫會照目前進度自動排好" : "已關閉自動排程：計畫不再自動更動，已排的項目都保留");
+    toast(on ? "已開啟自動排程：今天和到驗收前的每一天都排好了，每天會依進度重排" : "已關閉自動排程：計畫不再自動更動，已排的項目都保留");
   } else if (act === "budget-jump"){
     setView("menu");
     var gs = document.querySelector('#budget-set [data-act="daily-min"][aria-pressed="true"]') || document.querySelector("#budget-set button"); if (gs) gs.focus();
+  } else if (act === "me-ref"){
+    /* 「我的」裡的參考資料：課程總表在時程 › 驗收的最下面，學習規則在設定的最下面 */
+    var k = el.getAttribute("data-k");
+    setView(k === "table" ? "company" : "menu");
+    var tgt = k === "table" ? document.getElementById("course-table-h") : document.getElementById("rules-h");
+    if (tgt && tgt.scrollIntoView) tgt.scrollIntoView({block:"start"});
   } else if (act === "view"){
     if (el.getAttribute("data-v") === "adventure" && view !== "adventure"){ pathLevel = null; renderStages(); renderAdventure(); }
     setView(el.getAttribute("data-v"));
@@ -231,6 +241,7 @@ document.addEventListener("click", function(e){
       el.classList.add("ok");
       Array.prototype.forEach.call(el.parentNode.querySelectorAll(".qopt"), function(b){ b.disabled = true; });
       fb.className = "qfb ok"; fb.innerHTML = "答對了！" + fmt(item.why);
+      quizHintRender(qi);
       sfx("correct");
       if (Object.keys(quizSession.ok).length === LESSONS[lid].quiz.length && !st.quiz[lid]){
         st.quiz[lid] = today();
@@ -243,10 +254,19 @@ document.addEventListener("click", function(e){
       } else refreshLesson();
     } else {
       el.classList.add("bad"); el.disabled = true;
-      fb.className = "qfb bad"; fb.textContent = "不太對，再想想看。這一題已收進錯題本，明天會再複習一次。";
+      (quizSession.bad[qi] = quizSession.bad[qi] || {})[oi] = 1;
+      var more = (quizSession.hint[qi] || 0) < quizLadder(qi).length;
+      fb.className = "qfb bad"; fb.textContent = "不太對，再想想看。" + (more ? "下面多給你一段提示。" : "") + "這一題已收進錯題本，明天會再複習一次。";
+      if (more) quizHint(qi, true);
       noteWrong(lid, qi); memNoteQuizWrong(lid, qi, oi); commit(before);
       sfx("wrong");
     }
+  } else if (act === "quiz-hint"){
+    if (lessonOpen) quizHint(+el.getAttribute("data-qi"));
+  } else if (act === "quiz-goto"){
+    if (lessonOpen) quizGoto(+el.getAttribute("data-qi"), +el.getAttribute("data-bi"));
+  } else if (act === "quiz-back"){
+    if (lessonOpen) quizBack(+el.getAttribute("data-qi"));
   } else if (act === "reset"){
     resetArmed = true; renderReset();
   } else if (act === "reset-no"){
@@ -364,9 +384,8 @@ function attachCloud(ref, okState){
   });
 }
 
-planDoneSeen = Object.assign({}, st.done);
 sweepAutoComplete();
-if (memSync(st, today()) | planAutoDone() | fq2AutoTick()) saveLocal();
+if (memSync(st, today()) | fq2AutoTick() | gptAutoSync() | fq2RoadTick()) saveLocal();
 render();
 if (saveBlocked) toast("本機存檔讀不出來，已暫停存檔（原始內容另外保留）。請到選單「存檔備份」還原");
 if (typeof coachInit === "function") coachInit();

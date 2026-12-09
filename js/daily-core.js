@@ -269,6 +269,40 @@ function planMerge(cur, chk, meta, now){
   return p;
 }
 
+/* ---------- 依實際進度自動更新計畫項目（不用再手動勾一次） ----------
+   p：st.gpt；seen：已經自動改過的項目 key 陣列（使用者之後手動改回去，就不再自動改）
+   ctx：{now, done(id) 任務已完成, quiz(id) 小測驗已通過, reviewed(date) 那天的到期複習已做完}
+   規則（只看今天和之前 7 天、還沒移走的項目；手動標成卡關、延後、休息的不動）：
+   - 有任務 id：任務完成 → 完成；項目是「新知識」（k:new 或名稱像讀課程／小測驗）而且小測驗通過 → 完成；
+     今天的項目小測驗通過但任務還沒完成 → 進行中
+   - 沒有任務 id、是到期複習（k:review 或名稱是到期複習）：那天的到期複習做完 → 完成；自己手動新增的項目不自動改
+   回傳 {changed, seen} */
+var PLAN_SYNC_DAYS = 7, PLAN_SYNC_KEEP = 120;
+function planSyncKey(date, it){ return date + "|" + (it.id || "t:" + it.t); }
+function planAutoSync(p, seen, ctx){
+  seen = Array.isArray(seen) ? seen.slice(-PLAN_SYNC_KEEP) : [];
+  var changed = 0;
+  if (!p || !Array.isArray(p.days)) return {changed:0, seen:seen};
+  var from = memAdd(ctx.now, -PLAN_SYNC_DAYS);
+  var learnish = function(it){ return it.k === "new" || (it.k !== "practice" && /課程|小測驗|測驗|觀念/.test(it.t) && !/實作|練功|動手|挑戰|Boss|驗收/i.test(it.t)); };
+  p.days.forEach(function(d){
+    if (d.date > ctx.now || d.date < from || d.rest) return;
+    d.items.forEach(function(it){
+      if (it.moved || it.add || (it.s !== "todo" && it.s !== "doing")) return;   // 自己手動新增的項目不自動改
+      var key = planSyncKey(d.date, it), to = "";
+      if (it.id){
+        if (ctx.done(it.id) || (learnish(it) && ctx.quiz(it.id))) to = "done";
+        else if (it.s === "todo" && d.date === ctx.now && ctx.quiz(it.id)) to = "doing";
+      } else if ((it.k === "review" || /到期複習|今日複習|記憶複習/.test(it.t)) && ctx.reviewed(d.date)) to = "done";
+      if (!to || to === it.s) return;
+      var mark = key + ">" + to;
+      if (seen.indexOf(mark) >= 0) return;   // 自動改過、又被手動改回去：尊重手動
+      planSetStatus(it, to); seen.push(mark); changed++;
+    });
+  });
+  return {changed:changed, seen:seen.slice(-PLAN_SYNC_KEEP)};
+}
+
 /* ---------- 滾動式調整：移到別天、新增、刪除、改預計時間（都留修改紀錄，不覆蓋原計畫和已經做的成果） ---------- */
 function planRevAdd(p, e){
   if (!Array.isArray(p.rev)) p.rev = [];

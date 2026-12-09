@@ -530,3 +530,101 @@ function memQuestionFor(kid, item, abyssList, seed, forceT){
   return null;
 }
 function memRightText(Q){ return Q.kind === "mc" ? Q.o[Q.a] : Q.show; }
+
+/* ---------- 回想提示：兩段式，想不起來時一步一步給 ----------
+   第 1 段「線索」：題目自己寫的 hint；沒有的話，選擇題刪掉一個錯的選項，填答題給開頭和字數。
+   第 2 段「回到課本」：從課程內容找出最相關的段落，給段落標題，加上一句把答案挖空的原句，讓人照著回想。
+   只用課程裡已有的文字，不另外寫答案；挖空後的原句不會直接出現答案。 */
+var HINT_SNIP = 90;
+function hintPlain(s){ return String(s == null ? "" : s).replace(/\*\*|`/g, "").replace(/\s+/g, " ").trim(); }
+function hintTokens(s){
+  var t = hintPlain(s).toLowerCase(), o = {};
+  (t.match(/[a-z][a-z0-9-]*[a-z0-9]|[a-z]|\d{2,}/g) || []).forEach(function(w){ if (w.length >= 2) o[w] = 3; });
+  t.split(/[^㐀-鿿]+/).forEach(function(seg){ for (var i = 0; i + 1 < seg.length; i++) o[seg.substr(i, 2)] = o[seg.substr(i, 2)] || 1; });
+  return o;
+}
+function hintBlockText(b){
+  if (!b) return "";
+  if (b.p) return b.p;
+  if (b.tip) return b.tip;
+  if (b.h) return b.h;
+  if (b.rows) return (b.head || []).concat.apply(b.head || [], b.rows).join(" ");
+  if (b.code != null) return b.code;
+  return "";
+}
+/* 找課程裡跟這題最相關的一段：題目＋答案＋說明的字詞跟各段比對，答案出現在段落裡加分 */
+function hintSection(L, text, right){
+  if (!L || !L.blocks || !L.blocks.length) return null;
+  var want = hintTokens(text), r = hintPlain(right).toLowerCase(), best = -1, bestS = 0;
+  var bestT = "";
+  L.blocks.forEach(function(b, bi){
+    if (b.h) return;
+    /* 表格逐列比對，提示只帶最相關的那一列（附上表頭） */
+    var cands = b.rows ? b.rows.map(function(row){ return row.map(function(c, j){ return (b.head && b.head[j] ? b.head[j] + "：" : "") + c; }).join("；"); }) : [hintBlockText(b)];
+    cands.forEach(function(ct){
+      var bt = hintPlain(ct).toLowerCase(), have = hintTokens(bt), s = 0;
+      Object.keys(want).forEach(function(k){ if (have[k]) s += want[k]; });
+      if (r.length >= 2 && bt.indexOf(r) >= 0) s += 6;
+      if (b.code != null) s *= 0.7;
+      if (s > bestS){ bestS = s; best = bi; bestT = ct; }
+    });
+  });
+  if (best < 0 || bestS < 3) return null;
+  var h = "";
+  for (var i = best; i >= 0; i--) if (L.blocks[i].h){ h = hintPlain(L.blocks[i].h); break; }
+  return {bi:best, h:h, text:bestT, code:L.blocks[best].code != null};
+}
+/* 原句挖空：把答案換成＿＿，太長就以答案為中心截一段 */
+function hintMask(text, right){
+  var t = hintPlain(text), r = hintPlain(right);
+  if (!t) return "";
+  var at = r.length >= 2 ? t.toLowerCase().indexOf(r.toLowerCase()) : -1;
+  if (at >= 0){
+    var re = new RegExp(r.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gi");
+    var start = Math.max(0, at - 40), cut = t.slice(start, start + HINT_SNIP + r.length);
+    return (start > 0 ? "…" : "") + cut.replace(re, "＿\u2060＿") + (start + HINT_SNIP + r.length < t.length ? "…" : "");
+  }
+  return t.length > HINT_SNIP ? t.slice(0, HINT_SNIP) + "…" : t;
+}
+/* 答案的字詞有六成以上出現在原句裡，就算「幾乎等於答案」 */
+function hintNear(snip, right){
+  var r = hintTokens(right), have = hintTokens(snip), ks = Object.keys(r), hit = 0;
+  if (ks.length < 3) return false;
+  ks.forEach(function(k){ if (have[k]) hit++; });
+  return hit / ks.length >= 0.6;
+}
+/* 選擇題要刪掉哪個錯的選項：跳過已經選錯的，優先刪「不是容易混淆」的那個 */
+function hintElim(o, a, seed, skip){
+  var cand = [];
+  (o || []).forEach(function(x, i){ if (i !== a && (skip || []).indexOf(i) < 0) cand.push(i); });
+  if (cand.length <= 1) return -1;   // 只剩一個錯的選項時不刪，不然等於直接給答案
+  return cand[Math.abs(seed | 0) % cand.length];
+}
+/* Q：{kind:"mc"|"text", q, code, o, a, show, hint, why}；回傳最多兩段提示 */
+function hintLadder(L, Q, opts){
+  opts = opts || {};
+  var right = Q.kind === "text" ? (Q.show || "") : (Q.o || [])[Q.a], steps = [], s1 = null;
+  if (Q.hint) s1 = {kind:"clue", text:Q.hint};
+  else if ((Q.kind === "text" || opts.noElim) && right){
+    /* 填答題、或要先在心裡回想再看選項的題目：給開頭（短答案再給字數） */
+    var ans = hintPlain(right).replace(/^[「『"'(（\[]+/, "");
+    s1 = {kind:"clue", text:"答案開頭是「" + ans.charAt(0) + "」" + (ans.length <= 20 ? "，一共 " + ans.length + " 個字元" : "") + "。"};
+  } else if (Q.kind !== "text"){
+    var ei = hintElim(Q.o, Q.a, opts.seed || 0, opts.skip);
+    if (ei >= 0) s1 = {kind:"elim", oi:ei, text:"「" + hintPlain(Q.o[ei]) + "」不是答案，先刪掉它。"};
+  }
+  var sec = hintSection(L, [Q.q, Q.code, right, Q.why].join(" "), right);
+  var s2 = null;
+  if (sec){
+    var snip = sec.code ? "" : hintMask(sec.text, right);
+    if (snip && hintNear(snip, right)) snip = "";   // 原句幾乎就是答案的換句話說：只給段落位置，不給原句
+    s2 = {kind:"lesson", bi:sec.bi, h:sec.h, text:snip};
+  } else if (L && L.cards && L.cards.length){
+    var keys = L.cards.map(function(c){ return c.k; }).filter(function(k){ return hintPlain(k).toLowerCase() !== hintPlain(right).toLowerCase(); });
+    if (keys.length) s2 = {kind:"lesson", bi:-1, h:"", text:"這一課的關鍵字：" + keys.join("、") + "。想想哪一個跟題目有關。"};
+  }
+  if (s1) steps.push(s1);
+  if (s2) steps.push(s2);
+  if (!steps.length) steps.push({kind:"lesson", bi:-1, h:"", text:"回想這一課的重點，再看一次題目裡的關鍵字。"});
+  return steps;
+}

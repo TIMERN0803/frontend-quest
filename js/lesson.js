@@ -90,17 +90,18 @@ function paint(host, html, opts){
 }
 function lessonHTML(id){
   var L = LESSONS[id], info = QUEST_INDEX[id], q = info.q, sg = STAGES[info.stage], pv = [], pvo = [];
-  var blocks = L.blocks.map(function(b){
-    if (b.h) return '<h3>'+fmt(b.h)+'</h3>';
-    if (b.p) return '<p class="lp">'+fmt(b.p)+'</p>';
-    if (b.tip) return '<p class="ltip"><b>小提醒　</b>'+fmt(b.tip)+'</p>';
+  var blocks = L.blocks.map(function(b, bi){
+    var bid = ' id="lb-'+bi+'"';   // 小測驗的「回到課程這一段」靠這個 id 捲過去
+    if (b.h) return '<h3'+bid+'>'+fmt(b.h)+'</h3>';
+    if (b.p) return '<p class="lp"'+bid+'>'+fmt(b.p)+'</p>';
+    if (b.tip) return '<p class="ltip"'+bid+'><b>小提醒　</b>'+fmt(b.tip)+'</p>';
     if (b.code != null){
-      var out = '<pre class="code">'+hl(b.code)+'</pre>';
-      if (b.pv){ pv.push(b.code); pvo.push({tw:b.tw, tokens:b.tokens, vue:b.vue, files:b.files, props:b.props}); out = '<div class="pv-wrap">'+out+'<span class="pv-label">畫面上會長這樣 ↓</span><div class="pv-host" data-pv="'+(pv.length-1)+'"></div></div>'; }
+      var out = '<pre class="code"'+(b.pv ? "" : bid)+'>'+hl(b.code)+'</pre>';
+      if (b.pv){ pv.push(b.code); pvo.push({tw:b.tw, tokens:b.tokens, vue:b.vue, files:b.files, props:b.props}); out = '<div class="pv-wrap"'+bid+'>'+out+'<span class="pv-label">畫面上會長這樣 ↓</span><div class="pv-host" data-pv="'+(pv.length-1)+'"></div></div>'; }
       return out;
     }
     if (b.rows){
-      return '<div class="ltable-wrap"><table class="lt">'+
+      return '<div class="ltable-wrap"'+bid+'><table class="lt">'+
         (b.head ? '<thead><tr>'+b.head.map(function(h){ return '<th>'+esc(h)+'</th>'; }).join("")+'</tr></thead>' : "")+
         '<tbody>'+b.rows.map(function(r){ return '<tr>'+r.map(function(c){ return '<td>'+fmt(c)+'</td>'; }).join("")+'</tr>'; }).join("")+'</tbody></table></div>';
     }
@@ -115,7 +116,9 @@ function lessonHTML(id){
     L.quiz.map(function(it, qi){
       return '<div class="qitem"><div class="qq">'+(qi+1)+'. '+fmt(it.q)+'</div><div class="qopts">'+
         it.o.map(function(o, oi){ return '<button class="qopt" data-act="answer" data-qi="'+qi+'" data-oi="'+oi+'">'+fmt(o)+'</button>'; }).join("")+
-        '</div><div class="qfb" id="qfb-'+qi+'" aria-live="polite"></div></div>';
+        '</div><div class="qfb" id="qfb-'+qi+'" aria-live="polite"></div>'+
+        '<div class="qhints" id="qh-'+qi+'" aria-live="polite"></div>'+
+        '<div class="row qhint-row" id="qhr-'+qi+'"><button class="btn ghost small hint-btn" data-act="quiz-hint" data-qi="'+qi+'">想不起來？給我提示</button></div></div>';
     }).join("")+'</div></section>';
   var html =
     '<div class="lesson-bar"><span class="eyebrow">課程 · '+esc(typeof flowUnitName === "function" && flowUnitName(id) ? flowUnitName(id) : sg.name)+(q.day ? ' · '+q.day : "")+'</span>'+
@@ -159,7 +162,7 @@ function refreshLesson(){
 function openLesson(id){
   if (!LESSONS[id]) return;
   if (typeof flowAssist === "function") flowAssist(id, "課程");   // 2.0：獨立挑戰期間看課程＝這次用了輔助
-  lessonOpen = id; quizSession = {ok:{}};
+  lessonOpen = id; quizSession = {ok:{}, bad:{}, hint:{}, lad:{}};
   var built = lessonHTML(id), panel = document.getElementById("lesson-panel");
   panel.innerHTML = built.html;
   Array.prototype.forEach.call(panel.querySelectorAll("[data-pv]"), function(host){ var bi = +host.getAttribute("data-pv"); paintAny(host, built.pv[bi], built.pvo[bi]); });
@@ -171,6 +174,61 @@ function openLesson(id){
   panel.scrollTop = 0;
   refreshLesson();
   var c = document.getElementById("lesson-close"); if (c) c.focus();
+}
+/* ---------- 小測驗的回想提示 ----------
+   想不起來時一段一段給：先刪掉一個錯的選項，再指回課程裡講過的那一段（附上挖空的原句）。
+   答錯一次會自動多給一段。提示只是幫忙回想，不影響通過。 */
+function quizLadder(qi){
+  var L = LESSONS[lessonOpen], it = L.quiz[qi];
+  if (!quizSession.lad[qi]) quizSession.lad[qi] = hintLadder(L, {kind:"mc", q:it.q, o:it.o, a:it.a, why:it.why}, {seed:qi + lessonOpen.length, skip:Object.keys(quizSession.bad[qi] || {}).map(Number)});
+  return quizSession.lad[qi];
+}
+function quizHintStepHTML(step, n, qi){
+  if (step.kind === "lesson"){
+    var where = step.h ? "課程的「" + esc(step.h) + "」這一段" : "課程裡講過";
+    return '<div class="hintbox"><b>提示 ' + n + '．回到課本</b><span>' + where + (step.text ? "：" + fmt(step.text) : "，回去看看怎麼說的。") + '</span>' +
+      (step.bi >= 0 ? '<button class="linkbtn" data-act="quiz-goto" data-qi="' + qi + '" data-bi="' + step.bi + '">捲到這一段看看</button>' : "") + '</div>';
+  }
+  return '<div class="hintbox"><b>提示 ' + n + '．線索</b><span>' + fmt(step.text) + '</span></div>';
+}
+function quizHintRender(qi){
+  var box = document.getElementById("qh-" + qi), row = document.getElementById("qhr-" + qi); if (!box) return;
+  var lad = quizLadder(qi), n = Math.min(quizSession.hint[qi] || 0, lad.length), done = !!quizSession.ok[qi];
+  box.innerHTML = lad.slice(0, n).map(function(s, i){ return quizHintStepHTML(s, i + 1, qi); }).join("");
+  lad.slice(0, n).forEach(function(s){
+    if (s.kind !== "elim" || done) return;
+    var b = document.querySelector('.qopt[data-qi="' + qi + '"][data-oi="' + s.oi + '"]');
+    if (b){ b.disabled = true; b.classList.add("elim"); b.setAttribute("aria-label", b.textContent + "（提示：不是答案）"); }
+  });
+  if (row){
+    row.hidden = done || n >= lad.length;
+    var btn = row.querySelector("button"); if (btn) btn.textContent = n ? "再給一點提示（" + (n + 1) + " / " + lad.length + "）" : "想不起來？給我提示";
+  }
+  if (done) box.innerHTML = "";
+}
+function quizHint(qi, auto){
+  var lad = quizLadder(qi), n = quizSession.hint[qi] || 0;
+  if (n >= lad.length) return;
+  quizSession.hint[qi] = n + 1; quizHintRender(qi);
+  if (!auto){ var hb = document.querySelector("#qh-" + qi + " .hintbox:last-child"); if (hb) hb.setAttribute("tabindex", "-1"), hb.focus(); }
+}
+function quizGoto(qi, bi){
+  var el = document.getElementById("lb-" + bi); if (!el) return;
+  Array.prototype.forEach.call(document.querySelectorAll(".quiz-back"), function(x){ x.remove(); });
+  Array.prototype.forEach.call(document.querySelectorAll(".hint-flash"), function(x){ x.classList.remove("hint-flash"); });
+  el.classList.add("hint-flash");
+  var back = document.createElement("div"); back.className = "row quiz-back";
+  back.innerHTML = '<button class="btn small" data-act="quiz-back" data-qi="' + qi + '">看完了，回到第 ' + (qi + 1) + ' 題</button>';
+  el.parentNode.insertBefore(back, el.nextSibling);
+  el.scrollIntoView({block:"center"});
+  var bb = back.querySelector("button"); if (bb) bb.focus({preventScroll:true});
+}
+function quizBack(qi){
+  Array.prototype.forEach.call(document.querySelectorAll(".quiz-back"), function(x){ x.remove(); });
+  Array.prototype.forEach.call(document.querySelectorAll(".hint-flash"), function(x){ x.classList.remove("hint-flash"); });
+  var q = document.getElementById("qfb-" + qi); if (!q) return;
+  var item = q.parentNode; item.scrollIntoView({block:"center"});
+  var first = item.querySelector(".qopt:not(:disabled)") || item.querySelector("button"); if (first) first.focus({preventScroll:true});
 }
 function closeLesson(){
   var id = lessonOpen;

@@ -209,7 +209,7 @@ function coachBuild(){
     if (new Blob([json]).size <= COACH_MAX_BYTES || days <= 3) break;
     days = Math.floor(days / 2);
   }
-  return {json:json, bytes:new Blob([json]).size, leaks:coachLeaks(json, [fbCode(), st.coach.token])};
+  return {json:json, bytes:new Blob([json]).size, leaks:coachLeaks(json, [fbCode(), st.coach.token, st.coach.inbox])};
 }
 /* 給 ChatGPT 讀的 HTML 快照頁（要先在選單填好服務網址） */
 function coachHtmlUrl(){ return st.coach.html && st.coach.token ? st.coach.html + "/s/" + st.coach.token : ""; }
@@ -287,8 +287,79 @@ function coachSchedule(){
   var wait = Math.max(3000, COACH_MIN_GAP - (Date.now() - coachUI.lastAt));
   coachUI.timer = setTimeout(function(){ coachPublish(false); }, wait);
 }
-/* 開網站時：教練同步有開就載入登入狀態（已登入會自動發布一次） */
-function coachInit(){ if (!onClaude() && st.coach && st.coach.on) coachLoad().catch(function(){}); }
+/* 開網站時：教練同步有開就載入登入狀態（已登入會自動發布一次）；有開 AI 收件匣就讀回 AI 排好的計畫 */
+function coachInit(){
+  if (!onClaude() && st.coach && st.coach.on) coachLoad().catch(function(){});
+  setTimeout(function(){ coachInboxPull(false); }, 3000);
+}
+
+/* ---------- AI 收件匣：Claude 每日排程寫回的計畫 ----------
+   Claude 讀唯讀快照 → 排計畫 → 寫進 Firestore 的 coachInbox/{收件匣金鑰}（{json, at, by}）。
+   網站打開時（之後每 10 分鐘最多一次）讀回來：時間戳是新的就用原本的匯入規則處理——
+   gptParse → gptCheck（有錯就不匯入，只記下原因）→ 自動備份 → planMerge（今天以前不動、已有進度的項目保留）。
+   不需要登入就能讀；寫入只要知道收件匣金鑰（規則見 coachInboxRules）。 */
+var COACH_INBOX_GAP = 10 * 60 * 1000;
+function coachInboxUrl(k){ return "https://firestore.googleapis.com/v1/projects/" + FB_CONFIG.projectId + "/databases/(default)/documents/coachInbox/" + (k || st.coach.inbox); }
+function coachInboxPull(force){
+  var C = st.coach;
+  if (!C || !C.inbox || typeof fetch !== "function") return Promise.resolve(false);
+  if (!force && coachUI.inAt && Date.now() - coachUI.inAt < COACH_INBOX_GAP) return Promise.resolve(false);
+  coachUI.inAt = Date.now();
+  return fetch(coachInboxUrl(), {cache:"no-store"}).then(function(r){
+    if (r.status === 404) return {err:"收件匣是空的"};
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    return r.json().then(coachInboxRead);
+  }).then(function(R){
+    if (!R.at || R.at === st.coach.inSeen) return false;
+    var before = stats(), note = {at:R.at, text:R.report || "", n:0, warn:0, err:""};
+    if (R.err){ note.err = R.err; }
+    else {
+      var P = gptParse(R.text);
+      if (P.err) note.err = P.err;
+      else {
+        var chk = gptCheck(P.plan);
+        if (chk.errs.length) note.err = chk.errs.join("；");
+        else {
+          backupRaw(JSON.stringify(st), "AI 寫回計畫之前的自動備份");
+          st.gpt = planMerge(gptPlan(), chk, {mode:P.plan.mode, note:P.plan.note, ts:gptStamp() + " AI"}, today());
+          note.n = chk.days.length; note.warn = chk.warns.length;
+          if (!note.text) note.text = P.plan.note || "";
+        }
+      }
+    }
+    st.coach.inSeen = R.at; st.coach.aiNote = coachNoteNorm(note);
+    commit(before);
+    toast(note.err ? "AI 寫回的計畫沒有匯入：" + esc(note.err) : "AI 已更新 " + note.n + " 天的計畫" + (note.warn ? "（有 " + note.warn + " 個提醒，看「本週計畫／歷史」）" : ""));
+    return true;
+  }).catch(function(e){ coachUI.inErr = "讀不到 AI 收件匣（" + (e && e.message || "網路錯誤") + "）"; renderCoachCard(); return false; });
+}
+document.addEventListener("visibilitychange", function(){ if (document.visibilityState === "visible") coachInboxPull(false); });
+function coachInboxRules(uid){
+  return "match /coachInbox/{key} {\n  allow get: if key.size() >= 32;\n  allow list: if false;\n  allow create, update: if key.size() >= 32\n    && request.resource.data.keys().hasOnly([\"json\", \"at\", \"by\"])\n    && request.resource.data.json is string && request.resource.data.json.size() < 60000\n    && request.resource.data.at is string && request.resource.data.at.size() < 40;\n  allow delete: if request.auth != null && request.auth.uid == \"" + (uid || "你的 UID") + "\";\n}";
+}
+/* 給 Claude 每日排程的設定：讀哪裡、寫哪裡。裡面有兩把金鑰，只給自己的排程用 */
+function coachInboxSetup(){
+  return [
+    "前端冒險地圖 · Claude 每日排程設定（像密碼一樣保管，不要公開）",
+    "唯讀快照（讀）：" + (st.coach.on && st.coach.token ? coachUrl() : "（還沒開啟唯讀網址，請先在上面開啟）"),
+    "AI 收件匣（寫）：" + coachInboxUrl(),
+    "寫入格式：PATCH 收件匣網址，body 為 {\"fields\":{\"json\":{\"stringValue\":\"<計畫 JSON 字串>\"},\"at\":{\"stringValue\":\"<ISO 時間>\"},\"by\":{\"stringValue\":\"claude\"}}}",
+    "計畫 JSON 跟貼回網站的格式相同（mode、note、days[].date/focus/items[].id/t/min/k/why），另外可以加 report：給學習者的一段話（600 字以內）。"
+  ].join("\n");
+}
+function coachInboxCard(C){
+  var N = C.aiNote, U = coachUI.user;
+  var html = '<h4 class="gpt-h">AI 自動寫回（Claude 每日排程）</h4>' +
+    '<p class="hint">Claude 每天讀唯讀快照、排好計畫後寫進「AI 收件匣」，網站打開時自動匯入：一樣會先檢查、自動備份，今天以前的紀錄和已經開始的項目都不會被改。Mentor 確認和公司正式驗收還是要你自己記錄。</p>';
+  if (!C.inbox) return html + '<div class="row"><button class="btn ghost small" data-act="coach-inbox-on">開啟 AI 收件匣</button></div>';
+  html += (N ? '<p class="hint">最後一次 AI 寫回：' + esc(coachLocalAt(N.at)) + (N.err ? ' · 沒有匯入：' + esc(N.err) : ' · 更新 ' + N.n + ' 天' + (N.warn ? '，' + N.warn + ' 個提醒' : '')) + '</p>' : '<p class="hint">還沒有收到 AI 寫回的計畫。</p>') +
+    (coachUI.inErr ? '<p class="hint gpt-err">' + esc(coachUI.inErr) + '</p>' : "") +
+    '<div class="row"><button class="btn ghost small" data-act="coach-inbox-pull">立即檢查</button><button class="btn ghost small" data-act="coach-inbox-setup" aria-pressed="' + !!coachUI.inSetup + '">給 Claude 的設定</button></div>' +
+    (coachUI.inSetup ? '<textarea class="gpt-ta" id="coach-inbox-ta" readonly aria-label="給 Claude 的設定">' + esc(coachInboxSetup()) + '</textarea><div class="row"><button class="btn ghost small" data-act="coach-copy" data-t="coach-inbox-ta">複製設定</button></div>' : "") +
+    '<details class="lv-more"><summary>Firestore 規則（收件匣）</summary><p class="hint">加在 Firebase 主控台 → Firestore Database → 規則，原本的規則不要動：</p><textarea class="gpt-ta" id="coach-inbox-rules" readonly aria-label="收件匣的 Firestore 規則">' + esc(coachInboxRules(U && U.uid)) + '</textarea><div class="row"><button class="btn ghost small" data-act="coach-copy" data-t="coach-inbox-rules">複製規則</button></div></details>' +
+    '<div class="row"><button class="linkbtn" data-act="coach-inbox-off">關閉 AI 收件匣（換掉金鑰，舊的設定立刻失效）</button></div>';
+  return html;
+}
 
 /* ---------- 複製給 ChatGPT 專案（不用登入、不用網路） ----------
    ChatGPT Plus 的網頁瀏覽打不開 API 網址，自訂 GPT 的「動作」也會在 12/11 隨 GPT 停用，
@@ -385,7 +456,7 @@ function renderCoachCard(){
         (coachUI.gpt ? '<p class="hint">給支援 OpenAPI 動作的工具用（驗證選「無」）。Schema 裡有唯讀金鑰，只能設定成自己用。</p>' +
           '<label class="hint" for="coach-inst">指示</label><textarea class="gpt-ta" id="coach-inst" readonly>' + esc(coachInstructions()) + '</textarea><div class="row"><button class="btn ghost small" data-act="coach-copy" data-t="coach-inst">複製指示</button></div>' +
           '<label class="hint" for="coach-schema">Schema（OpenAPI）</label><textarea class="gpt-ta" id="coach-schema" readonly>' + esc(coachOpenApi()) + '</textarea><div class="row"><button class="btn ghost small" data-act="coach-copy" data-t="coach-schema">複製 Schema</button></div>' : "") +
-        coachHtmlCard(C) +
+        coachHtmlCard(C) + coachInboxCard(C) +
         '<div class="row"><button class="linkbtn" data-act="coach-rotate">重新產生網址（舊網址立刻失效）</button><button class="linkbtn" data-act="coach-off">停用並刪除快照</button></div>';
     }
   }
@@ -450,13 +521,17 @@ document.addEventListener("click", function(e){
     before = stats(); st.coach.on = true; if (!st.coach.token) st.coach.token = coachNewToken(); commit(before);
     coachPublish(true).then(function(ok){ if (ok) toast("唯讀網址已建立"); }); return;
   }
+  if (act === "coach-inbox-on"){ before = stats(); st.coach.inbox = coachNewToken(); delete st.coach.inSeen; coachUI.inSetup = true; commit(before); toast("已開啟 AI 收件匣：記得加上 Firestore 規則，再把「給 Claude 的設定」交給 Claude"); return; }
+  if (act === "coach-inbox-off"){ before = stats(); delete st.coach.inbox; delete st.coach.inSeen; coachUI.inSetup = false; commit(before); toast("已關閉 AI 收件匣"); return; }
+  if (act === "coach-inbox-setup"){ coachUI.inSetup = !coachUI.inSetup; renderCoachCard(); return; }
+  if (act === "coach-inbox-pull"){ coachUI.inErr = ""; coachInboxPull(true).then(function(ch){ if (!ch && !coachUI.inErr) toast("沒有新的 AI 計畫"); renderCoachCard(); }); return; }
   if (act === "coach-push"){ coachPublish(true).then(function(ok){ if (ok) toast("快照已更新"); }); return; }
   if (act === "coach-rotate" || act === "coach-off"){
     var old = st.coach.token;
     coachUI.busy = true; renderCoachCard();
     (old ? coachDelete(old) : Promise.resolve()).then(function(){
       before = stats(); coachUI.last = ""; coachUI.busy = false; coachUI.err = "";
-      if (act === "coach-off"){ var keepHtml = st.coach.html; st.coach = coachBlank(); st.coach.html = keepHtml; commit(before); toast("已停用，快照已刪除"); return; }
+      if (act === "coach-off"){ var keep = st.coach; st.coach = coachBlank(); st.coach.html = keep.html; ["inbox", "inSeen", "aiNote"].forEach(function(k){ if (keep[k]) st.coach[k] = keep[k]; }); commit(before); toast("已停用，快照已刪除"); return; }
       st.coach.token = coachNewToken(); st.coach.at = ""; commit(before);
       return coachPublish(true).then(function(ok){ toast(ok ? "已換成新網址，記得更新 ChatGPT／Codex 指示裡的網址" : "舊網址已失效，新網址還沒發布成功"); });
     }, function(err){ coachUI.busy = false; coachUI.err = "舊的快照刪不掉，網址沒有換：" + coachErr(err); renderCoachCard(); });

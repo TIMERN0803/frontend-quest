@@ -35,33 +35,39 @@
 
   <main class="main" id="main" tabindex="-1">
     <section class="view" id="view-world" aria-labelledby="world-h">
-      <div class="heading"><div><span class="eyebrow">你的每日學習</span><h1 id="world-h">今天也向前一步！</h1><p>從上次的進度接續，慢慢累積前端能力。</p></div><span id="budget-pill"></span></div>
+      <div class="heading"><div><span class="eyebrow" id="world-date">今天</span><h1 id="world-h">今天要做的事</h1><p>先看最急的，再按「開始」。其他的都在下面的分頁裡。</p></div><span id="budget-pill"></span></div>
       <div class="cols">
         <div class="stack learn-main">
+          <div id="today-alert"></div>
           <div class="hero" id="npc"></div>
-          <button class="mobilecheckpoint" id="mobile-cp" data-act="view" data-v="company"></button>
-          <section aria-labelledby="stages-h"><div class="sectiontitle"><h2 id="stages-h">七個能力階段</h2><span class="small" id="stages-sub"></span></div><div class="stages" id="stages"></div></section>
-          <section class="path-sec" id="view-adventure" aria-labelledby="adv-h">
-            <div class="worldheader" id="adv-head"></div>
-            <div id="adv-notes"></div>
-            <div class="path" id="path"></div>
-          </section>
+          <div class="card" id="gptplan"></div>
         </div>
         <div class="rightcol stack">
           <div class="card" id="streak-card"></div>
-          <div class="card" id="cp-card"></div>
-          <div class="card" id="cotrain-card"></div>
           <div class="card" id="daily"></div>
-          <div class="card" id="gptplan"></div>
         </div>
       </div>
     </section>
 
-    <section class="view" id="view-company" hidden aria-labelledby="company-h">
-      <div class="heading"><div><span class="eyebrow">驗收</span><h1 id="company-h">驗收與公司實務</h1><p id="company-sub"></p></div></div>
-      <p class="muted">這裡分兩種：<b>階段能力驗收</b>是自己的能力檢核（只看證據、不看 XP）；<b>公司驗收</b>是工作進度（時程、正式 PR、Mentor 確認）。學習進度不等於正式驗收。</p>
-      <div class="card" id="cp-list"></div>
-      <div id="company"></div>
+    <section class="view" id="view-map" hidden aria-labelledby="map-h">
+      <div class="heading"><div><span class="eyebrow">冒險地圖</span><h1 id="map-h">七個能力階段</h1><p id="stages-sub"></p></div></div>
+      <section aria-label="七個能力階段"><div class="stages" id="stages"></div></section>
+      <section class="path-sec" id="view-adventure" aria-labelledby="adv-h">
+        <div class="worldheader" id="adv-head"></div>
+        <div id="adv-notes"></div>
+        <div class="path" id="path"></div>
+      </section>
+    </section>
+
+    <section class="view" id="view-plan" hidden aria-labelledby="plan-h">
+      <div class="heading"><div><span class="eyebrow">時程</span><h1 id="plan-h">時程</h1><p id="company-sub"></p></div></div>
+      <div class="subnav sched-tabs" role="group" aria-label="時程分類"><button class="chip" data-act="view" data-v="plan">本週</button><button class="chip" data-act="view" data-v="calendar">行事曆</button><button class="chip" data-act="view" data-v="company">驗收</button></div>
+      <div id="sched-body"></div>
+      <div id="view-company">
+        <p class="muted">這裡分兩種：<b>階段能力驗收</b>是自己的能力檢核（只看證據、不看 XP）；<b>公司驗收</b>是工作進度（時程、正式 PR、Mentor 確認）。學習進度不等於正式驗收。</p>
+        <div class="card" id="cp-list"></div>
+        <div id="company"></div>
+      </div>
     </section>
 
     <section class="view" id="view-codex" hidden aria-labelledby="codex-h">
@@ -80,24 +86,22 @@
     </section>
 
     <section class="view" id="view-badges" hidden aria-labelledby="badge-h">
-      <div class="heading"><div><span class="eyebrow">我的成長</span><h1 id="badge-h">我的成長</h1><p id="badge-sub"></p></div></div>
+      <div class="heading"><div><span class="eyebrow">我的</span><h1 id="badge-h">我的成長</h1><p id="badge-sub"></p></div></div>
+      <div class="me-links"><button class="btn secondary" data-act="view" data-v="menu">設定</button><button class="btn ghost" data-act="me-ref" data-k="table">課程總表</button><button class="btn ghost" data-act="me-ref" data-k="rules">學習規則</button></div>
       <div id="growth"></div>
+      <section class="card" aria-labelledby="stats-h"><h2 id="stats-h" class="me-h">學習統計</h2><div id="me-stats"></div></section>
       <div class="sectiontitle"><h2>成就徽章</h2></div>
       <div class="badges" id="badges"></div>
     </section>
 
     <section class="view" id="view-menu" hidden aria-labelledby="menu-h">
-      <div class="heading"><div><span class="eyebrow">設定</span><h1 id="menu-h">設定</h1><p>每日時間、音效與動態、同步、AI 教練與備份。</p></div></div>
+      <div class="heading"><div><span class="eyebrow">我的 › 設定</span><h1 id="menu-h">設定</h1><p>常改的放上面，很少碰的放下面。</p></div><button class="btn ghost sm" data-act="view" data-v="badges">回到我的</button></div>
+      <h2 class="menu-group">學習時間・常改</h2>
       <div class="menu-grid">
         <div class="card panel menu-wide" id="budget-set"></div>
-        <div class="card panel">
-          <h3>音效與動態</h3>
-          <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center"><button class="btn ghost small" id="sound-btn" data-act="sound" aria-pressed="false">音效：關</button><span class="hint">完成任務、答題、通過階段挑戰時播放 8-bit 音效（預設關閉）</span></div>
-          <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center"><button class="btn ghost small" id="music-btn" data-act="music" aria-pressed="false">背景音樂：關</button><span class="hint" id="music-now"></span></div>
-          <label class="vol" for="music-vol">音樂音量<input id="music-vol" type="range" min="0" max="100" step="5" value="50"></label>
-          <p class="hint">動畫會跟著系統的「減少動態效果」設定：系統開啟時，網站不播放動畫。</p>
-          <div class="reset" id="reset"></div>
-        </div>
+      </div>
+      <h2 class="menu-group">帳號與資料・很少改</h2>
+      <div class="menu-grid">
         <div class="card panel">
           <h3>跨裝置同步</h3>
           <div class="sync" id="sync" data-s="local"><i></i><span id="sync-text">進度存在這個瀏覽器</span></div>
@@ -111,8 +115,22 @@
           <h3>存檔備份</h3>
           <div id="backup"></div>
         </div>
+      </div>
+      <h2 class="menu-group">偏好</h2>
+      <div class="menu-grid">
         <div class="card panel">
-          <h3>學習規則</h3>
+          <h3>音效與動態</h3>
+          <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center"><button class="btn ghost small" id="sound-btn" data-act="sound" aria-pressed="false">音效：關</button><span class="hint">完成任務、答題、通過階段挑戰時播放 8-bit 音效（預設關閉）</span></div>
+          <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center"><button class="btn ghost small" id="music-btn" data-act="music" aria-pressed="false">背景音樂：關</button><span class="hint" id="music-now"></span></div>
+          <label class="vol" for="music-vol">音樂音量<input id="music-vol" type="range" min="0" max="100" step="5" value="50"></label>
+          <p class="hint">動畫會跟著系統的「減少動態效果」設定：系統開啟時，網站不播放動畫。</p>
+          <div class="reset" id="reset"></div>
+        </div>
+      </div>
+      <h2 class="menu-group" id="ref-h">參考資料</h2>
+      <div class="menu-grid">
+        <div class="card panel">
+          <h3 id="rules-h">學習規則</h3>
           <ul class="rules">
             <li><b>先學再做</b>每個任務先讀課程、在練習區試寫、通過小測驗（+10 XP，收集知識卡），才能完成任務。</li>
             <li><b>每日任務</b>每天完成三個每日目標，就能打開寶箱，拿到額外的 XP。</li>
