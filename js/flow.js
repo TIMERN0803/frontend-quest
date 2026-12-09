@@ -197,15 +197,34 @@ function flowCpSaveDate(id){
 
 /* ---------- 每日入口 ---------- */
 /* 主要按鈕：有到期複習先複習；有接續的先接續；否則照排程建議開始第一項 */
+/* 首頁的「下一步」：只有一個來源，照今日清單的順序。
+   1. 做到一半的任務 → 繼續
+   2. 今日清單裡第一個還沒做完、能開始的學習項目 → 開始（清單是空的才用網站自己的建議 fq2Propose）
+   3. 今天的清單都做完了 → 計畫裡之後最近一天的第一項（提前學）
+   有到期複習時不換掉要學的內容，而是當成前面的一小步：按鈕先開複習，卡片標題仍是接下來要學的那一課。 */
+function flowPlanNext(){
+  var g = typeof gptPlan === "function" ? gptPlan() : null, now = today();
+  if (!g || !g.days) return null;
+  var usable = function(it){ return it.id && !it.moved && QUEST_INDEX[it.id] && !st.done[it.id] && it.s !== "done" && it.s !== "rest" && it.s !== "later" && questOpen(it.id); };
+  var td = planFind(g, now), hasToday = !!(td && td.items.some(function(it){ return it.id && !it.moved && QUEST_INDEX[it.id]; }));
+  if (td && !td.rest){ var it = td.items.filter(usable)[0]; if (it) return {id:it.id, from:"today"}; }
+  if (!hasToday) return null;
+  var later = g.days.filter(function(d){ return d.date > now && !d.rest; }).sort(function(x, y){ return x.date < y.date ? -1 : 1; });
+  for (var i = 0; i < later.length; i++){ var n = later[i].items.filter(usable)[0]; if (n) return {id:n.id, from:"ahead", date:later[i].date}; }
+  return null;
+}
 function flowTodayCta(){
-  var P = fq2Propose(st, fq2LiveEnv()), r = st.learningV2 && st.learningV2.resume;
-  if (P.cta && P.cta.kind === "review") return {kind:"review", label:"開始今日學習：先複習 " + P.review.n + " 題", P:P};
-  if (r && r.q && QUEST_INDEX[r.q] && questOpen(r.q)){
+  var P = fq2Propose(st, fq2LiveEnv()), r = st.learningV2 && st.learningV2.resume, next = null, label = "";
+  if (r && r.q && QUEST_INDEX[r.q] && questOpen(r.q) && !st.done[r.q]){
     var F = fq2FlowSteps(st, r.q, flowEnv());
-    if (F.cur >= 0) return {kind:"flow", id:r.q, label:"繼續：" + flowTitle(r.q) + "（第 " + (F.cur + 1) + " / " + F.steps.length + " 步）", P:P};
+    if (F.cur >= 0){ next = {id:r.q, from:"resume"}; label = "繼續：" + flowTitle(r.q) + "（第 " + (F.cur + 1) + " / " + F.steps.length + " 步）"; }
   }
-  var it = P.items.filter(function(i){ return QUEST_INDEX[i.id] && questOpen(i.id); })[0];
-  if (it) return {kind:"flow", id:it.id, label:"開始今日學習：" + flowTitle(it.id), P:P};
+  if (!next) next = flowPlanNext();
+  if (!next){ var it = P.items.filter(function(i){ return QUEST_INDEX[i.id] && questOpen(i.id); })[0]; if (it) next = {id:it.id, from:"site"}; }
+  if (next && !label) label = (next.from === "ahead" ? "提前學明天的：" : "開始今日學習：") + flowTitle(next.id);
+  if (P.cta && P.cta.kind === "review")
+    return {kind:"review", id:next ? next.id : null, from:next ? next.from : "", label:"開始：先複習 " + P.review.n + " 題" + (next ? "，再學這一課" : ""), rev:P.review, P:P};
+  if (next) return {kind:"flow", id:next.id, from:next.from, label:label, P:P};
   return {kind:"none", label:"", reason:P.reason || "今天沒有建議的項目", P:P};
 }
 function flowNext(){

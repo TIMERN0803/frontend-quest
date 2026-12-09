@@ -29,6 +29,27 @@ module.exports = async ({sol}) => {
     c = flowTodayCta();
     ok(c.kind !== "review", "沒有到期就不會出現複習（不造題數）");
 
+    /* ---------- 首頁的下一步照今日清單（唯一來源） ---------- */
+    {
+      fresh();
+      const first = flowTodayCta().id;
+      const alt = FQ2_ORDER.filter(id => QUEST_INDEX[id] && questOpen(id) && id !== first)[0];
+      const mk = (id) => planItemNorm({id, t:QUEST_INDEX[id].q.t, min:20});
+      st.gpt = planBlank(); st.gpt.days = [{date:t, focus:"", co:[], items:[mk(alt)]}]; saveLocal(); render();
+      c = flowTodayCta();
+      ok(c.kind === "flow" && c.id === alt && c.from === "today" && curTaskId() === alt, "首頁推薦照今日清單的第一項（" + alt + "），地圖的推薦節點也是同一項");
+      ok(/今日清單/.test(document.querySelector("#npc .eyebrow").textContent) && document.querySelector("#npc .hero-title").textContent === QUEST_INDEX[alt].q.t, "主卡片標題是今日清單接下來要學的內容");
+      st.quiz.d1 = yest; memSync(st, t); Object.keys(st.mem.items).forEach(k => { st.mem.items[k].nextReviewAt = t; }); render();
+      c = flowTodayCta();
+      ok(c.kind === "review" && c.id === alt && /先複習.*再學這一課/.test(c.label) && document.querySelector("#npc .hero-title").textContent === QUEST_INDEX[alt].q.t, "有到期複習：按鈕先開複習，卡片標題仍是接下來要學的那一課");
+      fresh();
+      const nxt = FQ2_ORDER.filter(id => QUEST_INDEX[id] && questOpen(id) && id !== alt)[0];
+      const doneIt = mk(alt); doneIt.s = "done"; doneIt.done = true;
+      st.gpt = planBlank(); st.gpt.days = [{date:t, focus:"", co:[], items:[doneIt]}, {date:memAdd(t, 1), focus:"", co:[], items:[mk(nxt)]}]; saveLocal(); render();
+      c = flowTodayCta();
+      ok(c.kind === "flow" && c.id === nxt && c.from === "ahead" && /提前學明天的/.test(c.label), "今天的清單做完了：推薦明天的第一項");
+    }
+
     /* ---------- 流程步驟、接續（L04） ---------- */
     fresh();
     const xp0 = stats().xp;
