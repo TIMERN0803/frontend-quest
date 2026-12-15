@@ -118,7 +118,7 @@ function closeGuide(){
   document.getElementById("guide").hidden = true;
   document.body.style.overflow = "";
   var back = id && document.querySelector('[data-act="guide"][data-q="' + id + '"]');
-  if (back) back.focus();
+  if (back) back.focus({preventScroll:true});
   if (typeof flowAfterPanel === "function") flowAfterPanel();
 }
 function readBlocks(s){
@@ -179,11 +179,11 @@ function renderGuide(){
   var panel = document.getElementById("guide-panel");
   panel.innerHTML = html; panel.scrollTop = 0;
   if (s.kind === "read" && s.pv) paintAny(document.getElementById("g-pv"), s.code, {tw:s.tw, tokens:s.tw || s.tokens, vue:s.vue, files:s.files, props:s.props});
-  if (s.kind === "lab"){ updateLab(); var inp = document.getElementById("guide-sel"); if (inp) inp.focus(); }
+  if (s.kind === "lab"){ updateLab(); var inp = document.getElementById("guide-sel"); if (inp) guideInputFocus(inp); }
   else if (s.kind === "predict" && guideSolved[guideStep]) revealPredict();
   else if (s.kind === "play") playOption(guideTried[guideStep] ? +Object.keys(guideTried[guideStep]).pop() : 0, true);
   else if (s.kind === "code") updateCode();
-  else if (s.kind === "term"){ guideTerm = termNew(s.scenario); renderGuideTerm(); var ti = document.getElementById("g-term-in"); if (ti) ti.focus(); }
+  else if (s.kind === "term"){ guideTerm = termNew(s.scenario); renderGuideTerm(); var ti = document.getElementById("g-term-in"); if (ti) guideInputFocus(ti); }
   else { var c = document.getElementById("guide-close"); if (c) c.focus(); }
 }
 function updateLab(){
@@ -274,8 +274,13 @@ document.addEventListener("input", function(e){
   if (e.target.id === "g-code"){ clearTimeout(guideTimer); guideTimer = setTimeout(updateCode, 250); }
 });
 document.addEventListener("keydown", function(e){
-  if (!e.target || e.target.id !== "g-term-in" || e.key !== "Enter" || !guideTerm) return;
+  if (e.isComposing || e.keyCode === 229 || !e.target || e.target.id !== "g-term-in" || e.key !== "Enter" || !guideTerm) return;
   e.preventDefault();
   var line = e.target.value.trim(); e.target.value = "";
   if (line){ termRun(guideTerm, line); renderGuideTerm(); }
 });
+
+function guideInputFocus(field){
+  var target = window.matchMedia("(any-pointer: coarse)").matches ? document.getElementById("guide-close") : field;
+  if (target) target.focus({preventScroll:true});
+}

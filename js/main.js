@@ -81,12 +81,22 @@ document.addEventListener("click", function(e){
     showClear(i);
   } else if (act === "select" || act === "enter"){
     selected = +el.getAttribute("data-s"); pathLevel = levelOfStage(selected); renderStages(); renderAdventure(); setView("adventure");
+  } else if (act === "locate-task"){
+    toggleLevels(false);
+    pathLevel = null; renderStages(); renderAdventure();
+    var current = document.querySelector('#path [aria-current="step"]');
+    if (current){ current.focus(); current.scrollIntoView({block:"center"}); }
+    else document.getElementById("stage-picker").focus();
+  } else if (act === "pick-level"){
+    toggleLevels(document.getElementById("all-levels").hidden);
   } else if (act === "level"){
+    toggleLevels(false);
+    document.getElementById("stage-picker").focus();
     pathLevel = Math.max(0, Math.min(FQ2_LEVELS.length-1, +el.getAttribute("data-l"))); renderStages(); renderAdventure();
     var ph = document.getElementById("adv-head"); if (ph && ph.scrollIntoView) ph.scrollIntoView({block:"nearest"});
   } else if (act === "region"){
     pathLevel = Math.max(0, Math.min(FQ2_LEVELS.length-1, pathLevelIdx() + (+el.getAttribute("data-d")))); renderStages(); renderAdventure();
-    var rb = document.querySelector('#adv-head [data-d="'+el.getAttribute("data-d")+'"]'); if (rb && !rb.disabled) rb.focus();
+    var rb = document.querySelector('#adv-head [data-d="'+el.getAttribute("data-d")+'"]'); if (rb && !rb.disabled) rb.focus(); else document.querySelector("#adv-head button:not(:disabled)").focus();
   } else if (act === "v2-auto"){
     if (typeof fq2Normalize !== "function") return;
     if (!st.learningV2) st.learningV2 = fq2Normalize(undefined);   // 2.0 之前的存檔還沒有這個欄位
@@ -117,7 +127,7 @@ document.addEventListener("click", function(e){
     if (tgt && tgt.scrollIntoView) tgt.scrollIntoView({block:"start"});
   } else if (act === "view"){
     if (el.getAttribute("data-v") === "adventure" && view !== "adventure"){ pathLevel = null; renderStages(); renderAdventure(); }
-    setView(el.getAttribute("data-v"));
+    setView(el.getAttribute("data-v"), false, !!el.closest("#nav-m"));
   } else if (act === "quest"){
     var qid = el.getAttribute("data-q"); if (QUEST_INDEX[qid]) selected = QUEST_INDEX[qid].stage;
     openQuest(qid);
@@ -273,6 +283,10 @@ document.addEventListener("click", function(e){
       noteWrong(lid, qi); memNoteQuizWrong(lid, qi, oi); commit(before);
       sfx("wrong");
     }
+    if (compactLesson.matches && lessonOpen){
+      showLessonPage(quizPage + qi, true);
+      fb.scrollIntoView({block:"nearest"});
+    }
   } else if (act === "quiz-hint"){
     if (lessonOpen) quizHint(+el.getAttribute("data-qi"));
   } else if (act === "quiz-goto"){
@@ -286,6 +300,7 @@ document.addEventListener("click", function(e){
   } else if (act === "reset-yes"){
     backupRaw(JSON.stringify(st), "重設進度之前的自動備份");
     unblockSave();   // 使用者明確選擇重新開始：讀不出來的原始存檔仍然留在 CORRUPT_KEY
+    memUI.drafts = {}; memUI.q = memUI.note = "";
     resetArmed = false; st = blank(); st.updatedAt = Date.now(); st.resetAt = st.updatedAt; selected = null;   // resetAt：另一台裝置重設以前的紀錄不會被合併回來
     saveLocal(); scheduleRemote(); render(); toast("進度已清除，從第一個階段重新開始");
   }

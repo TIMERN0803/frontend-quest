@@ -219,6 +219,24 @@ const OLD_SAVE = fs.existsSync(path.join(__dirname, "old-save.json")) ? fs.readF
     }
     report(!over.length, "1440／1024／768／390／320 寬度：四個入口、設定、課程專注頁都不會橫向捲動，專注頁不顯示底部 Tab" + (over.length ? "：" + over.join("、") : ""));
     report(!navBad.length, "寬度 850 以上用左側導覽，850 以下換成底部四個 Tab" + (navBad.length ? "：" + navBad.join("、") : ""));
+    const mobile = await page.evaluate(() => {
+      setView("codex");
+      const size = parseFloat(getComputedStyle(document.getElementById("codex-q")).fontSize);
+      const tab = v => document.querySelector('#nav-m [data-v="' + v + '"]').click();
+      window.scrollTo(0, 240);
+      const y = scrollY;
+      tab("world"); tab("codex");
+      const resumed = y > 0 && scrollY === y;
+      openQuest("d1");
+      const locked = getComputedStyle(document.documentElement).overflow === "hidden";
+      closeDlg();
+      const stayed = scrollY === y;
+      tab("codex");
+      return {size, resumed, locked, stayed, top:scrollY === 0};
+    });
+    report(mobile.size >= 16, "手機知識卡搜尋字級至少 16px");
+    report(mobile.resumed && mobile.top, "底部切換分頁保留位置，再點當前分頁回頂端");
+    report(mobile.locked && mobile.stayed, "任務視窗鎖住背景，關閉後留在原處");
     /* iPhone 狀態列（瀏海）：模擬 47px 的 safe-area，頂端列要往下讓出這段，內容不能被蓋住 */
     const safe = [];
     for (const w of [390, 1024]){
@@ -240,6 +258,37 @@ const OLD_SAVE = fs.existsSync(path.join(__dirname, "old-save.json")) ? fs.readF
     report(rm, "系統開啟「減少動態效果」時，按鈕與寶箱不播放動畫");
     await page.emulateMedia({reducedMotion:null});
     await page.setViewportSize({width:1280, height:720});
+    // 用新分頁隔離作答紀錄與實作草稿，避免改到其他測試的存檔。
+    const phone = await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,serviceWorkers:"block"});
+    phone.on("pageerror", e => errors.push("phone: " + e.message));
+    await phone.goto(url);
+    await phone.evaluate(() => openLesson("d1"));
+    await phone.tap('[data-act="study-next"]');
+    report(await phone.evaluate(() => lessonPage === 1 && !document.getElementById("lesson-intro").offsetHeight), "手機課文依小標切換段落");
+    await phone.tap('[data-to="lesson-quiz"]');
+    const answers = await phone.evaluate(() => LESSONS.d1.quiz.map(q => q.a));
+    let one = true;
+    for (const [qi, answer] of answers.entries()){
+      const item = phone.locator("#lesson-quiz .qitem:visible");
+      one = one && await item.count() === 1 && await phone.isDisabled('[data-act="study-next"]');
+      if (qi === 0){
+        await item.locator('.qopt:not([data-oi="' + answer + '"])').first().tap();
+        report(await phone.isDisabled('[data-act="study-next"]') && await item.locator(".qfb.bad").isVisible(), "答錯看提示，仍留在原題");
+      }
+      await item.locator('[data-oi="' + answer + '"]').tap();
+      await phone.tap('[data-act="study-next"]');
+    }
+    report(one && await phone.isVisible(".study-reward") && await phone.evaluate(() => !!st.quiz.d1), "每次只顯示一題，全部答對後顯示成果");
+    await phone.evaluate(() => { closeLesson(); openWork("d1"); });
+    await phone.fill("#work-code", "<h1>練習</h1>");
+    await phone.tap('[data-pane="preview"]');
+    const pv = await phone.isVisible("#work-pv") && !await phone.isVisible("#work-code");
+    await phone.tap('[data-pane="edit"]');
+    report(pv && await phone.inputValue("#work-code") === "<h1>練習</h1>", "實作切換程式與預覽會保留草稿");
+    await phone.evaluate(() => { closeWork(); gptOpen("plan",today()); });
+    await phone.tap('[data-act="gpt-step"]');
+    report(await phone.evaluate(() => document.getElementById("dlg-box").offsetHeight === innerHeight && document.querySelector(".plan-stages [aria-current]").textContent === "貼上回覆"), "手機 AI 規劃使用全螢幕並標示目前步驟");
+    await phone.close();
   }
   console.log("\n[8] JavaScript 錯誤");
   report(errors.length === 0, errors.length ? errors.join("\n         ") : "沒有錯誤");

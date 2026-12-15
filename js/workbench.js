@@ -10,7 +10,7 @@ function cssOf(doc){
 }
 var GENERIC_ALT = ["圖片","图片","image","img","photo","照片","picture","pic"];
 var WORK = {
-  d1:{ start:"<!-- 在這裡寫你的程式碼，右邊會即時預覽 -->\n", checks:[
+  d1:{ start:"<!-- 在這裡寫你的程式碼，可即時預覽 -->\n", checks:[
     {t:"有一個 `<h1>` 標題", ok:function(d){ return !!d.querySelector("h1"); }, hint:"試著輸入 `<h1>` 開頭的標題。"},
     {t:"`<h1>` 裡面有文字", ok:function(d){ return hasText(d.querySelector("h1")); }, hint:"開始標籤和結束標籤中間要放文字。"},
     {t:"有寫結束標籤 `</h1>`", ok:function(d, src){ return /<\/h1\s*>/i.test(src); }, hint:"結束標籤要在名稱前加斜線 `/`。"}
@@ -392,7 +392,7 @@ function openWork(key, opts){
     workPvW = 960;
     var isVue = mode === "vue" || mode === "story";
     editor = '<h3>' + (mode === "story" ? "寫 stories 檔案" : isVue ? "寫 Vue 元件（.vue）" : "寫程式碼") + '</h3>' +
-      (isVue ? '<p class="hint">這裡跑的是真的 Vue 3（Composition API + &lt;script setup&gt;）。第一次打開要下載 Vue，需要幾秒鐘。</p>' : '<p class="hint">直接在這裡寫，或把 CodePen 的程式碼貼進來。右邊會即時預覽，內容會自動存在這個瀏覽器。</p>') +
+      (isVue ? '<p class="hint">這裡跑的是真的 Vue 3（Composition API + &lt;script setup&gt;）。第一次打開要下載 Vue，需要幾秒鐘。</p>' : '<p class="hint">可直接輸入或貼上程式碼，草稿會自動保存在這台裝置。</p>') +
       (w.tw ? '<p class="hint">預覽支援常用的 Tailwind class（練習用的簡化版，沒支援的 class 會被忽略）。</p>' : "") +
       (w.howto && !workIndep ? '<ol class="howto">' + w.howto.map(function(t){ return '<li>' + fmt(t) + '</li>'; }).join("") + '</ol>' : "") +
       (w.showFiles ? w.showFiles.map(function(f){ return '<details class="cheat"><summary>參考檔案：' + esc(f) + '（唯讀）</summary><pre class="code">' + hl(DS_FILES[f] || (w.files || {})[f] || "") + '</pre></details>'; }).join("") : "")+
@@ -413,6 +413,8 @@ function openWork(key, opts){
     (workIndep ? '<section class="lsec" id="work-hints">' + hintLadderHTML(key) + '</section>' : "")+
     '<section class="lsec" id="work-result" aria-live="polite"></section>'+
     '<section class="lsec" id="work-ai" hidden><h3>Claude 導師的回饋</h3><div class="ai-box" id="ai-text"></div></section>';
+  var split = panel.querySelector(".try:has(.pv-col)");
+  if (split) split.insertAdjacentHTML("beforebegin", '<div class="editor-switch" role="group" aria-label="實作畫面"><button aria-pressed="true" data-pane="edit">寫程式</button><button aria-pressed="false" data-pane="preview">預覽結果</button></div>');
   if (mode === "html" || mode === "vue" || mode === "story") paintWork(document.getElementById("work-code").value);
   if (mode === "text" && w.preview) paint(document.getElementById("work-pv"), w.preview);
   if (mode === "terminal") renderTerm();
@@ -475,7 +477,7 @@ function closeWork(){
   document.getElementById("work").hidden = true;
   document.body.style.overflow = "";
   var back = key && document.querySelector('#dlg-box [data-act="work"][data-k="'+key+'"]');
-  if (back) back.focus();
+  if (back) back.focus({preventScroll:true});
   if (typeof flowAfterPanel === "function") flowAfterPanel();
 }
 /* 合格時記錄下來（第一次合格會跳提示） */
@@ -595,7 +597,7 @@ document.addEventListener("input", function(e){
 });
 document.addEventListener("keydown", function(e){
   var t = e.target; if (!t || t.id !== "term-in" || !workOpen || !termState) return;
-  if (e.key === "Enter"){
+  if (!e.isComposing && e.keyCode !== 229 && e.key === "Enter"){
     e.preventDefault();
     var line = t.value.trim(); t.value = "";
     if (!line) return;
@@ -647,3 +649,11 @@ function askClaude(){
       : (err && err.text) ? err.text : "暫時拿不到回饋，等一下再試。自動檢查一樣可以用。";
   }).then(function(){ aiCtl = null; if (btn){ btn.disabled = false; if (failing) btn.textContent = lvl >= 3 ? "再問一次 Claude 導師（已是最詳細的提示）" : "還是不懂？請導師說得更具體一點（第 " + (lvl + 1) + " 層提示）"; } });
 }
+
+document.getElementById("work-panel").addEventListener("click", function(e){
+  var button = e.target.closest("[data-pane]");
+  if (!button) return;
+  var group = button.parentElement;
+  group.querySelectorAll("button").forEach(function(b){ b.setAttribute("aria-pressed", b === button); });
+  group.nextElementSibling.classList.toggle("previewing", button.dataset.pane === "preview");
+});

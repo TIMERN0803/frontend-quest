@@ -2,7 +2,7 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <title>Frontend Quest</title>
 <meta name="description" content="遊戲化的前端學習網站：照七個能力階段一步步學習 HTML、CSS、Tailwind、Vue 元件、Git 與設計系統實戰。">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -35,11 +35,11 @@
 
   <main class="main" id="main" tabindex="-1">
     <section class="view" id="view-world" aria-labelledby="world-h">
-      <div class="heading"><div><span class="eyebrow" id="world-date">今天</span><h1 id="world-h">今天要做的事</h1><p>先看最急的，再按「開始」。其他的都在下面的分頁裡。</p></div><span id="budget-pill"></span></div>
+      <div class="heading"><div><span class="eyebrow" id="world-date">今天</span><h1 id="world-h">今日學習</h1></div><span id="budget-pill"></span></div>
       <div class="cols">
         <div class="stack learn-main">
-          <div id="today-alert"></div>
           <div class="hero" id="npc"></div>
+          <div id="today-alert"></div>
           <div class="card" id="gptplan"></div>
         </div>
         <div class="rightcol stack">
@@ -50,8 +50,10 @@
     </section>
 
     <section class="view" id="view-map" hidden aria-labelledby="map-h">
-      <div class="heading"><div><span class="eyebrow">冒險地圖</span><h1 id="map-h">七個能力階段</h1><p id="stages-sub"></p></div></div>
-      <section aria-label="七個能力階段"><div class="stages" id="stages"></div></section>
+      <div class="heading"><div><h1 id="map-h">學習地圖</h1><p id="stages-sub"></p></div>
+        <button class="btn sky small" id="stage-picker" data-act="pick-level" aria-expanded="false" aria-controls="all-levels">切換階段</button>
+      </div>
+      <section id="all-levels" aria-label="七個能力階段" hidden><div class="stages" id="stages"></div></section>
       <section class="path-sec" id="view-adventure" aria-labelledby="adv-h">
         <div class="worldheader" id="adv-head"></div>
         <div id="adv-notes"></div>
@@ -60,7 +62,7 @@
     </section>
 
     <section class="view" id="view-plan" hidden aria-labelledby="plan-h">
-      <div class="heading"><div><span class="eyebrow">時程</span><h1 id="plan-h">時程</h1><p id="company-sub"></p></div></div>
+      <div class="heading"><div><h1 id="plan-h">時程</h1><p id="company-sub"></p></div></div>
       <div class="subnav sched-tabs" role="group" aria-label="時程分類"><button class="chip" data-act="view" data-v="plan">本週</button><button class="chip" data-act="view" data-v="calendar">行事曆</button><button class="chip" data-act="view" data-v="company">驗收</button></div>
       <div id="sched-body"></div>
       <div id="view-company">
@@ -71,7 +73,7 @@
     </section>
 
     <section class="view" id="view-codex" hidden aria-labelledby="codex-h">
-      <div class="heading"><div><span class="eyebrow">知識庫</span><h1 id="codex-h">知識庫</h1><p id="codex-sub"></p></div></div>
+      <div class="heading"><div><h1 id="codex-h">知識庫</h1><p id="codex-sub"></p></div></div>
       <div class="subnav" role="group" aria-label="知識庫分類"><button class="chip active" data-act="view" data-v="codex" aria-current="page">知識卡</button><button class="chip" data-act="view" data-v="memory">複習、錯題練習與筆記</button></div>
       <p class="muted">通過課程小測驗，就能收集那一課的知識卡。忘記的時候回來這裡查，點卡片可以回到課程複習。</p>
       <div class="searchrow"><label class="label" for="codex-q">搜尋知識卡</label><input class="field" id="codex-q" type="search" placeholder="例如 flex、props、git" autocomplete="off"><span class="small" id="codex-q-n" aria-live="polite"></span></div>
@@ -81,7 +83,6 @@
     <section class="view" id="view-memory" hidden aria-labelledby="memory-h">
       <div class="heading"><div><span class="eyebrow">知識庫</span><h1 id="memory-h">複習、錯題練習與筆記</h1><p id="memory-sub"></p></div></div>
       <div class="subnav" role="group" aria-label="知識庫分類"><button class="chip" data-act="view" data-v="codex">知識卡</button><button class="chip active" data-act="view" data-v="memory" aria-current="page">複習、錯題練習與筆記</button></div>
-      <p class="muted">學過的知識會依「第 1、3、7、14、30、60、90 天」的間隔回來找你。主動回想、換題型、換情境，讓知識留得久、用得出來。複習不會擋住主線和支線任務。</p>
       <div id="memory"></div>
     </section>
 
@@ -89,9 +90,9 @@
       <div class="heading"><div><span class="eyebrow">我的</span><h1 id="badge-h">我的成長</h1><p id="badge-sub"></p></div></div>
       <div class="me-links"><button class="btn secondary" data-act="view" data-v="menu">設定</button><button class="btn ghost" data-act="me-ref" data-k="table">課程總表</button><button class="btn ghost" data-act="me-ref" data-k="rules">學習規則</button></div>
       <div id="growth"></div>
-      <section class="card" aria-labelledby="stats-h"><h2 id="stats-h" class="me-h">學習統計</h2><div id="me-stats"></div></section>
-      <div class="sectiontitle"><h2>成就徽章</h2></div>
-      <div class="badges" id="badges"></div>
+      <details class="card plan-more"><summary id="stats-h" class="me-h">學習統計 · 日、週、月</summary><div id="me-stats"></div></details>
+      <details class="card plan-more"><summary id="badge-count">成就徽章</summary>
+      <div class="badges" id="badges"></div></details>
     </section>
 
     <section class="view" id="view-menu" hidden aria-labelledby="menu-h">

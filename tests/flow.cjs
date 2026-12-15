@@ -22,6 +22,17 @@ module.exports = async ({sol}) => {
     ok(c.kind === "flow" && c.id && QUEST_INDEX[c.id] && /開始今日學習/.test(c.label), "沒有到期複習：主要按鈕直接開始今天建議的第一個任務（" + c.id + "）");
     const npcBtn = document.querySelector('#npc [data-act="flow-today"]');
     ok(npcBtn && npcBtn.classList.contains("big") && document.querySelectorAll('#npc .btn.big').length === 1, "首頁只有一個主要按鈕（開始今日學習），階段驗收、迷你任務是次要按鈕");
+    npcBtn.click();
+    ok(lessonOpen === c.id && !st.learningV2.seen[c.id], "首頁直接進入課文，尚未記成讀完");
+    const input = document.querySelector("#lesson .try-input");
+    if (input) input.value = "<h1>暫存</h1>";
+    document.getElementById("lesson-close").click();
+    ok(!flowOpen && !lessonOpen && !st.learningV2.seen[c.id], "暫停課文回到首頁，未跳過閱讀");
+    document.querySelector('#npc [data-act="flow-today"]').click();
+    ok(lessonOpen === c.id && (!input || document.querySelector("#lesson .try-input").value === "<h1>暫存</h1>"), "同分頁續讀保留練習草稿");
+    document.querySelector('#lesson [data-act="read-next"]').click();
+    ok(!lessonOpen && flowOpen === c.id && st.learningV2.seen[c.id] === t, "讀完後回到步驟頁");
+    closeFlow(); fresh();
     st.quiz.d1 = yest; memSync(st, t); Object.keys(st.mem.items).forEach(k => { st.mem.items[k].nextReviewAt = t; });
     c = flowTodayCta();
     ok(c.kind === "review" && /先複習/.test(c.label), "有到期複習：先複習真的到期的題目");
@@ -183,7 +194,16 @@ module.exports = async ({sol}) => {
     ok(st.done[C] && stats().todayActive && /任務完成/.test(doneText) && /今天先到這裡/.test(doneText), "完成一個任務：完成頁顯示成果、今天打卡，可以直接結束（不用學滿時間）");
     ok(/下次複習/.test(doneText) || !LESSONS[C], "完成頁顯示下次複習日（記憶殿堂排的）");
     ok(stats().xp - before.xp === QUEST_INDEX[C].q.xp, "XP 只加任務本身的（" + QUEST_INDEX[C].q.xp + "），流程不另外發");
-    const xp1 = stats().xp; renderFlow(); closeFlow(); openFlow(C); closeFlow();
+    const actions = [...document.querySelectorAll("#flow .done .flow-cta button")];
+    ok(actions.length === 4 && actions.every(b => b.querySelector("svg[aria-hidden=true]") && b.offsetHeight >= 44 && getComputedStyle(b).backgroundColor !== "rgba(0, 0, 0, 0)"), "任務成果的每個操作都有圖示、按鈕底色和足夠的點擊高度");
+    const meter = document.querySelector("#flow .xpbar"), fill = meter.querySelector("b");
+    const fraction = +meter.getAttribute("aria-valuenow") / +meter.getAttribute("aria-valuemax");
+    ok(fill.offsetHeight > 0 && fill.offsetWidth > 0 && Math.abs(fill.offsetWidth / meter.clientWidth - fraction) < 0.015, "完成頁的進度條有實際高度與寬度，比例符合無障礙數值");
+    ok(document.querySelectorAll("#flow .earned-xp").length === 1 && document.querySelector("#flow .finish-bit"), "成果顯示一次任務 XP 和 Bit 插圖");
+    const xp1 = stats().xp; renderFlow();
+    document.querySelector('#flow [data-act="flow-report"]').click();
+    ok(!flowOpen && dlgState && dlgState.t === "report" && document.querySelector(".rp-earned").textContent.includes(flowTitle(C)), "從完成頁直接回報，帶入已完成的任務");
+    closeDlg(); openFlow(C); closeFlow();
     ok(stats().xp === xp1, "重開完成頁不會重領獎勵");
     ok(!st.learningV2.resume || st.learningV2.resume.q !== C || fq2FlowSteps(st, C, flowEnv()).cur >= 0, "接續點只留給還沒走完的任務");
 

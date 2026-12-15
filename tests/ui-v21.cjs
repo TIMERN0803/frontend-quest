@@ -33,11 +33,19 @@ module.exports = async () => {
     setView("world");
 
     /* ---------- 首頁 ---------- */
-    ok(document.querySelectorAll('#npc .btn.big').length === 1 && /hero\.png/.test(document.querySelector("#npc .heroart").src), "首頁主視覺：一個主要按鈕＋Bit（hero）");
+    ok(document.querySelectorAll('#npc .btn.big').length === 1 && /coding\.webp$/.test(document.querySelector("#npc .heroart").src), "首頁主視覺：一個主要按鈕＋Bit 程式學習插圖");
     ok(!document.querySelector("canvas#map, #npc canvas, .hud .avatar") && !/貓頭鷹/.test(document.body.textContent), "像素地圖、貓頭鷹導師都換掉了");
     ok(/分鐘/.test(document.getElementById("budget-pill").textContent) && !!document.querySelector("#streak-card .week") && document.querySelectorAll("#streak-card .day").length === 7, "首頁有每日時間、連續學習（最近 7 天）");
     ok(!document.getElementById("stages").closest("#view-world") && !document.getElementById("path").closest("#view-world"), "今天頁不放七階段和節點路徑（搬到「地圖」）");
     ok([...document.querySelectorAll("#today-alert [data-act]")].every(b => b.getAttribute("data-v") === "company"), "今天頁頂端的驗收提醒都連到「時程 › 驗收」；沒有要注意的就不出現");
+
+    const dl = document.getElementById("deadline-list");
+    if (dl){
+      dl.open = !dl.open;
+      const state = dl.open;
+      renderWorld(stats());
+      ok(document.getElementById("deadline-list").open === state, "今日驗收提醒重繪時保留展開或收合狀態");
+    }
 
     /* ---------- 七階段總覽與節點路徑 ---------- */
     const stages = document.querySelectorAll("#stages .stage");
@@ -63,6 +71,10 @@ module.exports = async () => {
     pathLevel = null; renderStages(); renderAdventure(); setView("adventure"); await wait(10);
     const cur = curTaskId(), curNode = document.querySelector('#path .node[aria-current="step"]');
     ok(pathLevel === null && curNode && curNode.getAttribute("data-q") === cur && /推薦學習/.test(curNode.getAttribute("aria-label")), "回到路徑時跟著推薦任務：推薦的節點有 aria-current 和文字標示（不只靠顏色）");
+    ok(document.querySelectorAll("#path .trail-bit").length === 1 && curNode.closest(".trail-current"), "Bit 只標示目前推薦的任務");
+    document.querySelector('label[for="trail-' + cur + '"]').click();
+    ok(dlgState && dlgState.id === cur, "點課名也可以開啟任務");
+    closeDlg();
     const locked = [...document.querySelectorAll("#path .node.locked")];
     ok(locked.length > 0 && locked.every(n => /未解鎖/.test(n.getAttribute("aria-label"))), "鎖住的節點用文字說「未解鎖」");
     st.done.d1 = t; commit(stats()); pathLevel = 0; renderStages(); renderAdventure();
@@ -85,9 +97,23 @@ module.exports = async () => {
     ok(document.querySelectorAll("#codex .kcard:not([hidden])").length === all, "清空搜尋就全部顯示");
     ok(/錯題練習/.test(document.getElementById("view-memory").textContent) && !/錯題深淵/.test(document.getElementById("view-memory").textContent), "用詞換成「錯題練習」");
 
+    setView("memory");
+    const journal = document.getElementById("mem-journal");
+    journal.open = true;
+    const search = document.getElementById("mem-note-q");
+    search.focus();
+    search.value = "中文";
+    search.dispatchEvent(new Event("input", {bubbles:true}));
+    ok(search.isConnected && search === document.activeElement, "筆記搜尋只更新結果，保留中文輸入焦點");
+    search.value = "";
+    search.dispatchEvent(new Event("input", {bubbles:true}));
+    renderMemory();
+    ok(document.getElementById("mem-journal").open, "複習頁重繪後保留已展開的筆記區");
+    document.getElementById("mem-journal").open = false;
+
     /* ---------- 我的成長、驗收 ---------- */
     setView("badges");
-    ok(document.querySelectorAll("#growth .metric .card").length === 3 && document.querySelectorAll("#growth .heat li").length === 28 && document.querySelectorAll("#badges .achievement").length === BADGES.length, "我的成長：連續學習、本週打卡、經驗值、最近 4 週、徽章");
+    ok(document.querySelectorAll("#growth .metric .card").length === 3 && document.querySelectorAll("#growth .heat li").length === 28 && document.querySelectorAll("#badges .achievement").length === BADGES.length, "我的成長：連續學習、近 7 天、經驗值、最近 4 週、徽章");
     setView("company");
     ok(document.querySelectorAll("#cp-list .cp-rows li").length === fq2Checkpoints(st, fq2LiveEnv()).length && !!document.querySelector('#cp-list [data-act="flow-cps"]'), "驗收入口先列出階段能力驗收（日期與風險），可以打開缺口與綜合挑戰");
 
@@ -105,6 +131,11 @@ module.exports = async () => {
     ok(st.learningV2.auto === true && !!planFind(gptPlan(), t) && fut.length >= 10 && !!st.learningV2.road && Object.keys(st.learningV2.road.keys).length === fut.length, "打開自動排程：今天和之後每一天都排好（全程規劃）");
     setView("plan"); await wait(10);
     ok(!!document.querySelector("#sched-body .road-card .road-ms li") && !/開啟自動排程/.test(document.querySelector("#sched-body .road-card").textContent), "時程頁顯示全程規劃：各個驗收來不來得及");
+    const picker = document.querySelectorAll(".week-picker button");
+    ok(picker.length === 7 && document.querySelector('.week-picker [aria-current="date"]').dataset.d === t, "週日期列標示今天");
+    picker[2].click();
+    ok(view === "calendar" && calUI.v === "day" && calUI.d === picker[2].dataset.d && document.activeElement.dataset.v === "day", "點選日期打開當天行事曆並移入焦點");
+    setView("plan");
     const nd = fut[0], nid = nd.items.find(x => x.id && !st.done[x.id]);
     if (nid){ const bS = stats(); st.done[nid.id] = t; commit(bS); }
     ok(!nid || !gptPlan().days.some(d => d.date > t && d.items.some(x => x.id === nid.id && x.s === "todo")), "提早完成明天的任務：重排後不會留在之後的日子");

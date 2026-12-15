@@ -254,7 +254,14 @@ document.addEventListener("click", function(e){
     else calUI.d = memAdd(cd, calUI.v === "week" ? 7 * n : n);
     calUI.open = ""; renderDlg(); return;
   }
-  if (act === "cal-day"){ calUI.d = el.getAttribute("data-d"); calUI.v = "day"; calUI.open = ""; renderDlg(); return; }
+  if (act === "cal-day"){
+    calUI.d = el.getAttribute("data-d"); calUI.v = "day"; calUI.open = ""; calUI.addErr = ""; calUI.err = "";
+    if (el.closest(".week-picker")){
+      setView("calendar");
+      document.querySelector('#sched-body [data-act="cal-v"][data-v="day"]').focus();
+    } else renderDlg();
+    return;
+  }
   if (act === "cal-edit"){ var key = el.getAttribute("data-d") + "|" + el.getAttribute("data-i"); calUI.open = calUI.open === key ? "" : key; calUI.err = ""; renderDlg(); return; }
   if (act === "cal-reset-day"){
     d = el.getAttribute("data-d"); before = stats();

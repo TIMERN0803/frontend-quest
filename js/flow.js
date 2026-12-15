@@ -42,14 +42,19 @@ function showFlow(){
   document.getElementById("flow").hidden = false;
   document.body.style.overflow = "hidden";
   renderFlow();
-  var c = document.getElementById("flow-main") || document.getElementById("flow-close"); if (c) c.focus();
+  document.getElementById("flow-panel").scrollTop = 0;
+  var c = document.getElementById("flow-main") || document.getElementById("flow-close"); if (c) c.focus({preventScroll:true});
 }
 function closeFlow(){
   flowOpen = null; flowMode = ""; flowView = ""; flowBefore = null;
   document.getElementById("flow").hidden = true;
   document.body.style.overflow = "";
   render();
-  if (flowOpener && flowOpener.focus && document.body.contains(flowOpener)) flowOpener.focus();
+  if (flowOpener && flowOpener.focus && document.body.contains(flowOpener)) flowOpener.focus({preventScroll:true});
+  else if (flowOpener && flowOpener.dataset.act === "flow-today"){
+    var home = document.querySelector('#npc [data-act="flow-today"]');
+    if (home) home.focus({preventScroll:true});
+  }
   flowOpener = null;
 }
 /* 課程、一步步學、程式實作關掉之後回到流程：重新看真實資料決定下一步 */
@@ -59,7 +64,7 @@ function flowAfterPanel(){
   document.body.style.overflow = "hidden";
   if (flowMode === "task") flowResume();
   renderFlow();
-  var c = document.getElementById("flow-main") || document.getElementById("flow-close"); if (c) c.focus();
+  var c = document.getElementById("flow-main") || document.getElementById("flow-close"); if (c) c.focus({preventScroll:true});
 }
 /* 接續點：任務、步驟、嘗試次數、提示層數（同步）；草稿不在這裡 */
 function flowResume(){
@@ -91,20 +96,24 @@ function renderFlow(){
   var id = flowOpen, F = fq2FlowSteps(st, id, flowEnv()), n = F.steps.length;
   var newlyDone = flowBefore && ((st.done[id] && !flowBefore.done[id]) || (levelOf(id) >= 3 && fq2Level(flowBefore, id) < 3));
   if (newlyDone && flowView !== "next") flowView = "done";
-  var at = F.cur < 0 ? n : F.cur, pct = Math.round(at / Math.max(1, n) * 100);
+  var at = F.steps.filter(function(x){ return x.done; }).length, pct = Math.round(at / Math.max(1, n) * 100);
   var html = '<div class="lesson-bar flow-bar"><span class="eyebrow">專注學習 · ' + esc(flowUnitName(id)) + '</span>' +
-    '<button class="btn ghost" data-act="flow-close" id="flow-close">' + (F.cur < 0 ? "離開" : "暫停，之後接續") + '</button></div>' +
-    '<div class="g-prog"><span class="px-label gold" aria-hidden="true">' + Math.min(at + 1, n) + ' / ' + n + '</span>' +
-    '<div class="xpbar gold" role="progressbar" aria-label="這個任務的進度" aria-valuemin="0" aria-valuemax="' + n + '" aria-valuenow="' + at + '" aria-valuetext="第 ' + Math.min(at + 1, n) + ' 步，共 ' + n + ' 步"><b style="width:' + pct + '%"></b></div></div>' +
+    '<button class="btn ghost" data-act="flow-close" id="flow-close">' + (F.cur < 0 ? "離開" : "暫停學習") + '</button></div>' +
+    '<div class="g-prog"><span class="px-label gold" aria-hidden="true">已完成 ' + at + ' / ' + n + ' 步</span>' +
+    '<div class="xpbar gold" role="progressbar" aria-label="這個任務的進度" aria-valuemin="0" aria-valuemax="' + n + '" aria-valuenow="' + at + '" aria-valuetext="已完成 ' + at + ' 步，共 ' + n + ' 步"><b style="width:' + pct + '%"></b></div></div>' +
+    (flowView === "done" ? '<h2 id="flow-title">' + esc(flowTitle(id)) + '</h2>' :
     '<div class="lsec"><h2 id="flow-title">' + esc(flowTitle(id)) + '</h2><p class="intro">' + fmt(QUEST_INDEX[id].q.d) + '</p>' +
-      (QUEST_INDEX[id].q.link ? '<p><a href="' + esc(QUEST_INDEX[id].q.link) + '" target="_blank" rel="noopener">' + esc(QUEST_INDEX[id].q.lt || "開啟教材") + ' ↗</a><span class="hint">（Mentor 指定的外部教材，照原本的方式做）</span></p>' : "") + '</div>';
+      (QUEST_INDEX[id].q.link ? '<p><a href="' + esc(QUEST_INDEX[id].q.link) + '" target="_blank" rel="noopener">' + esc(QUEST_INDEX[id].q.lt || "開啟教材") + ' ↗</a><span class="hint">（Mentor 指定的外部教材，照原本的方式做）</span></p>' : "") + '</div>');
   html += flowView === "done" ? flowDoneHTML(id, F) : flowStepHTML(id, F);
+  if (flowView === "done") html += '<details class="flow-reference"><summary>任務說明與教材</summary><p>' + fmt(QUEST_INDEX[id].q.d) + '</p>' +
+    (QUEST_INDEX[id].q.link ? '<a href="' + esc(QUEST_INDEX[id].q.link) + '" target="_blank" rel="noopener">' + esc(QUEST_INDEX[id].q.lt || "開啟教材") + ' ↗</a>' : "") + '<p>正式驗收進度請到「時程」查看。</p></details>';
   html += '<section class="lsec"><h3>步驟</h3><ol class="flow-steps">' + F.steps.map(function(x, i){
     var cls = x.skipped ? "skip" : x.done ? "ok" : i === F.cur ? "cur" : "todo";
-    var tag = x.skipped ? "略過（小測驗已通過）" : x.done ? "完成" : i === F.cur ? "目前" : "還沒做";
+    var tag = x.skipped ? "略過（小測驗已通過）" : x.done ? "完成" : i === F.cur ? "目前" : "待完成";
     return '<li class="' + cls + '"' + (i === F.cur ? ' aria-current="step"' : "") + '><span class="mk" aria-hidden="true">' + (x.done ? "✓" : i + 1) + '</span><span>' + esc(x.t) + '</span><span class="hint">' + tag + '</span></li>';
   }).join("") + '</ol></section>';
   panel.innerHTML = html;
+  if (flowView === "done") panel.scrollTop = 0;
 }
 var FLOW_HOW = {
   learn:"先讀觀念說明和範例，在練習區試寫看看。",
@@ -117,7 +126,7 @@ var FLOW_CTA = {learn:"開始上課", guide:"開始一步步學", quiz:"去做�
 function flowStepHTML(id, F){
   if (F.cur < 0){
     return '<section class="lsec flow-card"><b>這個任務的步驟都完成了。</b><p class="hint">之後記憶殿堂會在到期時找你複習。要往下走，回到「開始今日學習」看下一個建議。</p>' +
-      '<div class="flow-cta"><button class="btn big green" data-act="flow-next" id="flow-main">看下一個建議</button></div></section>';
+      '<div class="flow-cta"><button class="btn big green" data-act="flow-next" id="flow-main">' + ICON.next + '看下一個建議</button></div></section>';
   }
   var x = F.steps[F.cur], note = "", sub = "";
   if (x.k === "indep"){
@@ -125,22 +134,24 @@ function flowStepHTML(id, F){
     if (I.assisted) note = '<p class="warn-note" role="status">這次挑戰已經用了輔助（' + esc(I.by || "提示") + '）：通過也記成「輔助完成」，不會升到能獨立實作。' + esc(md(I.retry)) + ' 起再從起始程式碼挑戰一次。</p>';
     else if (I.active) note = '<p class="hint">今天已經開始挑戰（第 ' + I.n + ' 次），可以接著做；草稿只存在這台裝置。</p>';
   }
-  if (F.diag && (x.k === "learn" || x.k === "guide")) sub = '<button class="btn ghost" data-act="flow-diag">我學過了，先考小測驗</button>';
+  if (F.diag && (x.k === "learn" || x.k === "guide")) sub = '<button class="btn action-outline" data-act="flow-diag">' + ICON.check + '我學過了，先考小測驗</button>';
   return '<section class="lsec flow-card"><span class="px-label">第 ' + (F.cur + 1) + ' 步</span><h3>' + esc(x.t) + '</h3><p>' + fmt(FLOW_HOW[x.k]) + '</p>' + note +
-    (F.diag && (x.k === "learn" || x.k === "guide") ? '<p class="hint">學過的話可以先考小測驗：通過就略過課程和示範，直接動手做（不會自動完成任務，也不會自動升級）。</p>' : "") +
+    (F.diag && (x.k === "learn" || x.k === "guide") ? '<p class="hint">通過小測驗就能跳過示範，直接進入實作。</p>' : "") +
     '<div class="flow-cta"><button class="btn big green" data-act="flow-step" data-k="' + x.k + '" id="flow-main">' + FLOW_CTA[x.k] + '</button>' + sub + '</div></section>';
 }
 function flowDoneHTML(id, F){
   var S = fq2FlowSummary(flowBefore, st, id, flowEnv(), today()), q = QUEST_INDEX[id].q, li = [];
-  if (S.got.length) li.push("完成：" + S.got.map(function(k){ return FQ2_FLOW_KINDS[k]; }).join("、"));
-  if (S.taskDone) li.push("任務完成 +" + q.xp + " XP（今天打卡了）");
-  if (S.lvTo > S.lvFrom) li.push("學習狀態：" + LEVELS[S.lvFrom].n + " → " + LEVELS[S.lvTo].n);
-  if (S.nextReview) li.push("下次複習：" + md(S.nextReview) + "（記憶殿堂會提醒你）");
-  if (F.cur >= 0 && F.steps[F.cur].k === "indep") li.push("還差一步：獨立挑戰（不看提示）。可以現在做，也可以之後再挑戰。");
-  return '<section class="lsec flow-card done" role="status"><span class="px-label green">Clear</span><h3>做得好！</h3><ul class="rules">' + li.map(function(t){ return '<li>' + esc(t) + '</li>'; }).join("") + '</ul>' +
-    '<p class="hint">XP、學習狀態、知識熟練度和公司正式驗收是分開算的：這裡完成不代表正式驗收。</p>' +
-    '<div class="flow-cta">' + (F.cur >= 0 ? '<button class="btn big green" data-act="flow-continue" id="flow-main">繼續：' + esc(F.steps[F.cur].t) + '</button><button class="btn ghost" data-act="flow-next">看下一個建議</button>'
-      : '<button class="btn big green" data-act="flow-next" id="flow-main">看下一個建議</button>') + '<button class="btn ghost" data-act="flow-close">今天先到這裡</button></div></section>';
+  var milestone = S.taskDone ? "任務完成" : "獨立挑戰成功";
+  if (S.got.length) li.push("完成了" + S.got.map(function(k){ return FQ2_FLOW_KINDS[k].split("：")[0]; }).join("、"));
+  if (S.lvTo > S.lvFrom) li.push(LEVELS[S.lvFrom].n + " → " + LEVELS[S.lvTo].n);
+  if (S.nextReview) li.push("下次複習 · " + md(S.nextReview));
+  return '<section class="lsec flow-card done" role="status"><div class="finish-banner">' +
+    art("celebrate.png", "", "finish-bit") + '<div><span class="eyebrow">本次成果</span><h3>' + milestone + '！</h3>' +
+    (S.taskDone ? '<strong class="earned-xp">+' + q.xp + ' XP</strong><span class="finish-day">今天已打卡</span>' : "") +
+    '</div></div><ul class="finish-list">' + li.map(function(t){ return '<li>' + ICON.check + esc(t) + '</li>'; }).join("") + '</ul>' +
+    (F.cur >= 0 && F.steps[F.cur].k === "indep" ? '<p class="hint">下一步可以不看提示再做一次，也可以改天挑戰。</p>' : "") +
+    '<div class="flow-cta">' + (F.cur >= 0 ? '<button class="btn big green" data-act="flow-continue" id="flow-main">' + ICON.play + '繼續' + esc(F.steps[F.cur].t.split('：')[0]) + '</button><button class="btn action-outline" data-act="flow-next">' + ICON.next + '看下一個建議</button>'
+      : '<button class="btn big green" data-act="flow-next" id="flow-main">' + ICON.next + '看下一個建議</button>') + '<button class="btn action-outline" data-act="flow-close">' + ICON.pause + '今天先到這裡</button><button class="btn action-soft" data-act="flow-report">' + ICON.report + '結束並填寫今日回報</button></div></section>';
 }
 /* 階段能力驗收：狀態、缺口和綜合挑戰（現有階段挑戰不看提示重做） */
 function flowCpHTML(){
@@ -247,30 +258,41 @@ document.addEventListener("click", function(e){
   if (act === "flow-today"){
     var c = flowTodayCta();
     if (c.kind === "review") memOpenSession("daily");
-    else if (c.kind === "flow") openFlow(c.id);
+    else if (c.kind === "flow"){
+      openFlow(c.id);
+      if (flowOpen !== c.id || fq2IndepState(st, c.id, today()).active) return;
+      var F = fq2FlowSteps(st, c.id, flowEnv()), next = F.steps[F.cur];
+      // 從首頁進入課文不算讀完。獨立挑戰要先看規則，再自行開始。
+      if (next && next.k === "learn") openLesson(c.id, true);
+      else if (next && next.k !== "indep") flowStartStep(c.id, next.k);
+    }
     else toast(esc(c.reason));
     return;
   }
   if (act === "work-hint"){ showHintLayer(); return; }
   if (!flowOpen) return;
+  if (act === "flow-report"){ closeFlow(); rpOpen(today()); return; }
   if (act === "flow-close"){ closeFlow(); return; }
   if (act === "flow-next"){ flowNext(); return; }
   if (act === "flow-continue"){ flowView = ""; flowBefore = JSON.parse(JSON.stringify(st)); renderFlow(); var m = document.getElementById("flow-main"); if (m) m.focus(); return; }
   if (act === "flow-diag"){ flowView = ""; openLesson(flowOpen); flowToQuiz(); return; }
   if (act === "flow-step"){
-    var k = el.getAttribute("data-k"), id = flowOpen;
-    flowView = "";
-    if (k === "learn"){ flowV2().seen = fq2FlowSeen(st, id, today()); flowSave(); openLesson(id); }
-    else if (k === "guide") openGuide(id);
-    else if (k === "quiz"){ openLesson(id); flowToQuiz(); }
-    else if (k === "practice") openWork(id);
-    else if (k === "indep") openWork(id, {indep:true});
+    flowStartStep(flowOpen, el.getAttribute("data-k"));
     return;
   }
   if (act === "flow-cp-date"){ flowCpSaveDate(el.getAttribute("data-id")); return; }
   if (act === "flow-boss"){ openWork(el.getAttribute("data-k"), {indep:true, cp:true}); return; }
 });
+function flowStartStep(id, k){
+  flowView = "";
+  if (k === "learn"){ flowV2().seen = fq2FlowSeen(st, id, today()); flowSave(); openLesson(id); }
+  else if (k === "guide") openGuide(id);
+  else if (k === "quiz"){ openLesson(id); flowToQuiz(); }
+  else if (k === "practice") openWork(id);
+  else if (k === "indep") openWork(id, {indep:true});
+}
 function flowToQuiz(){
+  if (compactLesson.matches){ showLessonPage(quizPage); return; }
   var q = document.getElementById("quiz-status");
   if (q){ var sec = q.closest(".lsec"); if (sec && sec.scrollIntoView) sec.scrollIntoView({block:"start"}); var b = sec && sec.querySelector(".qopt"); if (b) b.focus(); }
 }

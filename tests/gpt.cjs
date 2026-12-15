@@ -35,7 +35,16 @@ module.exports = async () => {
   st.gpt = null; saveLocal();
   gptOpen("plan", t);
   ok(document.getElementById("gpt-prompt") && document.getElementById("gpt-prompt").value === gptPrompt(), "對話框顯示提示詞");
-  gptUI.reply = reply;
+  ok(gptOpts().mode === "day" && !document.getElementById("gpt-reply"), "指定日期預設單日，第一步只設定範圍");
+  click('[data-act="gpt-step"][data-v="2"]');
+  ok(document.getElementById("gpt-reply") && !document.getElementById("gpt-prompt"), "第二步只處理回覆");
+  gptUI.reply = "這不是計畫";
+  click('[data-act="gpt-import"]');
+  const replyBox = document.getElementById("gpt-reply");
+  ok(replyBox.value === gptUI.reply && replyBox.getAttribute("aria-invalid") === "true" && document.getElementById("reply-error"), "計畫格式錯誤保留輸入並顯示可辨識的錯誤訊息");
+  replyBox.value = reply;
+  replyBox.dispatchEvent(new Event("input", {bubbles:true}));
+  ok(!replyBox.hasAttribute("aria-invalid") && !document.getElementById("reply-error") && gptUI.reply === reply, "修改回覆時移除過期錯誤提示，保留同一輸入欄位");
   click('[data-act="gpt-import"]');
   ok(!st.gpt && document.querySelector('[data-act="gpt-confirm"]') && /zz99/.test(document.getElementById("dlg-box").textContent), "按「檢查計畫」先顯示預覽和提醒，還沒存");
   const nBk = listBackups().length;
@@ -89,6 +98,7 @@ module.exports = async () => {
   const cpSaved = JSON.stringify(st.learningV2 || null), gptSaved = JSON.stringify(st.gpt), msSaved = JSON.stringify(MILESTONES);
   const d1 = memAdd(t, 5), d2 = memAdd(t, 9);
   gptOpen("plan", t);
+  click('[data-act="gpt-step"][data-v="2"]');
   gptUI.reply = wrap({note:"只調整目標日", days:[], checkpoints:[{id:"fq2-cp-css", targetDate:d1, why:"先把 CSS 打底"}, {id:"fq2-cp-nope", targetDate:d1}]});
   click('[data-act="gpt-import"]');
   const box = () => document.getElementById("dlg-box").textContent;
@@ -130,6 +140,15 @@ module.exports = async () => {
   /* ---------- 每日回報（A 軌） ---------- */
   rpOpen(t);
   const setv = (id, v) => { const e = document.getElementById(id); e.value = v; e.dispatchEvent(new Event("input", {bubbles:true})); };
+  const changeReport = (id, v) => { const e = document.getElementById(id); e.value = v; e.dispatchEvent(new Event("change", {bubbles:true})); };
+  setv("rp-note", "保留草稿");
+  click('[data-act="rp-time"][data-v="30"]');
+  changeReport("rp-date", y);
+  ok(document.getElementById("rp-note").value !== "保留草稿" && !document.querySelector('[data-then="plan"]'), "補填過去日期不會誤排明天或帶入今天的草稿");
+  changeReport("rp-date", t);
+  ok(document.getElementById("rp-note").value === "保留草稿" && document.getElementById("rp-actual").value === "30", "切換日期後還原草稿和快速選取的分鐘數");
+  changeReport("rp-pick", "d1"); changeReport("rp-pick", "d1");
+  ok(document.getElementById("rp-ev").value === "d1", "依課程選擇證據不重複加入");
   setv("rp-did", "看 https://git.example.com/pull/3");
   click('[data-act="rp-save"]');
   ok(!st.coLog[t] && /網址/.test(document.getElementById("dlg-box").textContent), "貼了網址（真實 PR 連結）不能存");
@@ -177,6 +196,17 @@ module.exports = async () => {
   document.getElementById("backup-in").value = txt;
   document.querySelector('[data-act="backup-paste-go"]').click();
   ok(st.done.d1 === t && !document.getElementById("backup-in") && st.gpt && planFind(st.gpt, y), "貼上備份文字後進度和計畫都還原");
+  /* 回報的明日時間僅在驗證通過並儲存後套用 */
+  st = normalize(blank()); st.learningV2 = fq2Normalize({auto:true}); commit(stats());
+  rpOpen(t);
+  ok(!!document.getElementById("rp-budget") && !document.querySelector('#dlg [data-then="plan"]'), "開啟自動排程後可直接設定明日時間");
+  changeReport("rp-budget", "0"); closeDlg();
+  ok(st.daily.over[tm] == null, "取消回報不改明天的時間");
+  rpOpen(t); changeReport("rp-budget", "0"); setv("rp-note", "https://example.com/");
+  click('[data-act="rp-save"]');
+  ok(st.daily.over[tm] == null && document.querySelector(".report-panel [role=alert]"), "回報未通過檢查時不重排");
+  setv("rp-note", "練習排版"); click('[data-act="rp-save"]');
+  ok(st.daily.over[tm] === 0 && document.querySelector("#gptplan .rp-tomorrow") && !dlgState, "儲存回報套用明日時間，首頁顯示明日摘要");
   st = normalize(JSON.parse(saved)); saveLocal(); render();
   return out;
 };

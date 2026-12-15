@@ -5,7 +5,7 @@
    要在 company.js 之後、main.js 之前載入。 */
 "use strict";
 
-var memUI = {q:"", note:"", abyssAll:false, notesAll:false};
+var memUI = {drafts:{}, q:"", note:"", abyssAll:false, notesAll:false};
 
 function memTitle(kid){ var e = QUEST_INDEX[kid]; return e ? e.q.t : kid; }
 function memRegion(kid){ var e = QUEST_INDEX[kid]; return e ? "Lv" + e.stage + " " + REGIONS[e.stage].name : ""; }
@@ -22,9 +22,17 @@ function renderMemory(){
   var m = st.mem, now = today(), pri = memPriFn(now), queue = memQueue(m, now, null, pri), due = memDue(m, now);
   var sub = document.getElementById("memory-sub");
   if (sub) sub.textContent = Object.keys(m.items).length ? "今天待複習 " + queue.length + " 個知識點" : "通過任何一課的小測驗，知識點就會加入複習排程";
-  el.innerHTML = '<p class="warn-note">熟練度 Lv.0–5 是系統根據你的練習表現（題型、答對與否、間隔時間、獨立實作）<b>估算</b>的指標，不是真實的大腦記憶保留率，也跟任務完成、XP、學習狀態分開計算。</p>' +
-    '<div class="mem-grid">' + memSecToday(m, now, queue, due, pri) + memSecWeek(m, now) + memSecTrial(m, now) + memSecCodex(m) +
-    memSecMastery(m, now) + memSecAbyss(m, now) + memSecNotes(m) + memSecHistory(m, now) + '</div>';
+  var expanded = Array.from(el.querySelectorAll("details[id][open]"), function(d){ return d.id; });
+  function group(id, title, content){
+    return '<details class="card plan-more mem-group" id="' + id + '"><summary>' + title + '</summary><div class="mem-grid">' + content + '</div></details>';
+  }
+  var info = '<p class="hint mem-wide">複習間隔為 1、3、7、14、30、60、90 天。熟練度 Lv.0–5 依練習表現估算，不是真實的大腦記憶保留率，也不影響任務進度或 XP。</p>';
+  el.innerHTML = memSecToday(m, now, queue, due, pri) +
+    group("mem-errors", "錯題練習 · " + memOpenAbyss(m).length + " 題待練習", memSecAbyss(m, now)) +
+    group("mem-journal", "學習筆記 · " + memNoteCount(m) + " 則", memSecNotes(m)) +
+    group("mem-progress", "複習日程與熟練度", memSecWeek(m, now) + memSecMastery(m, now) + info + memSecHistory(m, now)) +
+    group("mem-challenges", "每週試煉與知識卡挑戰", memSecTrial(m, now) + memSecCodex(m));
+  expanded.forEach(function(id){ var d = document.getElementById(id); if (d) d.open = true; });
 }
 
 function memSecToday(m, now, queue, due, pri){
@@ -33,7 +41,8 @@ function memSecToday(m, now, queue, due, pri){
   var n = Math.min(M.items, queue.length);
   var step1 = queue.length ? '<button class="btn" data-act="mem-start">開始每日複習（' + n + ' 題）</button>' :
     (doneToday ? '<span class="pass-tag">今天的複習完成了（' + doneToday + ' 個知識點）</span>' : '<span class="hint">今天沒有到期的知識點。</span>');
-  var rows = ['<li><b>舊知識複習 · ' + M.review + ' 分鐘</b><span class="hint">今天到期 ' + queue.length + ' 個（每日上限 ' + cap + '，已複習 ' + doneToday + '）</span>' + step1 + '</li>'];
+  if (!queue.length) step1 += '<button class="btn secondary" data-act="view" data-v="world">查看今天的學習任務</button>';
+  var rows = ['<li><b>舊知識複習 · ' + M.review + ' 分鐘</b><span class="hint">今天到期 ' + queue.length + ' 個（每日上限 ' + cap + '，已複習 ' + doneToday + '）</span></li>'];
   if (M.learn){
     var ci = currentStage(), nid = nextQuestId(ci), co = Object.keys(QUEST_INDEX).filter(function(id){ return isCompany(id) && !st.done[id] && metaOf(id).pri === "P0"; })[0];
     rows.push('<li><b>新知識學習 · ' + M.learn + ' 分鐘</b><span class="hint">照原本的主線或公司實務支線往前走，複習不會擋住它們。</span><span class="row">' +
@@ -51,12 +60,14 @@ function memSecToday(m, now, queue, due, pri){
       (nk ? '<button class="btn ghost small" data-act="mem-note-open" data-k="' + nk + '">寫「' + esc(memTitle(nk)) + '」的筆記</button>' : '<span class="hint">學過的知識點都寫過筆記了。</span>') + '</li>');
   }
   var backlog = due.length - queue.length - doneToday;
-  return '<section class="card panel mem-wide"><h3>今日記憶複習</h3>' +
+  var first = queue.length ? '<p>先從「' + esc(memTitle(queue[0])) + '」開始 · 預留 ' + M.review + ' 分鐘</p>' : "";
+  return '<section class="card panel mem-today"><h3>今日記憶複習</h3>' + first + step1 +
+    '<details id="mem-settings"><summary>調整學習時間與上限 · ' + esc(M.n) + '</summary>' +
     '<div class="row mem-modes" role="group" aria-label="今天的學習時間">' + modes + '</div>' +
     '<ol class="mem-flow">' + rows.join("") + '</ol>' +
     (backlog > 0 ? '<p class="hint">還有 ' + backlog + ' 個到期的知識點超過今天的上限，會自動排到之後幾天，不會一次堆在同一天。</p>' : "") +
     '<p class="hint">複習不會鎖住任何任務；跳過一天也不會扣分、不會重設進度，排程會自動往後調整。' + (mode === "busy" ? "忙碌模式只做 5～10 分鐘的複習，其他都可以明天再說。" : "") + '</p>' +
-    '<label class="hint mem-cap">每日複習上限 <select id="mem-cap">' + MEM_CAP_OPTIONS.map(function(c){ return '<option value="' + c + '"' + (c === memCap(m) ? " selected" : "") + '>' + c + ' 個知識點</option>'; }).join("") + '</select></label></section>';
+    '<label class="hint mem-cap">每日複習上限 <select id="mem-cap">' + MEM_CAP_OPTIONS.map(function(c){ return '<option value="' + c + '"' + (c === memCap(m) ? " selected" : "") + '>' + c + ' 個知識點</option>'; }).join("") + '</select></label></details></section>';
 }
 
 function memSecWeek(m, now){
@@ -135,25 +146,30 @@ function memSecCodex(m){
     (n >= 3 ? '<button class="btn sky" data-act="mem-codex-start">開始圖鑑挑戰</button>' : '<p class="hint">先收集 3 課以上的知識卡。</p>') + '</section>';
 }
 
-function memSecNotes(m){
+function memNoteResults(m){
   var ks = memKnowledge().filter(function(k){ return m.items[k] || !memNoteEmpty(m.notes[k]); }), q = memUI.q.trim().toLowerCase();
   if (q) ks = ks.filter(function(k){ var n = m.notes[k] || {}; return (memTitle(k) + " " + MEM_NOTE_FIELDS.map(function(f){ return n[f.k] || ""; }).join(" ")).toLowerCase().indexOf(q) >= 0; });
   ks.sort(function(a, b){ return (memNoteEmpty(m.notes[a]) ? 1 : 0) - (memNoteEmpty(m.notes[b]) ? 1 : 0) || QUEST_INDEX[a].stage - QUEST_INDEX[b].stage; });
-  var count = memNoteCount(m), hidden = 0;
+  var hidden = 0;
   if (!q && !memUI.notesAll){ var blank0 = 0; ks = ks.filter(function(k){ if (!memNoteEmpty(m.notes[k]) || k === memUI.note) return true; blank0++; if (blank0 <= 8) return true; hidden++; return false; }); }
   var rows = ks.map(function(k){
     var n = m.notes[k] || {}, has = !memNoteEmpty(n);
     if (memUI.note === k) return '<li class="note-edit"><b>' + esc(memTitle(k)) + '</b>' + MEM_NOTE_FIELDS.map(function(f){
-        return '<label class="hint" for="note-' + f.k + '">' + esc(f.t) + '</label><textarea class="work-input note-ta" id="note-' + f.k + '">' + esc(n[f.k] || "") + '</textarea>'; }).join("") +
+        return '<label class="hint" for="note-' + f.k + '">' + esc(f.t) + '</label><textarea class="work-input note-ta" id="note-' + f.k + '">' + esc((memUI.drafts[k] || n)[f.k] || "") + '</textarea>'; }).join("") +
       '<div class="row"><button class="btn sky small" data-act="mem-note-save" data-k="' + k + '">儲存筆記</button><button class="btn ghost small" data-act="mem-note-cancel">取消</button>' + (has ? '<button class="linkbtn" data-act="mem-note-del" data-k="' + k + '">清空這則筆記</button>' : "") + '</div></li>';
     return '<li><div class="note-row"><b>' + esc(memTitle(k)) + '</b>' + (m.items[k] ? memLv(m.items[k].masteryLevel) : "") + '<button class="btn ghost small" data-act="mem-note-open" data-k="' + k + '">' + (has ? "編輯" : "寫筆記") + '</button></div>' +
       (has ? '<div class="note-view">' + MEM_NOTE_FIELDS.filter(function(f){ return String(n[f.k] || "").trim(); }).map(function(f){ return '<p><span class="hint">' + esc(f.t) + '</span><br>' + esc(n[f.k]) + '</p>'; }).join("") + '<span class="hint">更新：' + esc(n.updatedAt || "") + '</span></div>' : "") + '</li>';
   }).join("");
+  return (rows ? '<ul class="notes">' + rows + '</ul>' : '<p class="hint">' + (q ? "找不到符合的筆記。" : "通過小測驗的知識點會出現在這裡。") + '</p>') +
+    (hidden ? '<button class="linkbtn" data-act="mem-notes-all">還有 ' + hidden + ' 個知識點還沒寫筆記，全部顯示</button>' : (memUI.notesAll && !q ? '<button class="linkbtn" data-act="mem-notes-all">收合</button>' : ""));
+}
+
+function memSecNotes(m){
+  var count = memNoteCount(m);
   return '<section class="card panel mem-wide" id="mem-notes"><h3>學習筆記（費曼學習法）</h3>' +
     '<p class="hint">選填：用自己的話回答四個問題——是什麼、為什麼需要、跟 Figma 或設計知識的關聯、工作上什麼時候用。寫不出來的地方，就是還沒真的懂的地方。不寫也不會扣分。</p>' +
     '<div class="row"><input type="search" id="mem-note-q" placeholder="搜尋知識點或筆記內容" value="' + esc(memUI.q) + '" aria-label="搜尋筆記"><button class="btn ghost small" data-act="mem-note-export"' + (count ? "" : " disabled") + '>匯出 Markdown（' + count + ' 則）</button></div>' +
-    (rows ? '<ul class="notes">' + rows + '</ul>' : '<p class="hint">' + (q ? "找不到符合的筆記。" : "通過小測驗的知識點會出現在這裡。") + '</p>') +
-    (hidden ? '<button class="linkbtn" data-act="mem-notes-all">還有 ' + hidden + ' 個知識點還沒寫筆記，全部顯示</button>' : (memUI.notesAll && !q ? '<button class="linkbtn" data-act="mem-notes-all">收合</button>' : "")) + '</section>';
+    '<div id="mem-note-results">' + memNoteResults(m) + '</div></section>';
 }
 
 /* 趨勢：單一數列的長條圖（每天複習幾題）和折線圖（平均熟練度），旁邊附表格 */
@@ -319,6 +335,7 @@ function memRate(self){
   }
   S.i++; memResetQ();
   commit(before);
+  document.getElementById("dlg-box").scrollTop = 0;
 }
 /* 綜合實作：試煉出題的知識點裡，有程式實作、而且合格過的任務，挑熟練度最低的一題做獨立挑戰 */
 function memTrialBuild(T){
@@ -339,7 +356,7 @@ function memSaveNote(k){
   MEM_NOTE_FIELDS.forEach(function(f){ var el = document.getElementById("note-" + f.k); n[f.k] = el ? el.value.trim().slice(0, 3000) : ""; if (n[f.k]) any = true; });
   var before = stats(), old = st.mem.notes[k];
   if (any){ n.createdAt = old && old.createdAt || today(); n.updatedAt = today(); st.mem.notes[k] = n; } else delete st.mem.notes[k];
-  memUI.note = ""; commit(before); toast(any ? "筆記已儲存" : "筆記已清空");
+  delete memUI.drafts[memUI.note]; memUI.note = ""; commit(before); toast(any ? "筆記已儲存" : "筆記已清空");
 }
 function memDownload(name, text, type){
   try {
@@ -395,11 +412,14 @@ document.addEventListener("click", function(e){
     var T = st.mem.trials[memWeekKey(today())]; if (!T || !T.build) return;
     closeDlg(); openWork(T.build.id, {indep:true}); return;
   }
-  if (act === "mem-note-open"){ memUI.note = el.getAttribute("data-k"); memUI.q = ""; if (dlgState) closeDlg(); if (lessonOpen) closeLesson(); setView("memory"); renderMemory();
-    var ta = document.getElementById("note-what"); if (ta){ ta.scrollIntoView({block:"center"}); ta.focus(); } return; }
-  if (act === "mem-note-cancel"){ memUI.note = ""; renderMemory(); return; }
+  if (act === "mem-note-open"){ memUI.note = el.getAttribute("data-k"); memUI.q = ""; if (dlgState) closeDlg(); if (lessonOpen) closeLesson();
+    if (view !== "memory") setView("memory");
+    renderMemory();
+    document.getElementById("mem-journal").open = true;
+    var ta = document.getElementById("note-what"); if (ta){ ta.scrollIntoView({block:"nearest"}); if (!window.matchMedia("(any-pointer: coarse)").matches) ta.focus({preventScroll:true}); } return; }
+  if (act === "mem-note-cancel"){ delete memUI.drafts[memUI.note]; memUI.note = ""; renderMemory(); return; }
   if (act === "mem-note-save"){ memSaveNote(el.getAttribute("data-k")); return; }
-  if (act === "mem-note-del"){ k = el.getAttribute("data-k"); before = stats(); delete st.mem.notes[k]; memUI.note = ""; commit(before); return; }
+  if (act === "mem-note-del"){ k = el.getAttribute("data-k"); before = stats(); delete st.mem.notes[k]; delete memUI.drafts[memUI.note]; memUI.note = ""; commit(before); return; }
   if (act === "mem-note-export"){
     var md0 = memNotesMarkdown(st.mem, memTitle, today());
     if (!memDownload("frontend-quest-notes-" + today() + ".md", md0, "text/markdown")) toast("無法下載，請改用複製");
@@ -444,12 +464,15 @@ document.addEventListener("click", function(e){
   if (act === "mem-rate"){ if (S.ph !== "done") return; memRate(el.getAttribute("data-s")); return; }
 });
 document.addEventListener("keydown", function(e){
-  if (e.key === "Enter" && e.target && e.target.id === "mem-text"){ e.preventDefault(); var b = document.querySelector('[data-act="mem-submit"]'); if (b) b.click(); }
+  if (!e.isComposing && e.keyCode !== 229 && e.key === "Enter" && e.target && e.target.id === "mem-text"){ e.preventDefault(); var b = document.querySelector('[data-act="mem-submit"]'); if (b) b.click(); }
 });
 document.addEventListener("input", function(e){
   if (e.target && e.target.id === "mem-note-q"){
-    memUI.q = e.target.value; var pos = e.target.selectionStart; renderMemory();
-    var n = document.getElementById("mem-note-q"); if (n){ n.focus(); try { n.setSelectionRange(pos, pos); } catch(err){} }
+    memUI.q = e.target.value;
+    document.getElementById("mem-note-results").innerHTML = memNoteResults(st.mem);
+  } else if (memUI.note && e.target.matches(".note-ta")){
+    var draft = memUI.drafts[memUI.note] || (memUI.drafts[memUI.note] = {});
+    MEM_NOTE_FIELDS.forEach(function(f){ draft[f.k] = document.getElementById("note-" + f.k).value; });
   }
 });
 document.addEventListener("change", function(e){

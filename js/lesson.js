@@ -88,7 +88,7 @@ function paint(host, html, opts){
     host.style.overflow = "hidden"; host.style.height = Math.ceil(pv.offsetHeight * sc) + "px";
   } else { host.style.overflow = ""; host.style.height = ""; }
 }
-function lessonHTML(id){
+function lessonHTML(id, direct){
   var L = LESSONS[id], info = QUEST_INDEX[id], q = info.q, sg = STAGES[info.stage], pv = [], pvo = [];
   var blocks = L.blocks.map(function(b, bi){
     var bid = ' id="lb-'+bi+'"';   // 小測驗的「回到課程這一段」靠這個 id 捲過去
@@ -107,12 +107,12 @@ function lessonHTML(id){
     }
     return "";
   }).join("");
-  var tryHTML = L.tr ? '<section class="lsec"><h3>練習區：自己寫寫看</h3><p class="hint">'+fmt(L.tr.note)+'</p>'+
+  var tryHTML = L.tr ? '<section class="lsec" id="lesson-try" tabindex="-1"><h3>練習區：自己寫寫看</h3><p class="hint">'+fmt(L.tr.note)+'</p>'+
       '<div class="try"><textarea id="try-'+id+'" class="try-input" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="練習區程式碼" placeholder="在這裡輸入 HTML…">'+esc(L.tr.code)+'</textarea>'+
       '<div class="pv-host" id="try-pv" aria-label="練習區預覽"></div></div>'+
       (L.tr.goals ? '<div class="try-goals" id="try-goals" aria-live="polite"></div>' : "")+
       '<div class="try-actions"><button class="btn ghost" data-act="try-reset" data-q="'+id+'">還原範例</button><span class="hint">預覽會跟著你打的字更新</span></div></section>' : "";
-  var quizHTML = '<section class="lsec"><h3>小測驗</h3><p class="quiz-status" id="quiz-status"></p><div class="quiz">'+
+  var quizHTML = '<section class="lsec" id="lesson-quiz" tabindex="-1"><h3>小測驗</h3><p class="quiz-status" id="quiz-status"></p><div class="quiz">'+
     L.quiz.map(function(it, qi){
       return '<div class="qitem"><div class="qq">'+(qi+1)+'. '+fmt(it.q)+'</div><div class="qopts">'+
         it.o.map(function(o, oi){ return '<button class="qopt" data-act="answer" data-qi="'+qi+'" data-oi="'+oi+'">'+fmt(o)+'</button>'; }).join("")+
@@ -122,10 +122,14 @@ function lessonHTML(id){
     }).join("")+'</div></section>';
   var html =
     '<div class="lesson-bar"><span class="eyebrow">課程 · '+esc(typeof flowUnitName === "function" && flowUnitName(id) ? flowUnitName(id) : sg.name)+(q.day ? ' · '+q.day : "")+'</span>'+
-      '<button class="btn ghost" data-act="close-lesson" id="lesson-close">關閉</button></div>'+
-    '<div class="lsec"><h2 id="lesson-title">'+esc(q.t)+'</h2><p class="intro">'+fmt(L.intro)+'</p></div>'+
-    (GUIDES[id] ? '<div class="g-callout"><span>覺得太抽象？用白話和小練習，'+GUIDES[id].steps.length+' 個小步驟帶你一步步學。</span><button class="btn sky small" data-act="guide" data-q="'+id+'">一步步學</button></div>' : "")+
-    '<div class="lsec">'+blocks+'</div>'+
+      '<button class="btn ghost" data-act="close-lesson" id="lesson-close">'+(direct ? "暫停" : "關閉")+'</button></div>'+
+    '<div class="lesson-links" role="group" aria-label="課程捷徑"><button data-act="lesson-jump" data-to="lesson-intro">觀念</button>' +
+    (L.tr ? '<button data-act="lesson-jump" data-to="lesson-try">練習</button>' : '') +
+    '<button data-act="lesson-jump" data-to="lesson-quiz">小測驗</button>' +
+    (direct ? '<button class="read-next" data-act="read-next">讀完了 →</button>' : '') + '</div>'+
+    '<div class="lsec" id="lesson-intro" tabindex="-1"><h2 id="lesson-title">'+esc(q.t)+'</h2><p class="intro">'+fmt(L.intro)+'</p></div>'+
+    (GUIDES[id] ? '<div class="g-callout"><span>需要示範嗎？共 '+GUIDES[id].steps.length+' 步</span><button class="btn sky small" data-act="guide" data-q="'+id+'">一步步學</button></div>' : "")+
+    '<div class="lsec" id="lesson-copy">'+blocks+'</div>'+
     tryHTML+ quizHTML+
     '<section class="lsec" id="lesson-cards"></section>'+
     '<section class="lsec"><h3>動手做</h3><div id="lesson-task"></div></section>';
@@ -159,21 +163,25 @@ function refreshLesson(){
       (q.link ? '<a href="'+esc(q.link)+'" target="_blank" rel="noopener">'+esc(q.lt||"開啟教材")+' ↗</a>' : "")+action+'</div>';
   }
 }
-function openLesson(id){
+function openLesson(id, direct){
   if (!LESSONS[id]) return;
   if (typeof flowAssist === "function") flowAssist(id, "課程");   // 2.0：獨立挑戰期間看課程＝這次用了輔助
   lessonOpen = id; quizSession = {ok:{}, bad:{}, hint:{}, lad:{}};
-  var built = lessonHTML(id), panel = document.getElementById("lesson-panel");
+  var built = lessonHTML(id, direct), panel = document.getElementById("lesson-panel");
   panel.innerHTML = built.html;
   Array.prototype.forEach.call(panel.querySelectorAll("[data-pv]"), function(host){ var bi = +host.getAttribute("data-pv"); paintAny(host, built.pv[bi], built.pvo[bi]); });
   var ta = document.getElementById("try-"+id);
   tryDone = false;
+  if (direct && ta && readingPlace.id === id && readingPlace.code != null) ta.value = readingPlace.code;
   if (ta){ paintAny(document.getElementById("try-pv"), ta.value, trOpts(LESSONS[id])).then(updateTryGoals); }
   document.getElementById("lesson").hidden = false;
   document.body.style.overflow = "hidden";
   panel.scrollTop = 0;
   refreshLesson();
+  setupLessonPages(panel, direct && readingPlace.id === id ? readingPlace.page : 0);
   var c = document.getElementById("lesson-close"); if (c) c.focus();
+  if (direct && readingPlace.id === id && (!compactLesson.matches || readingPlace.page === lessonPage)) panel.scrollTop = readingPlace.y;
+  updateLessonLinks();
 }
 /* ---------- 小測驗的回想提示 ----------
    想不起來時一段一段給：先刪掉一個錯的選項，再指回課程裡講過的那一段（附上挖空的原句）。
@@ -216,6 +224,7 @@ function quizGoto(qi, bi){
   var el = document.getElementById("lb-" + bi); if (!el) return;
   Array.prototype.forEach.call(document.querySelectorAll(".quiz-back"), function(x){ x.remove(); });
   Array.prototype.forEach.call(document.querySelectorAll(".hint-flash"), function(x){ x.classList.remove("hint-flash"); });
+  if (compactLesson.matches) showLessonPage(+el.dataset.page);
   el.classList.add("hint-flash");
   var back = document.createElement("div"); back.className = "row quiz-back";
   back.innerHTML = '<button class="btn small" data-act="quiz-back" data-qi="' + qi + '">看完了，回到第 ' + (qi + 1) + ' 題</button>';
@@ -227,17 +236,56 @@ function quizBack(qi){
   Array.prototype.forEach.call(document.querySelectorAll(".quiz-back"), function(x){ x.remove(); });
   Array.prototype.forEach.call(document.querySelectorAll(".hint-flash"), function(x){ x.classList.remove("hint-flash"); });
   var q = document.getElementById("qfb-" + qi); if (!q) return;
+  if (compactLesson.matches) showLessonPage(quizPage + qi);
   var item = q.parentNode; item.scrollIntoView({block:"center"});
   var first = item.querySelector(".qopt:not(:disabled)") || item.querySelector("button"); if (first) first.focus({preventScroll:true});
 }
-function closeLesson(){
+// 僅在這個分頁暫存閱讀位置，不將程式碼或測驗答案存入同步資料。
+var readingPlace = {};
+function updateLessonLinks(){
+  var panel = document.getElementById("lesson-panel"), links = panel.querySelector(".lesson-links");
+  if (!links || !lessonOpen || compactLesson.matches) return;
+  var line = links.getBoundingClientRect().bottom + 28, current = "lesson-intro";
+  links.querySelectorAll("[data-to]").forEach(function(btn){
+    if (document.getElementById(btn.dataset.to).getBoundingClientRect().top <= line) current = btn.dataset.to;
+  });
+  links.querySelectorAll("[data-to]").forEach(function(btn){
+    if (btn.dataset.to === current) btn.setAttribute("aria-current","location");
+    else btn.removeAttribute("aria-current");
+  });
+}
+document.getElementById("lesson-panel").addEventListener("scroll", updateLessonLinks);
+document.addEventListener("click", function(e){
+  var btn = e.target.closest("#lesson [data-act]");
+  if (!btn || !lessonOpen) return;
+  if (btn.dataset.act === "lesson-jump"){
+    if (compactLesson.matches){
+      var dest = btn.dataset.to;
+      showLessonPage(dest === "lesson-quiz" ? quizPage + currentQuestion : dest === "lesson-try" ? quizPage - 1 : lastConcept);
+      return;
+    }
+    var target = document.getElementById(btn.dataset.to);
+    target.focus({preventScroll:true}); target.scrollIntoView({block:"start"});
+  }
+  if (btn.dataset.act === "read-next" && lessonOpen === flowOpen){
+    flowV2().seen = fq2FlowSeen(st, lessonOpen, today()); flowSave();
+    readingPlace = {}; closeLesson(true);
+  }
+});
+function closeLesson(finishedReading){
   var id = lessonOpen;
+  var pause = !finishedReading && id && id === flowOpen && document.querySelector("#lesson .read-next") && !st.quiz[id] && !st.guide[id];
+  if (pause){
+    var draft = document.getElementById("try-" + id);
+    readingPlace = {id:id, page:lessonPage, y:document.getElementById("lesson-panel").scrollTop, code:draft && draft.value};
+  } else if (readingPlace.id === id) readingPlace = {};
   document.getElementById("lesson").hidden = true;
   document.body.style.overflow = "";
   lessonOpen = null;
   var back = id && document.querySelector('#dlg-box [data-act="lesson"][data-q="'+id+'"]');
-  if (back) back.focus();
-  if (typeof flowAfterPanel === "function") flowAfterPanel();
+  if (back) back.focus({preventScroll:true});
+  if (pause) closeFlow();
+  else if (typeof flowAfterPanel === "function") flowAfterPanel();
 }
 document.addEventListener("input", function(e){
   var t = e.target;
@@ -247,4 +295,95 @@ document.addEventListener("input", function(e){
 });
 document.addEventListener("keydown", function(e){
   if (e.key === "Escape"){ if (!document.getElementById("clear").hidden) hideClear(); else if (guideOpen) closeGuide(); else if (lessonOpen) closeLesson(); else if (workOpen) closeWork(); else if (typeof flowOpen !== "undefined" && flowOpen) closeFlow(); else if (dlgState) closeDlg(); }
+});
+
+/* 手機以課文小標分頁。保留同一份 DOM，範例、草稿與答題狀態不會因換頁重建。 */
+var compactLesson = window.matchMedia("(max-width: 700px)");
+var lessonPage = 0, lastConcept = 0, currentQuestion = 0, conceptCount = 0, quizPage = 0;
+function setupLessonPages(panel, resume){
+  var page = 0, heading = false;
+  panel.querySelectorAll("#lesson-copy > *").forEach(function(block){
+    if (block.tagName === "H3"){
+      if (heading) page++;
+      heading = true;
+    }
+    block.dataset.page = page;
+  });
+  conceptCount = page + 1;
+  quizPage = conceptCount + (panel.querySelector("#lesson-try") ? 1 : 0);
+  currentQuestion = lastConcept = 0;
+  panel.insertAdjacentHTML("beforeend", '<div class="study-dock"><button class="btn ghost" data-act="study-back">上一步</button><button class="btn green" data-act="study-next"></button></div>');
+  panel.querySelector(".lesson-links").insertAdjacentHTML("afterend", '<div class="study-meter"><span aria-live="polite"></span><progress aria-label="目前位置"></progress></div>');
+  showLessonPage(Math.min(resume || 0, quizPage), true);
+}
+function showLessonPage(page, initial){
+  if (!lessonOpen) return;
+  var panel = document.getElementById("lesson-panel"), count = LESSONS[lessonOpen].quiz.length;
+  var end = quizPage + count;
+  lessonPage = Math.max(0, Math.min(page, end));
+  var concept = lessonPage < conceptCount, quiz = lessonPage >= quizPage && lessonPage < end;
+  if (concept) lastConcept = lessonPage;
+  panel.querySelectorAll(".quiz-back").forEach(function(back){
+    back.classList.toggle("page-away", !concept || +back.previousElementSibling.dataset.page !== lessonPage);
+  });
+  if (quiz) currentQuestion = lessonPage - quizPage;
+  var active = concept ? "lesson-intro" : lessonPage < quizPage ? "lesson-try" : "lesson-quiz";
+  panel.querySelectorAll(".lesson-links [data-to]").forEach(function(b){
+    if (b.dataset.to === active) b.setAttribute("aria-current","location");
+    else b.removeAttribute("aria-current");
+  });
+  panel.querySelectorAll("#lesson-intro,.g-callout").forEach(function(el){ el.classList.toggle("page-away", lessonPage !== 0); });
+  panel.querySelector("#lesson-copy").classList.toggle("page-away", !concept);
+  panel.querySelectorAll("#lesson-copy > [data-page]").forEach(function(el){ el.classList.toggle("page-away", +el.dataset.page !== lessonPage); });
+  var tr = panel.querySelector("#lesson-try");
+  if (tr) tr.classList.toggle("page-away", active !== "lesson-try");
+  panel.querySelector("#lesson-quiz").classList.toggle("page-away", !quiz);
+  panel.querySelectorAll(".qitem").forEach(function(el, i){ el.classList.toggle("page-away", i !== currentQuestion); });
+  panel.querySelectorAll("#lesson-cards,#lesson-cards + section").forEach(function(el){ el.classList.toggle("page-away", lessonPage !== end); });
+  var results = panel.querySelector(".study-reward");
+  if (lessonPage === end && !results){
+    panel.querySelector("#lesson-cards").insertAdjacentHTML("beforebegin", '<div class="study-reward"><img src="img/celebrate.png" alt=""><div><strong>小測驗全對！</strong><p>答對 ' + count + ' 題 · 已解鎖 ' + (LESSONS[lessonOpen].cards || []).length + ' 張知識卡</p></div></div>');
+  } else if (lessonPage !== end && results) results.remove();
+  var meter = panel.querySelector(".study-meter"), progress = meter.querySelector("progress");
+  progress.max = concept ? conceptCount : quiz ? count : 1;
+  progress.value = concept ? lessonPage + 1 : quiz ? currentQuestion + 1 : 1;
+  meter.querySelector("span").textContent = (concept ? "觀念" : quiz ? "小測驗" : lessonPage === end ? "本課成果" : "動手練習") +
+    (concept || quiz ? "  " + progress.value + " / " + progress.max : "");
+  panel.querySelector('[data-act="study-back"]').hidden = lessonPage === 0;
+  var next = panel.querySelector('[data-act="study-next"]');
+  next.disabled = quiz && !quizSession.ok[currentQuestion];
+  next.textContent = lessonPage === end ? (flowOpen ? "回到學習流程" : "結束本課") : quiz ? (next.disabled ? "請選擇答案" : currentQuestion + 1 < count ? "下一題" : "查看學習成果") :
+    lessonPage + 1 < conceptCount ? "下一段" : lessonPage + 1 < quizPage ? "動手練習" : "開始小測驗";
+  if (!initial && compactLesson.matches){
+    document.getElementById("toast").classList.remove("show");
+    panel.scrollTop = 0;
+    meter.tabIndex = -1; meter.focus({preventScroll:true});
+  }
+}
+document.addEventListener("click", function(e){
+  var btn = e.target.closest("#lesson-panel [data-act]");
+  if (!btn || !lessonOpen || !compactLesson.matches) return;
+  if (btn.dataset.act === "study-back") showLessonPage(lessonPage - 1);
+  if (btn.dataset.act === "study-next"){
+    if (lessonPage === quizPage + LESSONS[lessonOpen].quiz.length) closeLesson();
+    else showLessonPage(lessonPage + 1);
+  }
+});
+compactLesson.addEventListener("change", function(){
+  if (!lessonOpen) return;
+  if (compactLesson.matches){
+    var current = document.querySelector("#lesson-panel .lesson-links [aria-current]");
+    if (current && current.dataset.to === "lesson-quiz"){
+      var first = LESSONS[lessonOpen].quiz.findIndex(function(q,i){ return !quizSession.ok[i]; });
+      showLessonPage(quizPage + (first < 0 ? currentQuestion : first));
+    } else if (current && current.dataset.to === "lesson-try") showLessonPage(quizPage - 1);
+    else showLessonPage(lastConcept);
+  }
+  else {
+    var panel = document.getElementById("lesson-panel");
+    var target = panel.querySelector(".qitem:not(.page-away)");
+    if (lessonPage >= quizPage && target) target.scrollIntoView({block:"start"});
+    else (panel.querySelector("#lesson-try:not(.page-away),#lesson-copy > [data-page]:not(.page-away)") || panel).scrollIntoView({block:"start"});
+    updateLessonLinks();
+  }
 });

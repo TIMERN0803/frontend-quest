@@ -26,7 +26,9 @@ function needsQuiz(id){ return !!LESSONS[id] && !st.quiz[id] && !st.done[id]; }
 
 function renderBadges(s){
   var got = earnedBadges(s), count = Object.keys(got).length, pics = ["badge_star.png", "badge_code.png", "badge_check.png"];
-  document.getElementById("badge-sub").textContent = "連續學習、經驗值、成就徽章。已獲得 "+count+" / "+BADGES.length+" 個徽章";
+  var next = BADGES.find(function(b){ return !got[b.id]; });
+  document.getElementById("badge-sub").textContent = next ? "下一枚徽章「" + next.n + "」 · " + next.d : "全部徽章都收集到了！";
+  document.getElementById("badge-count").textContent = "成就徽章 · 已獲得 "+count+" / "+BADGES.length;
   document.getElementById("badges").innerHTML = BADGES.map(function(b, i){
     var on = !!got[b.id];
     return '<div class="achievement badge'+(on?" on":" locked")+'"><img src="img/'+pics[i % pics.length]+'" alt="" loading="lazy"><b class="bn">'+esc(b.n)+'</b><small class="bd">'+(on?"已獲得 · ":"未獲得 · ")+esc(b.d)+'</small></div>';
@@ -49,6 +51,13 @@ function render(){
 /* ---------- V2.1 圖示（線條 SVG）與插圖 ---------- */
 function svgIco(d, cls){ return '<svg class="ico' + (cls ? " " + cls : "") + '" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">' + d + '</svg>'; }
 var ICON = {
+  next: svgIco('<path d="M4 6l6 6-6 6m9-12 6 6-6 6"/>'),
+  pause: svgIco('<circle cx="12" cy="12" r="9"/><path d="M10 9v6m4-6v6"/>'),
+  report: svgIco('<rect x="5" y="5" width="14" height="16" rx="2"/><rect x="9" y="3" width="6" height="4" rx="1" fill="white"/><path d="M9 12h6m-6 4h4"/>'),
+  calendar: svgIco('<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18m-13 5h2m4 0h2"/>'),
+  magic: svgIco('<path d="M10 4l2.3 6.7L19 13l-6.7 2.3L10 22l-2.3-6.7L1 13l6.7-2.3L10 4ZM19 2v6m-3-3h6"/>'),
+  copy: svgIco('<rect x="8" y="8" width="13" height="13" rx="2"/><path d="M15 5V4a1 1 0 0 0-1-1H5a2 2 0 0 0-2 2v9a1 1 0 0 0 1 1h1"/>'),
+  bolt: svgIco('<path d="M14 2 4 14h7l-1 8 10-12h-7z"/>'),
   check: svgIco('<path d="M5 12.5l4.5 4.5L19 7.5"/>'),
   lock:  svgIco('<rect x="5.5" y="10.5" width="13" height="9.5" rx="2.5"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/>'),
   play:  '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/></svg>',
@@ -107,9 +116,13 @@ var view = "world";
 function validView(v){ v = VIEW_ALIAS[v] || v; return VIEWS.some(function(x){ return x.id === v; }); }
 function viewSection(v){ return v === "adventure" ? "map" : (v === "calendar" || v === "company") ? "plan" : v; }
 function navOf(v){ var n = NAV.filter(function(x){ return x.views.indexOf(v) >= 0; })[0]; return n ? n.v : "world"; }
-function setView(v, fromHash){
+var tabPositions = {};
+function setView(v, fromHash, fromBottomNav){
   v = VIEW_ALIAS[v] || v;
   if (!validView(v)) v = "world";
+  var main = document.getElementById("main");
+  var resume = fromBottomNav && v !== view && tabPositions[v];
+  if (view) tabPositions[view] = {page:window.scrollY, inner:main.scrollTop};
   view = v;
   var sec = viewSection(v), top = navOf(v);
   SECTIONS.forEach(function(id){ document.getElementById("view-" + id).hidden = id !== sec; });
@@ -120,7 +133,8 @@ function setView(v, fromHash){
   });
   Array.prototype.forEach.call(document.querySelectorAll("#side-settings, #top-settings"), function(b){ if (v === "menu") b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); b.classList.toggle("active", v === "menu"); });
   if (typeof renderSchedule === "function") renderSchedule();
-  if (v === "adventure"){ var p = document.getElementById("view-adventure"); if (p && p.scrollIntoView) p.scrollIntoView({block:"start"}); }
+  if (resume){ window.scrollTo(0, resume.page); main.scrollTop = resume.inner; }
+  else if (v === "adventure"){ var p = document.getElementById("view-adventure"); if (p && p.scrollIntoView) p.scrollIntoView({block:"start"}); }
   else { try { window.scrollTo(0, 0); } catch(e){} document.getElementById("main").scrollTop = 0; }
   if (!fromHash && location.hash.slice(1) !== v){ try { history.replaceState(null, "", "#" + v); } catch(e){ try { location.hash = v; } catch(e2){} } }
 }
@@ -140,6 +154,12 @@ function renderSchedule(){
   co.hidden = tab !== "assess";
   var onPlan = viewSection(view) === "plan" && tab !== "assess";
   body.hidden = !onPlan;
+  // AI 視窗與時程共用欄位 ID。暫時移除背景內容時保留原高度，避免頁面縮短而捲回頂端。
+  [body, ms].forEach(function(section){
+    if (!section) return;
+    if (!dlgBusy) section.style.minHeight = "";
+    else if (!section.style.minHeight && section.offsetHeight) section.style.minHeight = section.offsetHeight + "px";
+  });
   if (!onPlan || dlgBusy) body.innerHTML = dlgBusy && onPlan ? '<p class="hint">學習計畫視窗開著，關掉後這裡會更新。</p>' : "";
   else if (tab === "cal") body.innerHTML = '<div class="card panel sched-card">' + (typeof calHTML === "function" ? calHTML() : "") + '</div>';
   else body.innerHTML = schedWeekHTML();
@@ -148,14 +168,27 @@ function renderSchedule(){
     ms.innerHTML = onMe && !dlgBusy && typeof statsHTML === "function" ? statsHTML() : "";
   }
 }
+function weekPickerHTML(now, plan){
+  var start = memWeekKey(now);
+  return '<div class="week-picker" role="group" aria-label="選日期查看或調整行事曆">' +
+    ["一","二","三","四","五","六","日"].map(function(label, i){
+      var date = memAdd(start, i), day = planFind(plan, date);
+      var minutes = day && !day.rest ? planDayMin(day) : 0;
+      var status = day && day.rest ? "休息" : minutes ? minutes + " 分" : "—";
+      return '<button data-act="cal-day" data-d="' + date + '"' + (date === now ? ' aria-current="date"' : '') +
+        ' aria-label="' + gptMd(date) + '，' + (status === "—" ? "尚未排課" : status) + '，開啟行事曆">' +
+        '<span>' + label + '</span><b>' + Number(date.slice(-2)) + '</b><span>' + status + '</span></button>';
+    }).join("") + '</div>';
+}
 function schedWeekHTML(){
   var now = today(), g = typeof gptPlan === "function" ? gptPlan() : null, wk = g ? planWeek(g, st.daily, memWeekKey(now)) : null;
-  var html = '<div class="card panel sched-card">' +
-    '<div class="row sched-acts"><button class="btn sky small" data-act="gpt-open" data-tab="plan" data-start="' + memAdd(now, 1) + '">規劃明天</button><button class="btn small" data-act="rp-open">今日回報</button><button class="btn ghost small" data-act="gpt-open" data-tab="hist">歷史</button><button class="btn ghost small" data-act="gpt-open" data-tab="set">時間設定</button></div>' +
-    (wk ? '<p class="hint">本週時間預算：可排 ' + wk.plan + ' 分 · 已安排 ' + wk.scheduled + ' 分 · 剩餘 ' + wk.remaining + ' 分 · 實際 ' + wk.actual + ' 分</p>' : "") +
-    (typeof gptWeekHTML === "function" ? gptWeekHTML().replace(/<div class="row"><button class="btn small" data-act="gpt-tab"[\s\S]*$/, "").replace(/data-act="gpt-tab" data-tab="plan"/g, 'data-act="gpt-open" data-tab="plan"') : "") +
-    '</div>' + roadHTML();
-  return html;
+  var tomorrow = memAdd(now, 1);
+  var controls = '<div class="row sched-acts"><button class="btn action-soft small" data-act="gpt-open" data-tab="plan" data-start="' + tomorrow + '">' + ICON.magic + '用 ChatGPT 規劃</button><button class="btn action-outline small" data-act="gpt-open" data-tab="set">' + ICON.clock + '時間設定</button></div>';
+  return '<div class="week-layout">' + roadHTML(controls) + '<div class="card panel sched-card"><h3>本週學習</h3>' +
+    weekPickerHTML(now, g) +
+    (wk ? '<p class="hint">本週時間預算 · 已排 ' + wk.scheduled + ' / ' + wk.plan + ' 分鐘 · 實際 ' + wk.actual + ' 分鐘</p>' : "") +
+    gptWeekHTML(true) +
+    '<div class="row sched-acts"><button class="btn ghost small" data-act="rp-open">今日回報</button><button class="btn ghost small" data-act="gpt-open" data-tab="hist">歷史</button></div></div></div>';
 }
 
 window.addEventListener("hashchange", function(){ var v = location.hash.slice(1); v = VIEW_ALIAS[v] || v; if (validView(v) && v !== view) setView(v, true); });
@@ -234,13 +267,13 @@ function renderWorld(s){
   homeCta = typeof flowTodayCta === "function" ? flowTodayCta() : {kind:"none", reason:""};
   var fc = homeCta, id = fc.kind === "flow" || fc.kind === "review" ? fc.id : null;
   var eyebrow, title, sub, img, acts = "", side = "";
-  var FROM = {today:"今日清單 · 下一項", resume:"繼續上次", ahead:"今天的清單做完了 · 明天的第一項", site:"推薦學習"};
+  var steps = id ? fq2FlowSteps(st, id, flowEnv()) : null;
+  var FROM = {today:"今日清單 · 下一項", resume:"繼續上次", ahead:"提前學習", site:"推薦學習"};
   if (id){
     var e = FQ2_Q[id], q = QUEST_INDEX[id].q;
     eyebrow = (FROM[fc.from] || "推薦學習") + (e ? " · LEVEL " + pad2(e.li + 1) : ""); title = q.t;
-    sub = (flowUnitName(id) ? flowUnitName(id) + "。" : "") +
-      (fc.kind === "review" ? "開始前先複習 " + fc.rev.n + " 題（約 " + fc.rev.min + " 分），喚醒之前學過的，再學這一課。" : fc.from === "resume" ? "從上次停下的地方接續。" : "一步一步帶你做完。");
-    img = "hero.png";
+    sub = fc.kind === "review" ? "先複習 " + fc.rev.n + " 題，再學這一課" : flowUnitName(id);
+    img = fc.kind === "review" ? "hero.png" : "coding.webp";
   } else if (fc.kind === "review"){
     eyebrow = "今日複習"; title = "先喚醒之前學過的知識"; sub = "記憶複習有 " + memDueCount() + " 題到期，複習完再開始新課。"; img = "hero.png";
   } else if (allCleared){
@@ -250,15 +283,19 @@ function renderWorld(s){
   }
   if (fc.kind !== "none"){
     var est = (id ? metaOf(id).min : 0) + (fc.kind === "review" && fc.rev ? fc.rev.min : 0);
-    acts = '<button class="btn big green" data-act="flow-today">' + ICON.play + '<span>' + esc(fc.label) + '</span></button>' + (est ? '<small>約 ' + est + ' 分鐘</small>' : "");
+    var phase = steps && steps.cur >= 0 && fc.kind !== "review" ? "第 " + (steps.cur + 1) + " / " + steps.steps.length + " 步" : "";
+    acts = '<button class="btn big green" data-act="flow-today">' + ICON.play + '<span>' + esc(fc.kind === "review" ? "先複習 " + fc.rev.n + " 題" : fc.from === "resume" ? "繼續學習" : fc.from === "ahead" ? "提前學下一課" : "開始今日學習") + '</span></button>';
+    sub += (sub ? "　" : "") + (est ? "約 " + est + " 分鐘" : "");
+    if (phase) eyebrow += "　" + phase;
   }
   if (!nid && !allCleared && stageState(ci) === "open") side += '<button class="btn ghost sm" data-act="bossdlg" data-s="' + ci + '">階段挑戰：' + esc(STAGES[ci].boss.t) + '</button>';
-  if (id) side += '<button class="btn ghost sm" data-act="quest" data-q="' + id + '">任務說明</button>';
-  side += '<button class="btn ghost sm" data-act="flow-cps">階段能力驗收</button>';
-  if (!s.todayActive && !allCleared) side += '<button class="btn ghost sm" data-act="mini" title="打開昨天的程式碼，改一個字">今天太累？做迷你任務 +' + MINI_XP + ' XP</button>';
+  if (id) side += '<button class="btn action-outline sm" data-act="quest" data-q="' + id + '">' + ICON.book + '任務說明</button>';
+  side += '<button class="btn action-outline sm" data-act="flow-cps">' + ICON.flag + '階段能力驗收</button>';
+  if (!s.todayActive && !allCleared) side += '<button class="btn action-outline sm" data-act="mini" title="打開昨天的程式碼，改一個字">' + ICON.bolt + '迷你任務<span class="mini-points">+' + MINI_XP + ' XP</span></button>';
   document.getElementById("npc").innerHTML =
     '<div class="herocopy"><span class="eyebrow">' + esc(eyebrow) + '</span><h2 class="hero-title">' + esc(title) + '</h2><p>' + esc(sub) + '</p>' +
-    '<div class="lessoncall">' + acts + '</div><div class="acts">' + side + '</div></div>' + art(img, "", "heroart");
+    '<div class="lessoncall">' + acts + '</div></div>' + art(img, "", "heroart") +
+    '<div class="acts">' + side + '</div>';
 
   /* 每日時間 */
   var b = fq2DayBudget(st, today());
@@ -297,12 +334,14 @@ function renderWorld(s){
 }
 
 function todayAlertHTML(){
-  var t = today(), rows = [];
+  var t = today(), rows = [], dates = [], left;
   var ms = MILESTONES.filter(function(m){ return daysBetween(t, m.date) >= 0 && !st.accept[m.id]; })[0];
   if (ms && daysBetween(t, ms.date) <= 14){
-    var left = daysBetween(t, ms.date), unset = 0;
+    left = daysBetween(t, ms.date);
+    dates.push(left === 0 ? "今天驗收" : md(ms.date) + " 公司驗收");
+    var unset = 0;
     try { unset = gptCoTrainList(t).filter(function(x){ return x.ms.id === ms.id && x.risk.length; }).length; } catch(e){}
-    rows.push('<button class="today-alert warn" data-act="view" data-v="company"><span class="ta-n"><b>' + left + '</b><small>' + (left ? "天後" : "今天") + '</small></span>' +
+    rows.push('<button class="today-alert warn" data-act="view" data-v="company"><span class="ta-n"><b>' + (left || "今天") + '</b><small>' + (left ? "天後" : "驗收") + '</small></span>' +
       '<span class="ta-t"><b>' + esc(md(ms.date)) + ' ' + esc(ms.t) + '</b><small>' + (unset ? unset + " 項要確認時程或驗收風險" : "公司驗收・準備狀況到時程頁看") + '</small></span>' + ICON.chev + '</button>');
   }
   var cp = null;
@@ -310,10 +349,21 @@ function todayAlertHTML(){
   if (cp)
     rows.push('<button class="today-alert risk" data-act="view" data-v="company"><span class="ta-n">' + ICON.flag + '</span>' +
       '<span class="ta-t"><b>' + (cp.deadline ? esc(md(cp.deadline)) + " " : "") + esc(cp.n) + '</b><small>階段能力驗收・' + esc(FQ2_RISK_LABEL[cp.risk] || "") + '</small></span>' + ICON.chev + '</button>');
-  return rows.join("");
+  if (!rows.length) return "";
+  if (cp) dates.push((cp.deadline ? md(cp.deadline) + " " : "") + (cp.risk === "late" ? "可能延期" : FQ2_RISK_LABEL[cp.risk]));
+  var prev = document.getElementById("deadline-list");
+  var open = prev ? prev.open : left <= 1 || !!(cp && cp.risk === "overdue");
+  return '<details id="deadline-list"' + (open ? " open" : "") + '><summary>' + ICON.flag +
+    '<span><b>驗收提醒 · ' + rows.length + '</b><small>' + esc(dates.join(" · ")) + '</small></span></summary>' + rows.join("") + '</details>';
 }
 
 /* ---------- 七階段總覽 ---------- */
+function toggleLevels(show){
+  var picker = document.getElementById("stage-picker");
+  document.getElementById("all-levels").hidden = !show;
+  picker.setAttribute("aria-expanded", String(show));
+  picker.textContent = show ? "收起階段" : "切換階段";
+}
 function renderStages(){
   var sel = pathLevelIdx(), doneN = 0;
   var html = FQ2_LEVELS.map(function(L, li){
@@ -329,18 +379,25 @@ function renderStages(){
 }
 
 /* ---------- 節點路徑（一個階段） ---------- */
-var ZIG = [0, -56, -84, -56, 0, 56, 84, 56];
+// 以節點中心作為原點。兩段曲線在相鄰列的分界對接，文字換行也不會斷開。
+var ZIG = [0, 42, 68, 42, 0, -28, 0, 42];
+function trailLine(i, count){
+  var j = i % ZIG.length, x = ZIG[j], d = "";
+  if (i) d += "M" + (ZIG[(j + ZIG.length - 1) % ZIG.length] - x) / 2 + " 0 Q0 20 0 50";
+  if (i + 1 < count) d += " M0 50 Q0 80 " + (ZIG[(j+1) % ZIG.length] - x) / 2 + " 100";
+  return d ? '<svg class="trail-line" aria-hidden="true" viewBox="0 0 100 100" preserveAspectRatio="none"><path d="' + d + '" vector-effect="non-scaling-stroke"/></svg>' : "";
+}
 function renderAdventure(){
   var li = pathLevelIdx(), L = FQ2_LEVELS[li], I = levelInfo(li), cur = curTaskId();
   document.getElementById("adv-head").innerHTML =
     '<button class="iconbtn arrow" data-act="region" data-d="-1" aria-label="上一個階段"' + (li === 0 ? " disabled" : "") + '>' + ICON.prev + '</button>' +
     worldArt(li, "wh-art") +
     '<div class="wh-t"><span class="eyebrow">LEVEL ' + pad2(li + 1) + ' · ' + L.units.length + ' 個單元</span><h2 id="adv-h">' + esc(L.n) + '</h2>' +
-      '<p>' + esc(L.units.map(function(U){ return U.n; }).join("、")) + ' · 任務 ' + I.done + ' / ' + I.total + '</p>' +
+      '<p>已完成 ' + I.done + ' / ' + I.total + ' 個任務</p>' +
       '<div class="bar" role="progressbar" aria-label="' + esc(L.n) + ' 進度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + I.pct + '"><span style="width:' + I.pct + '%"></span></div></div>' +
     '<button class="iconbtn arrow" data-act="region" data-d="1" aria-label="下一個階段"' + (li === FQ2_LEVELS.length - 1 ? " disabled" : "") + '>' + ICON.chev + '</button>';
 
-  var notes = "";
+  var notes = cur ? '<button class="btn action-outline locate-task" data-act="locate-task">' + ICON.flag + '定位目前任務</button>' : "";
   if (I.st === "locked") notes += '<p class="adv-note">這個階段還沒解鎖：前置任務完成後就能開始。可以先看看會學到什麼。</p>';
   var coN = I.ids.filter(function(id){ return QUEST_INDEX[id].q.track === "company"; }).length;
   if (coN) notes += '<p class="adv-note co-note">標著「公司實務」的 ' + coN + ' 個任務隨時都能做，不用等前面的階段挑戰。</p>';
@@ -349,34 +406,39 @@ function renderAdventure(){
     if (st.skip[tid] || stageState(ti) !== "locked") return;
     var tl = STAGES[ti].quests[0] && FQ2_Q[STAGES[ti].quests[0].id] ? FQ2_Q[STAGES[ti].quests[0].id].li : -1;
     if (li !== 0 && li !== tl) return;
-    notes += '<div class="adv-note skip-note"><span>已經會 HTML 和 CSS 的基礎，想直接從「' + esc(STAGES[ti].name) + '」開始？做 6 題跳關小測驗，全對就直接解鎖。</span>' +
-      '<button class="btn secondary sm" data-act="skip-test" data-s="' + tid + '">跳關小測驗</button></div>';
+    notes += '<div class="adv-note skip-note"><span>熟悉 HTML 和 CSS？</span>' +
+      '<button class="btn action-outline" data-act="skip-test" data-s="' + tid + '">跳關小測驗 · 6 題</button></div>';
   });
   document.getElementById("adv-notes").innerHTML = notes;
 
-  var k = 0, html = "";
+  var html = "";
   L.units.forEach(function(U, ui){
     var ids = U.q.filter(function(id){ return QUEST_INDEX[id]; });
-    html += '<div class="unit-label"><span>UNIT ' + pad2(ui + 1) + ' · ' + esc(U.n) + '</span></div>';
-    ids.forEach(function(id){
+    var completed = ids.filter(function(id){ return st.done[id]; }).length;
+    html += '<section class="trail-unit" aria-labelledby="unit-' + ui + '"><h3 class="unit-label" id="unit-' + ui + '"><span>UNIT ' + pad2(ui + 1) + ' · ' + esc(U.n) + '</span><small>' + completed + ' / ' + ids.length + '</small></h3>';
+    ids.forEach(function(id, k){
       var q = QUEST_INDEX[id].q, stt = st.done[id] ? "done" : (!questOpen(id) ? "locked" : (id === cur ? "next" : "open"));
       var cls = stt === "done" ? "past" : stt === "next" ? "current" : stt === "open" ? "open" : "locked";
       var face = stt === "done" ? ICON.check : stt === "next" ? ICON.play : stt === "locked" ? ICON.lock : ICON.star;
       var lbl = stt === "done" ? "已完成" : stt === "locked" ? "未解鎖" : stt === "next" ? "推薦學習" : "可以開始";
       var star = fq2Level(st, id) >= 3 ? '<span class="tiny-star" title="能獨立實作（Lv3）">★</span>' : "";
       var tag = q.track === "company" ? '<span class="status">公司實務</span>' : "";
-      html += '<div class="node-row"><div class="node-wrap" style="--offset:' + ZIG[k++ % ZIG.length] + 'px">' +
-        '<button class="node ' + cls + '" data-act="quest" data-q="' + id + '" data-st="' + stt + '"' + (stt === "next" ? ' aria-current="step"' : "") + ' aria-label="' + esc(q.t + "（" + lbl + "）") + '">' + face + star + '</button>' +
-        '<span class="node-label">' + esc(q.t) + '<small>' + lbl + (fq2Level(st, id) >= 3 ? " · 能獨立實作" : "") + '</small>' + tag + '</span></div></div>';
+      var mins = metaOf(id).min, next = stt === "next";
+      html += '<div class="node-row' + (next ? " trail-current" : "") + '"><div class="node-wrap" style="--offset:' + ZIG[k % ZIG.length] + 'px">' +
+        trailLine(k, ids.length) +
+        '<button id="trail-' + id + '" class="node ' + cls + '" data-act="quest" data-q="' + id + '" data-st="' + stt + '"' + (next ? ' aria-current="step"' : "") + ' aria-label="' + esc(q.t + "（" + lbl + "）") + '">' + face + star + '</button>' +
+        '<label class="node-label" for="trail-' + id + '">' + esc(q.t) + '<small>' + lbl + (mins ? " · " + mins + " 分鐘" : "") + (fq2Level(st, id) >= 3 ? " · 能獨立實作" : "") + '</small>' + tag + '</label></div>' +
+        (next ? art("explorer.webp", "", "trail-bit") : "") + '</div>';
     });
+    html += '</section>';
   });
   I.bosses.forEach(function(i){
     var s = stageState(i), n = stageTotal(i), dn = stageDone(i), sg = STAGES[i];
     var bossSt = s === "cleared" ? "cleared" : (s === "open" && dn === n ? "ready" : "waiting");
     var lbl = bossSt === "cleared" ? "已通過" : bossSt === "ready" ? "可以挑戰" : "完成主線任務後開放（" + dn + " / " + n + "）";
     html += '<div class="node-row boss-row"><div class="node-wrap" style="--offset:0px">' +
-      '<button class="boss-node" data-act="bossdlg" data-s="' + i + '" data-st="' + bossSt + '" aria-label="階段挑戰：' + esc(sg.boss.t) + '（' + esc(lbl) + '）">' + art(bossSt === "cleared" ? "badge_star.png" : "chest.png", "") + '</button>' +
-      '<span class="node-label">階段挑戰：' + esc(sg.boss.t) + '<small>' + esc(lbl) + '</small></span></div></div>';
+      '<button id="trail-boss-' + i + '" class="boss-node" data-act="bossdlg" data-s="' + i + '" data-st="' + bossSt + '" aria-label="階段挑戰：' + esc(sg.boss.t) + '（' + esc(lbl) + '）">' + art(bossSt === "cleared" ? "badge_star.png" : "chest.png", "") + '</button>' +
+      '<label class="node-label" for="trail-boss-' + i + '">階段挑戰：' + esc(sg.boss.t) + '<small>' + esc(lbl) + '</small></label></div></div>';
   });
   if (I.st === "done") html += '<div class="pathend">' + art("celebrate.png", "") + '<p><b>這個階段完成了！</b>可以往下一個階段前進。</p></div>';
   document.getElementById("path").innerHTML = html;
@@ -418,15 +480,24 @@ function renderSkipDlg(box, closeBtn){
     '<div class="quiz">'+qs+'</div>'+end;
 }
 function showDlg(){
+  document.getElementById("toast").classList.remove("show");
   renderDlg();
+  document.getElementById("dlg-box").scrollTop = 0;
   document.getElementById("dlg").hidden = false;
-  var c = document.querySelector("#dlg-box .x-btn"); if (c) c.focus();
+  document.querySelector(".app").inert = true;
+  var c = document.querySelector("#dlg-box .x-btn"); if (c) c.focus({preventScroll:true});
 }
 function closeDlg(){
   var wasGpt = dlgState && dlgState.t === "gpt";
   dlgState = null; document.getElementById("dlg").hidden = true;
-  if (wasGpt) renderSchedule();
-  if (dlgOpener && document.contains(dlgOpener)) dlgOpener.focus();
+  document.querySelector(".app").inert = false;
+  if (wasGpt){
+    renderSchedule();
+    if (dlgOpener && !document.contains(dlgOpener) && dlgOpener.dataset.act === "gpt-open"){
+      dlgOpener = document.querySelector('#sched-body [data-tab="' + dlgOpener.dataset.tab + '"]');
+    }
+  }
+  if (dlgOpener && document.contains(dlgOpener)) dlgOpener.focus({preventScroll:true});
 }
 function renderDlg(){
   renderSchedule();   // 時程頁的本週／行事曆和視窗共用同一組事件，視窗沒開時也要跟著更新
@@ -510,7 +581,11 @@ function renderDlg(){
 /* ---------- 知識庫：知識卡（依七個能力階段分組）＋搜尋 ---------- */
 function renderCodex(s){
   document.getElementById("codex-sub").textContent = "已收集 "+s.cardCount+" / "+ALL_CARDS.length+" 張知識卡";
-  var html = '<div class="card"><h3>每週知識挑戰</h3><p class="hint">從已收集的知識卡抽題，不同階段交錯出題。熟練度和複習排程在「複習、錯題練習與筆記」。</p><div class="row"><button class="btn secondary small" data-act="mem-codex-start"' + (st.mem && Object.keys(st.mem.items).length >= 3 ? "" : " disabled") + '>開始知識挑戰</button><button class="btn ghost small" data-act="view" data-v="memory">打開複習</button></div></div>' + renderWrongBook();
+  var ready = st.mem && Object.keys(st.mem.items).length >= 3;
+  var html = ready ? '<div class="card"><h3>每週知識挑戰</h3><p class="hint">從已收集的知識卡跨階段抽題。</p><div class="row"><button class="btn secondary small" data-act="mem-codex-start">開始知識挑戰</button><button class="btn ghost small" data-act="view" data-v="memory">打開複習</button></div></div>' :
+    '<div class="card"><h3>' + (s.cardCount ? "繼續收集知識卡" : "解鎖第一張知識卡") + '</h3><p class="hint">累積 3 個知識點後，就能開始每週挑戰。</p><div class="row"><button class="btn green small" data-act="view" data-v="world">回到今日學習</button></div></div>';
+  if (Object.keys(st.wrong).length) html += renderWrongBook();
+  if (!s.cardCount) html += '<details class="plan-more" id="locked-cards"><summary>查看全部知識卡與解鎖條件</summary>';
   FQ2_LEVELS.forEach(function(L, li){
     var cards = ALL_CARDS.filter(function(c){ return FQ2_Q[c.q] ? FQ2_Q[c.q].li === li : false; });
     if (!cards.length) return;
@@ -524,6 +599,7 @@ function renderCodex(s){
   });
   var orphan = ALL_CARDS.filter(function(c){ return !FQ2_Q[c.q]; });
   if (orphan.length) html += '<div class="inv-group"><h3>其他</h3><div class="kcards">'+orphan.map(function(c){ return st.quiz[c.q] ? '<button class="kcard" data-act="lesson" data-q="'+c.q+'"><span class="kt">'+esc(c.k)+'</span><span class="km">'+esc(c.m)+'</span></button>' : ""; }).join("")+'</div></div>';
+  if (!s.cardCount) html += '</details>';
   document.getElementById("codex").innerHTML = html;
   codexFilter();
 }
@@ -533,6 +609,8 @@ function codexFilter(){
   var q = inp.value.trim().toLowerCase(), shown = 0;
   Array.prototype.forEach.call(document.querySelectorAll("#codex .kcard[data-key]"), function(c){ var on = !q || c.getAttribute("data-key").indexOf(q) >= 0; c.hidden = !on; if (on) shown++; });
   Array.prototype.forEach.call(document.querySelectorAll("#codex .inv-group"), function(g){ g.hidden = !!q && !g.querySelector(".kcard:not([hidden])"); });
+  var locked = document.getElementById("locked-cards");
+  if (locked) locked.open = !!q && shown > 0;
   var m = document.getElementById("codex-q-n"); if (m) m.textContent = q ? "找到 "+shown+" 張" : "";
 }
 document.addEventListener("input", function(e){ if (e.target && e.target.id === "codex-q") codexFilter(); });
@@ -557,12 +635,13 @@ function autoSchedHTML(){
     '<div class="seg" role="group" aria-label="自動排程">' + [["on","開啟"],["off","關閉"]].map(function(x){ return '<button class="btn ghost small" data-act="v2-auto" data-v="' + x[0] + '" aria-pressed="' + ((x[0] === "on") === on) + '">' + x[1] + '</button>'; }).join("") + '</div>';
 }
 /* 時程頁：全程規劃的摘要（各個驗收來不來得及、接下來兩週排了什麼、排不下的） */
-function roadHTML(){
-  if (typeof fq2Roadmap !== "function") return "";
-  var html = '<div class="card panel sched-card road-card"><h3>全程規劃</h3>';
-  if (!autoSchedOn()) return html + '<p class="hint">目前只有你自己（或 AI）排的計畫。打開自動排程，網站會把到最後一個驗收日的學習都排好，並且每天依進度重排。</p><div class="row"><button class="btn sky small" data-act="v2-auto" data-v="on">開啟自動排程</button></div></div>';
-  html += weekendSetHTML().replace('<h3>', '<h4 class="gpt-h">').replace('</h3>', '</h4>');
+function roadHTML(controls){
+  var html = '<div class="card panel sched-card road-card">';
+  if (!autoSchedOn()) return html + '<h3>讓 App 幫你排課</h3><p class="hint">依可用時間和學習進度每天重排。保留自己排的、AI 排的和已開始的項目。</p><div class="row"><button class="btn green" data-act="v2-auto" data-v="on">開啟自動排程</button></div>' + controls + '</div>';
+  html += '<h3>自動排程已開啟</h3><p class="hint">進度改變時會自動調整。關閉後保留已排的課程。</p>' +
+    '<button class="linkbtn" data-act="v2-auto" data-v="off">關閉自動排程</button>' + controls;
   var rd = st.learningV2.road, R = fq2Roadmap(st, fq2LiveEnv(), {autoKeys:rd && rd.keys ? rd.keys : {}}), now = today();
+  html += '<details class="plan-more"><summary>全程規劃 · ' + R.days.length + ' 天' + (R.unplaced.length ? '，' + R.unplaced.length + ' 項排不下' : '') + '</summary>';
   html += '<p class="hint">排到 ' + esc(md(R.days.length ? R.days[R.days.length - 1].date : now)) + '，共 ' + R.days.length + ' 天、' + R.total + ' 分鐘。每次有進度變化都會重排。</p>';
   html += '<ul class="road-ms">' + R.ms.map(function(m){
     var st2 = !m.open ? "必要任務都完成了" : m.miss ? m.miss + " 個任務排不進去" : (m.last > m.date ? "預計 " + md(m.last) + " 才排完，晚 " + memDiff(m.date, m.last) + " 天" : "預計 " + md(m.last) + " 排完，來得及");
@@ -573,7 +652,7 @@ function roadHTML(){
     return '<li><b>' + esc(md(d.date)) + '</b> ' + (d.review ? '複習<span class="hint">（' + d.review.min + ' 分）</span>、' : "") + d.items.map(function(it){ return esc(it.t) + '<span class="hint">（' + it.min + ' 分' + (it.part ? '，第 ' + it.part + ' 天' : "") + '）</span>'; }).join("、") + '</li>';
   }).join("") + '</ul></details>';
   if (R.unplaced.length) html += '<p class="hint bad-ink">排不進去：' + R.unplaced.slice(0, 6).map(function(u){ return esc(u.t) + "（" + esc(u.why) + "）"; }).join("、") + (R.unplaced.length > 6 ? " 等 " + R.unplaced.length + " 項" : "") + '</p>';
-  return html + '</div>';
+  return html + '</details></div>';
 }
 
 /* ---------- 設定：每日學習時間（沿用學習規劃的同一組設定按鈕） ---------- */
@@ -589,12 +668,12 @@ function renderGrowth(s){
   for (var k = 27; k >= 0; k--){ var d = shift(t, -k); days.push(d); if (k < 7 && s.dates && s.dates[d]) wk++; }
   el.innerHTML = '<div class="metric">'+
       '<div class="card"><small>連續學習</small><div class="bignum">'+s.streak+' 天</div><small>最長 '+s.bestStreak+' 天</small></div>'+
-      '<div class="card"><small>本週打卡</small><div class="bignum">'+wk+' / 7</div><small>學過的天數</small></div>'+
+      '<div class="card"><small>近 7 天</small><div class="bignum">'+wk+' / 7</div><small>學過的天數</small></div>'+
       '<div class="card"><small>經驗值</small><div class="bignum">'+s.xp+'</div><small>任務 '+s.questCount+'、知識卡 '+s.cardCount+'</small></div>'+
     '</div>'+
-    '<div class="card"><div class="between"><h3>最近 4 週</h3><span class="small">有學習的日子會亮起來</span></div><ol class="heat" aria-label="最近 28 天的打卡紀錄">'+
+    '<div class="card"><div class="between"><h3>最近 4 週</h3><span class="small">打勾代表有學習，外框是今天</span></div><ol class="heat" aria-label="最近 28 天的打卡紀錄">'+
       days.map(function(d){ var on = !!(s.dates && s.dates[d]); return '<li class="'+(on ? "on" : "")+(d === t ? " today" : "")+'" title="'+esc(md(d))+(on ? " 有學習" : "")+'"><span class="visually-hidden">'+esc(md(d))+(on ? " 有學習" : " 沒有學習")+'</span></li>'; }).join("")+
-    '</ol><p class="small">學習時數和統計在下面的「學習統計」；每天的計畫和行事曆在「時程」頁。</p></div>';
+    '</ol><p class="small">'+md(days[0])+' 至 '+md(t)+' · 共學習 '+days.filter(function(d){ return s.dates && s.dates[d]; }).length+' 天</p></div>';
 }
 
 /* ---------- Toast ---------- */
@@ -659,11 +738,39 @@ if (typeof MutationObserver === "function"){
           if (a && a !== document.body && !a.closest("[hidden]")) return;   // 原本的程式已經處理好焦點
           var rec = overlayOpener[id], o = null; overlayOpener[id] = null;
           if (rec){ o = rec.el; if (!document.contains(o) && rec.sel){ try { o = document.querySelector(rec.sel); } catch(e){ o = null; } } }   // 畫面重畫過：找同一個動作的按鈕
-          if (top){ var f = focusablesIn(top); if (o && top.contains(o) && document.contains(o)) o.focus(); else if (f.length) f[0].focus(); }
-          else if (o && document.contains(o) && !o.closest("[hidden]")) o.focus();
+          if (top){ var f = focusablesIn(top); if (o && top.contains(o) && document.contains(o)) o.focus({preventScroll:true}); else if (f.length) f[0].focus({preventScroll:true}); }
+          else if (o && document.contains(o) && !o.closest("[hidden]")) o.focus({preventScroll:true});
         }, 0);
       }
     });
   });
   OVERLAYS.forEach(function(id){ var el = document.getElementById(id); if (el) overlayObs.observe(el, {attributes:true, attributeFilter:["hidden"]}); });
 }
+
+/* iOS 的鍵盤會縮小可視區域，固定面板仍以原本的版面高度定位。 */
+(function(){
+  var vv = window.visualViewport, root = document.documentElement, frame;
+  if (!vv || !window.matchMedia("(any-pointer: coarse)").matches) return;
+  function fitKeyboard(){
+    frame = 0;
+    var field = document.activeElement;
+    var open = Math.abs(vv.scale - 1) < 0.01 && innerHeight - vv.height > 100 &&
+      field && field.matches("input,textarea,[contenteditable=true]");
+    root.classList.toggle("keyboard-open", !!open);
+    if (!open) return;
+    root.style.setProperty("--keyboard-top", vv.offsetTop + "px");
+    root.style.setProperty("--keyboard-height", vv.height + "px");
+    if (!revealField) return;
+    revealField = false;
+    var box = field.getBoundingClientRect();
+    if (box.height <= vv.height && (box.bottom > vv.offsetTop + vv.height || box.top < vv.offsetTop))
+      field.scrollIntoView({block:"nearest", inline:"nearest"});
+  }
+  function scheduleFit(){ if (!frame) frame = requestAnimationFrame(fitKeyboard); }
+  var revealField = false;
+  function revealOnResize(){ revealField = true; scheduleFit(); }
+  vv.addEventListener("resize", revealOnResize);
+  vv.addEventListener("scroll", scheduleFit);
+  document.addEventListener("focusin", revealOnResize);
+  document.addEventListener("focusout", scheduleFit);
+})();

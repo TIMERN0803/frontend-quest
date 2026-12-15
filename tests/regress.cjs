@@ -189,7 +189,7 @@ const wait = (ms) => new Promise(r => setTimeout(r, ms));
   else {
     const screens = [["今天", "setView('world')"], ["地圖與節點路徑", "setView('adventure')"], ["時程・本週", "setView('plan')"], ["時程・行事曆", "setView('calendar')"], ["時程・驗收", "setView('company')"], ["知識庫", "setView('codex')"], ["錯題練習與筆記", "setView('memory')"], ["我的（成長、統計）", "setView('badges')"], ["設定", "setView('menu')"],
       ["任務說明對話框", "setView('adventure'); document.querySelector('#path .node[aria-current=step]').click()"], ["階段挑戰對話框", "closeDlg(); openBoss(0)"],
-      ["課程專注頁", "closeDlg(); openLesson('c2')"], ["今日學習專注頁", "closeLesson(); setView('world'); document.querySelector('[data-act=flow-today]').click()"], ["程式實作專注頁", "closeFlow(); openWork('c2')"]];
+      ["課程專注頁", "closeDlg(); openLesson('c2')"], ["今日學習專注頁", "closeLesson(); setView('world'); document.querySelector('[data-act=flow-today]').click()"], ["程式實作專注頁", "if (lessonOpen) closeLesson(); if (flowOpen) closeFlow(); openWork('c2')"]];
     for (const w of [1440, 390]){
       const D = await device(url, SEED, "axe" + w);
       await D.p.setViewportSize({width:w, height:w < 600 ? 844 : 900});
@@ -228,6 +228,8 @@ const wait = (ms) => new Promise(r => setTimeout(r, ms));
   await kp.keyboard.press("Escape"); await kp.waitForTimeout(80);
   const cl = await act();
   report(await kp.evaluate(() => document.getElementById("dlg").hidden) && cl.q === opener, "Escape 關閉對話框，焦點回到原本的節點");
+  await kp.focus("#stage-picker"); await kp.keyboard.press("Enter");
+  report(await kp.isVisible("#all-levels"), "Enter 展開七階段選單");
   await kp.evaluate(() => document.querySelector('#stages [data-l="3"]').focus()); await kp.keyboard.press(" "); await kp.waitForTimeout(50);
   report(await kp.evaluate(() => document.querySelector('#stages [aria-current="true"]').getAttribute("data-l") === "3"), "Space 也能按按鈕（切換階段）");
   await kp.evaluate(() => { setView("codex"); document.querySelector('#codex [data-act="lesson"]').focus(); });
@@ -239,7 +241,7 @@ const wait = (ms) => new Promise(r => setTimeout(r, ms));
   report(lf.id === "lesson-close" && ltrap && (await act()).txt === kc, "課程專注頁：焦點在裡面循環，Escape 關閉後回到原本的知識卡");
   await kp.evaluate(() => { setView("world"); document.querySelector('[data-act="flow-today"]').focus(); });
   await kp.keyboard.press("Enter"); await kp.waitForTimeout(150);
-  const ff = await kp.evaluate(() => !!document.activeElement.closest("#flow"));
+  const ff = await kp.evaluate(() => !!document.activeElement.closest("#lesson, #flow, #guide, #work"));
   await kp.keyboard.press("Escape"); await kp.waitForTimeout(150);
   report(ff && await kp.evaluate(() => document.activeElement.getAttribute("data-act") === "flow-today"), "今日學習專注頁：焦點在裡面，Escape 關閉後回到首頁的主要按鈕（畫面重畫過也找得到）");
   await K.ctx.close();
