@@ -166,7 +166,7 @@ function renderSnapshotPage(snap, meta){
   out.push(section("raw", "完整快照 JSON", "<p>上面的內容都來自這份 JSON（schema " + esc(s.schema) + "）。要精確的數值時以這裡為準。</p><pre id=\"snapshot-json\">" + esc(JSON.stringify(s, null, 1)) + "</pre>"));
 
   return page("前端學習快照（唯讀）· " + (s.today || ""),
-    "<header><h1>前端學習快照（唯讀）</h1><p>前端冒險地圖產生的學習進度。這一頁只能讀，不能修改任何資料。最後同步：<strong>" + esc(taipei(syncedAt) || "不明") + "</strong>" + (ag ? "（" + esc(ag.text) + "）" : "") + "</p>" +
+    "<header><h1>前端學習快照（唯讀）</h1><p>扣叮 CodeDing 產生的學習進度。這一頁只能讀，不能修改任何資料。最後同步：<strong>" + esc(taipei(syncedAt) || "不明") + "</strong>" + (ag ? "（" + esc(ag.text) + "）" : "") + "</p>" +
     '<nav>目錄：<a href="#sync">最後同步時間</a> · <a href="#progress">學習進度</a> · <a href="#milestones">公司驗收日期</a> · <a href="#training">公司訓練執行</a> · <a href="#calendar">行事曆與統計</a> · <a href="#reviews">到期複習</a> · <a href="#weak">知識弱點</a> · <a href="#plan">每日計畫</a> · <a href="#import">計畫匯入 JSON 格式</a> · <a href="#raw">完整快照 JSON</a></nav></header>' +
     "<main>" + out.join("") + "</main>");
 }

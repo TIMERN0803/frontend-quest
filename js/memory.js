@@ -386,7 +386,7 @@ function backupText(){ return JSON.stringify({app:"frontend-quest", exportedAt:n
 function memRestore(raw, label){
   var x; try { x = JSON.parse(raw); } catch(e){ return "這不是有效的備份檔（JSON 格式錯誤）"; }
   if (isObj(x) && x.app === "frontend-quest" && isObj(x.state)) x = x.state;
-  if (!isObj(x) || !OBJ_FIELDS.some(function(k){ return isObj(x[k]); })) return "這個檔案看起來不是前端冒險地圖的進度";
+  if (!isObj(x) || !OBJ_FIELDS.some(function(k){ return isObj(x[k]); })) return "這個檔案看起來不是扣叮 CodeDing 的進度";
   var next = normalize(x);
   backupRaw(JSON.stringify(st), "還原「" + label + "」之前的自動備份");
   unblockSave();   // 從備份還原：解除「存檔讀不出來」的暫停寫入

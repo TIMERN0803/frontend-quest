@@ -1,4 +1,4 @@
-/* Frontend Quest 2.0：全站樣式（V2.1：白底、圓角卡片、實色厚底按鈕；Gate 4 由像素深色主題改版） */
+/* CodeDing 2.0：全站樣式（V2.1：白底、圓角卡片、實色厚底按鈕；Gate 4 由像素深色主題改版） */
 /* 基本重設：讓不同瀏覽器的預設樣式一致 */
 [hidden]{display:none!important}
 body{margin:0}
@@ -503,8 +503,7 @@ img.art{display:block;object-fit:contain}
 /* ---------- 殼層 ---------- */
 .app{min-height:100vh;display:grid;grid-template-columns:228px minmax(0,1fr)}
 .side{height:100vh;position:sticky;top:0;border-right:2px solid #ECEEEF;background:#fff;padding:calc(26px + var(--sat)) 14px 26px;display:flex;flex-direction:column;gap:26px;z-index:20;overflow-y:auto}
-.brand{display:flex;align-items:center;gap:9px;color:var(--brand-deep);font-weight:950;letter-spacing:-.055em;font-size:23px;line-height:1.05}
-.brandmark{width:35px;height:35px;border-radius:11px;background:var(--brand);box-shadow:0 4px 0 var(--brand);display:grid;place-items:center;color:#fff;font-size:15px;font-weight:900;letter-spacing:-.04em;flex:none}
+.brand{display:block;width:175px;max-width:100%;height:auto;align-self:center}
 .nav{display:grid;gap:10px}
 .navbtn{position:relative;display:flex;align-items:center;gap:13px;text-align:left;padding:11px 12px;background:transparent;color:#44395f;font-weight:800;border:2px solid transparent;border-radius:13px;font-size:15px;width:100%}
 .navbtn .navart{width:35px;height:35px;flex:none}
@@ -517,8 +516,7 @@ img.art{display:block;object-fit:contain}
 .sidebottom p{text-align:center}
 .body{min-width:0}
 .top{height:calc(64px + var(--sat));background:#fff;position:sticky;top:0;z-index:10;display:flex;justify-content:space-between;align-items:center;padding:var(--sat) 32px 0;gap:12px}
-.top .mobilebrand{display:none;font-size:18px}
-.top .mobilebrand .brandmark{width:31px;height:31px;font-size:13px}
+.top .mobilebrand{display:none;min-width:0;width:136px}
 .tag{font-size:11px;color:#5F646A;background:#F6F7F8;border:0;border-radius:6px;padding:4px 8px;white-space:nowrap}
 .topright{display:flex;align-items:center;gap:16px;margin-left:auto}
 .streakstat{display:inline-flex;gap:4px;align-items:center;color:#C45F00;font-weight:900;white-space:nowrap}
@@ -796,7 +794,7 @@ table.lt th,table.lt td{border-bottom:2px solid #F1F2F3}
 @media (max-width:1100px){
   .app{grid-template-columns:185px minmax(0,1fr)}
   .side{padding:calc(25px + var(--sat)) 10px 25px}
-  .brand{font-size:19px}
+  .brand{width:145px}
   .navbtn .navart{width:31px;height:31px}
   .cols{grid-template-columns:minmax(0,1fr) 248px;gap:16px}
   .main{padding:20px}
@@ -808,8 +806,7 @@ table.lt th,table.lt td{border-bottom:2px solid #F1F2F3}
   .app{grid-template-columns:1fr}
   .side{display:none}
   .top{height:calc(59px + var(--sat));padding:var(--sat) max(16px,env(safe-area-inset-right,0px)) 0 max(16px,env(safe-area-inset-left,0px));border-bottom:2px solid #F1F2F3}
-  .top .mobilebrand{display:flex}
-  .top .tag{display:none}
+  .top .mobilebrand{display:block}
   .main{padding:18px 16px calc(100px + env(safe-area-inset-bottom,0px))}
   .cols{grid-template-columns:1fr}
   .rightcol{position:static;display:grid;grid-template-columns:1fr 1fr;gap:14px}
@@ -830,7 +827,7 @@ table.lt th,table.lt td{border-bottom:2px solid #F1F2F3}
   h1{font-size:23px}
   .heading{align-items:flex-start}
   .heading p{font-size:13px}
-  .top .mobilebrand{font-size:16px}
+  .top .mobilebrand{width:130px}
   .topright{gap:10px}
   .iconbtn{width:36px;height:36px}
   .hero{min-height:200px;padding:17px 14px;align-items:flex-start}
@@ -1141,7 +1138,7 @@ body:has(:is(.lesson,.dlg,.clear):not([hidden])){overflow:hidden;overscroll-beha
 :is(#memory,#view-badges) summary::after{content:"";width:8px;height:8px;flex:none;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg);margin-right:4px}
 :is(#memory,#view-badges) details[open]>summary::after{transform:rotate(225deg)}
 
-/* Frontend Quest — 課程、實作與規劃共用的學習操作 */
+/* CodeDing — 課程、實作與規劃共用的學習操作 */
 #npc .heroart[src$="coding.webp"]{align-self:center;padding:10px 10px 8px 0;max-height:178px;filter:drop-shadow(0 7px 0 #642dc619)}
 #npc:has([src$="coding.webp"]):after{display:none}
 #npc:has([src$="coding.webp"]):before{background:#e6dcff;top:-19%;right:-10%;width:44%;height:118%}

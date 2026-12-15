@@ -1,6 +1,6 @@
 {
-  "name": "Frontend Quest 前端學習",
-  "short_name": "Frontend Quest",
+  "name": "扣叮 CodeDing｜每天學一點程式",
+  "short_name": "扣叮",
   "description": "前端學習網站：照七個能力階段一步步學 HTML、CSS、Tailwind、JavaScript、Vue 元件、Git 協作與設計系統。",
   "lang": "zh-Hant",
   "start_url": "./",

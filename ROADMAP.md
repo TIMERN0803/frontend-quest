@@ -7,9 +7,7 @@
 - `4582ce5` 完成今日清單、驗收與設定分流、操作辨識、每日回報及 ChatGPT／Claude 共用快照與來源紀錄。
 - `c537266` 上線右下探頭圖示，離線快取 `fq-v46`。
 
-## 下一件事
-
-「扣叮 CodeDing」改名與雲帽字標已在原工作區製作，含 `img/codeding.svg`、App 名稱和 `fq-v47`，本次文件提交未包含這些修改。先查 `git status`、`index.html`、`sw.js`。若換環境且尚未取得改版，可用另存的 `CodeDing-brand.patch`，先以 `git apply --check` 確認適用。保留舊網址、存檔鍵、備份格式和快照識別碼。
+- 改名為「扣叮 CodeDing」，桌面與手機共用雲帽字標 `img/codeding.svg`，App 短名稱「扣叮」，離線快取 `fq-v47`。沿用舊網址、存檔鍵、備份格式和快照識別碼。
 
 ## 候選工作
 

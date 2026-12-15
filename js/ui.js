@@ -255,8 +255,7 @@ function riskChip(c){
 /* ---------- 頂端列：手機品牌、連續天數、設定 ---------- */
 function renderHUD(s){
   document.getElementById("hud").innerHTML =
-    '<div class="mobilebrand brand"><span class="brandmark" aria-hidden="true">&lt;/&gt;</span><span>frontend quest</span></div>' +
-    '<span class="tag">Frontend Quest 2.0</span>' +
+    '<img class="brand mobilebrand" src="img/codeding.svg" width="260" height="60" alt="扣叮 CodeDing">' +
     '<div class="topright">' +
       '<span class="streakstat' + (s.todayActive ? "" : " off") + '" title="連續學習天數' + (s.todayActive ? "（今天已打卡）" : "（今天還沒打卡）") + '">' + ICON.flame + '<span>' + s.streak + ' 天</span><span class="visually-hidden">連續學習' + (s.todayActive ? "，今天已打卡" : "，今天還沒打卡") + '</span></span>' +
       '<button class="iconbtn" id="top-settings" data-act="view" data-v="menu" aria-label="設定"' + (navOf(view) === "menu" ? ' aria-current="page"' : "") + '>' + ICON.gear + '</button>' +

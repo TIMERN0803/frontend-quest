@@ -17,7 +17,7 @@ var coachUI = {user:null, err:"", busy:false, preview:false, gpt:false, proj:fal
 
 /* 計畫匯入的 JSON Schema（跟 gpt-plan.js 的 gptParse 的規則一致）。快照的字串不能有網址，所以不寫 $schema */
 function coachPlanSchema(){
-  return {title:"前端冒險地圖的學習計畫（匯入用）", type:"object", required:["days"],
+  return {title:"扣叮 CodeDing 的學習計畫（匯入用）", type:"object", required:["days"],
     properties:{
       source:{type:"string", enum:["ChatGPT","Claude"], description:"填寫產生計畫的 AI 名稱，不確定時省略"},
       mode:{type:"string", enum:["day", "week"], description:"day＝單日滾動規劃；week＝一週方向（7 天）"},
@@ -94,7 +94,7 @@ function coachSnapshot(opt){
   var snap = {
     app:"frontend-quest-coach", schema:COACH_SCHEMA, generatedAt:new Date().toISOString(), today:now, weekday:gptWeekday(now),
     roles:{coach:"前端學習教練（ChatGPT 或 Claude）：負責規劃、教學和計畫調整，回覆 planFormat 的 JSON 由使用者貼回網站", dot:"Dot：負責追蹤、提醒和跨專案的時間協調；讀快照看進度、到期複習、公司訓練的 Mentor 安排與風險，不直接改學習計畫，需要調整時提醒使用者找前端學習教練"},
-    about:"前端冒險地圖的唯讀學習快照。使用者是 UI/UX 設計師，正在公司新人訓練中學前端。公司新人訓練（上班時間，依公司驗收日和 Mentor 指示，不算個人學習時間）；個人前端學習（平日上班前為主，晚上留給健身與休息）。這份資料只能讀，計畫請用 planFormat 的 JSON 回覆，由使用者貼回網站。",
+    about:"扣叮 CodeDing 的唯讀學習快照。使用者是 UI/UX 設計師，正在公司新人訓練中學前端。公司新人訓練（上班時間，依公司驗收日和 Mentor 指示，不算個人學習時間）；個人前端學習（平日上班前為主，晚上留給健身與休息）。這份資料只能讀，計畫請用 planFormat 的 JSON 回覆，由使用者貼回網站。",
     planFormat:'{"mode":"day|week","note":"重點","days":[{"date":"YYYY-MM-DD","focus":"主題","rest":false,"co":["公司訓練提醒（選填）"],"items":[{"id":"任務id或空字串","t":"項目","min":30,"why":"理由"}]}],' + GPT_CP_EXAMPLE + '}',
     planFormatNote:"回覆時在 JSON 最外層以 source 標記自己的名稱 ChatGPT 或 Claude，不確定時省略。checkpoints 是選填的：只在要調整階段能力驗收的目標日時加上；只調整目標日時 days 可以是空陣列。沒有 checkpoints 的舊格式照樣可以匯入。",
     planSchema:coachPlanSchema(),
@@ -224,7 +224,7 @@ function coachOpenApi(){
       json:{type:"object", properties:{stringValue:{type:"string", description:"學習進度快照（JSON 字串）"}}},
       updatedAt:{type:"object", properties:{stringValue:{type:"string"}}}}}}}}}},
       "404":{description:"快照不存在（金鑰已撤銷或還沒發布）"}}}};
-  return JSON.stringify({openapi:"3.1.0", info:{title:"Frontend Quest Coach（唯讀）", version:"1.0.0", description:"前端冒險地圖的唯讀學習進度。只有 GET。"},
+  return JSON.stringify({openapi:"3.1.0", info:{title:"CodeDing Coach（唯讀）", version:"1.0.0", description:"扣叮 CodeDing 的唯讀學習進度。只有 GET。"},
     servers:[{url:"https://firestore.googleapis.com/v1/projects/" + FB_CONFIG.projectId + "/databases/(default)/documents/coach"}], paths:p}, null, 2);
 }
 function coachInstructions(){
@@ -341,7 +341,7 @@ function coachInboxRules(uid){
 /* 給 Claude 每日排程的設定：讀哪裡、寫哪裡。裡面有兩把金鑰，只給自己的排程用 */
 function coachInboxSetup(){
   return [
-    "前端冒險地圖 · Claude 每日排程設定（像密碼一樣保管，不要公開）",
+    "扣叮 CodeDing · Claude 每日排程設定（像密碼一樣保管，不要公開）",
     "唯讀快照（讀）：" + (st.coach.on && st.coach.token ? coachUrl() : "（還沒開啟唯讀網址，請先在上面開啟）"),
     "AI 收件匣（寫）：" + coachInboxUrl(),
     "寫入格式：PATCH 收件匣網址，body 為 {\"fields\":{\"json\":{\"stringValue\":\"<計畫 JSON 字串>\"},\"at\":{\"stringValue\":\"<ISO 時間>\"},\"by\":{\"stringValue\":\"claude\"}}}",

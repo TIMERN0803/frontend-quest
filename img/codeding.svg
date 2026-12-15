@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 260 60" role="img" aria-labelledby="name">
+  <title id="name">扣叮 CodeDing</title>
+  <g fill="none" stroke="#6636ce" stroke-width="9" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M33 13a16.4 16.4 0 1 0 0 24"/>
+    <circle cx="55" cy="30" r="11.5"/>
+    <path d="M101 8v33.5"/>
+    <circle cx="89.5" cy="30" r="11.5"/>
+    <path stroke-width="8.2" d="M134 39c-8.4 5.9-21.5 2-21.5-9 0-14.4 22.2-16.1 22.2-.7L113 31"/>
+    <path d="M147 9h8.5a16.25 16.25 0 0 1 0 32.5H147Z"/>
+    <path d="M186 19v22.5M199.5 19v22.5M199.5 30c0-15.2 20.5-15.2 20.5-.7v12.2"/>
+    <path d="M253.5 19v23c0 10.3-9.5 14.7-18.2 9.4"/>
+    <ellipse cx="242.5" cy="29.5" rx="11" ry="11"/>
+  </g>
+  <path fill="#ffb000" transform="translate(6 0) rotate(-12 180 8)" d="M175 13a3.7 3.7 0 0 1 0-7.4 5.1 5.1 0 0 1 10.1 0 3.7 3.7 0 0 1 0 7.4Z"/>
+</svg>
