@@ -146,7 +146,7 @@ function renderGuide(){
       '<input id="guide-sel" type="text" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="在這裡輸入選擇器" value="' + esc(guideSolved[guideStep] ? s.answer : "") + '">' +
       '<p class="g-status" id="g-status" aria-live="polite"></p></div>' + renderScene(s.scene) +
       '<div class="g-fb" id="g-fb"></div>' +
-      '<div class="try-actions"><button class="btn ghost small" data-act="guide-hint">給我提示</button><span class="hint" id="g-hint"></span></div>';
+      '<div class="try-actions"><button class="btn ghost small" data-act="guide-hint">' + ICON.hint + '給我提示</button><span class="hint" id="g-hint"></span></div>';
   } else if (s.kind === "predict"){
     if (s.like) html += '<p class="g-like"><b>打個比方　</b>' + fmt(s.like) + '</p>';
     if (s.code) html += '<pre class="code">' + hl(s.code) + '</pre>';
@@ -165,13 +165,13 @@ function renderGuide(){
       '<div class="try' + (s.write ? ' g-write' : '') + '"><textarea id="g-code" class="try-input-g" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="寫寫看">' + esc(guideSolved[guideStep] && s.answer ? s.answer : s.start || "") + '</textarea>' +
       (s.write ? '' : '<div class="pv-host" id="g-pv" aria-label="預覽"></div>') + '</div>' +
       '<div class="g-fb" id="g-fb"></div>' +
-      '<div class="try-actions"><button class="btn ghost small" data-act="guide-hint">給我提示</button><span class="hint" id="g-hint"></span></div>';
+      '<div class="try-actions"><button class="btn ghost small" data-act="guide-hint">' + ICON.hint + '給我提示</button><span class="hint" id="g-hint"></span></div>';
   } else if (s.kind === "term"){
     html += '<p class="g-goal"><span class="px-label gold">Goal</span><span>' + fmt(s.goal) + '</span></p>' +
       '<div class="term" id="g-term-out" aria-live="polite"></div>' +
       '<div class="term-in"><span aria-hidden="true">$</span><input id="g-term-in" type="text" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="輸入指令" placeholder="輸入 help 看可以用的指令"></div>' +
       '<div class="g-fb" id="g-fb"></div>' +
-      '<div class="try-actions"><button class="btn ghost small" data-act="guide-hint">給我提示</button><span class="hint" id="g-hint"></span></div>';
+      '<div class="try-actions"><button class="btn ghost small" data-act="guide-hint">' + ICON.hint + '給我提示</button><span class="hint" id="g-hint"></span></div>';
   }
   html += '<div class="g-nav"><button class="btn ghost" data-act="guide-prev"' + (guideStep === 0 ? " disabled" : "") + '>上一步</button>' +
     (last ? '<button class="btn green" data-act="guide-finish" id="g-next"' + (solved ? "" : " disabled") + '>' + (WORK[guideOpen] ? "完成，去程式實作" : "完成") + '</button>'

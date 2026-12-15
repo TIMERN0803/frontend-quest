@@ -1,4 +1,4 @@
-/* GPT 學習規劃（雙軌、滾動式）、每日回報與同步代碼卡片（在瀏覽器裡執行，回傳 [[ok, 說明], ...]） */
+/* GPT 學習規劃（滾動式）、每日回報與同步代碼卡片（在瀏覽器裡執行，回傳 [[ok, 說明], ...]） */
 module.exports = async () => {
   const out = [], ok = (c, m) => out.push([!!c, m]);
   const saved = JSON.stringify(st), t = today(), y = memAdd(t, -1), tm = memAdd(t, 1);
@@ -10,7 +10,7 @@ module.exports = async () => {
   gptUI.mode = "day"; gptUI.start = tm;
   let p = gptPrompt();
   ok(p.includes(tm) && p.includes("```json") && /驗收相關任務/.test(p) && /這一天/.test(p), "單日模式：提示詞從指定日期（明天）開始");
-  ok(/下一次可用時間/.test(p) && /A 軌/.test(p) && /晚上主要留給健身與休息/.test(p) && /不算在上面的分鐘數/.test(p), "提示詞有作息、下一次可用時間，公司訓練不算個人學習時間");
+  ok(/下一次可用時間/.test(p) && /公司訓練/.test(p) && /晚上主要留給健身與休息/.test(p) && /不算在上面的分鐘數/.test(p), "提示詞有作息、下一次可用時間，公司訓練不算個人學習時間");
   ok(/公司驗收時程/.test(p) && /含前置還要約/.test(p) && /錯題本今天到期/.test(p) && /記憶殿堂與錯題/.test(p), "提示詞有驗收期限、剩餘任務時間、到期複習和錯題");
   const tl = gptTaskList();
   ok(tl.must.every(id => p.includes("- " + id + "｜")), "驗收相關任務和前置全部列出（" + tl.must.length + " 個，不受 18 個限制）");
@@ -36,6 +36,11 @@ module.exports = async () => {
   gptOpen("plan", t);
   ok(document.getElementById("gpt-prompt") && document.getElementById("gpt-prompt").value === gptPrompt(), "對話框顯示提示詞");
   ok(gptOpts().mode === "day" && !document.getElementById("gpt-reply"), "指定日期預設單日，第一步只設定範圍");
+  ok(!document.getElementById("plan-adjust").open, "預設收合已帶入的日期和時間");
+  document.getElementById("plan-adjust").open = true;
+  click('[data-act="gpt-mode"][data-m="week"]');
+  ok(document.querySelectorAll("#plan-adjust[open] li").length === 7, "切換一週保留展開並列出每天的時間");
+  click('[data-act="gpt-mode"][data-m="day"]');
   click('[data-act="gpt-step"][data-v="2"]');
   ok(document.getElementById("gpt-reply") && !document.getElementById("gpt-prompt"), "第二步只處理回覆");
   gptUI.reply = "這不是計畫";
@@ -47,10 +52,14 @@ module.exports = async () => {
   ok(!replyBox.hasAttribute("aria-invalid") && !document.getElementById("reply-error") && gptUI.reply === reply, "修改回覆時移除過期錯誤提示，保留同一輸入欄位");
   click('[data-act="gpt-import"]');
   ok(!st.gpt && document.querySelector('[data-act="gpt-confirm"]') && /zz99/.test(document.getElementById("dlg-box").textContent), "按「檢查計畫」先顯示預覽和提醒，還沒存");
+  const source = document.getElementById("plan-source");
+  ok(source.value === "" && planSource("unknown") === "" && planSource("chatgpt") === "ChatGPT", "舊計畫不猜來源，只接受已知的教練");
+  source.value = "Claude";
   const nBk = listBackups().length;
   click('[data-act="gpt-confirm"]');
   ok(st.gpt && st.gpt.v === 2 && st.gpt.days.length === 1 && JSON.parse(localStorage.getItem("frontend-quest-log-v1")).gpt, "確認後存進存檔（v2）");
-  ok(listBackups().length >= Math.min(nBk + 1, BACKUP_MAX) && /匯入 GPT 計畫/.test(listBackups()[0].note), "匯入前自動備份");
+  ok(listBackups().length >= Math.min(nBk + 1, BACKUP_MAX) && /匯入 AI 計畫/.test(listBackups()[0].note), "匯入前自動備份");
+  ok(st.gpt.hist[0].source === "Claude" && coachSnapshot().plan.imports[0].source === "Claude" && gptHistHTML().includes("Claude"), "預覽選擇的來源保留在匯入紀錄和共用快照");
   ok(st.gpt.hist.length === 1 && st.gpt.hist[0].from === t, "記下匯入紀錄");
   closeDlg();
   const card = document.getElementById("gptplan");
@@ -60,7 +69,9 @@ module.exports = async () => {
   const sched = document.getElementById("sched-body");
   ok(!sched.hidden && /本週時間預算/.test(sched.textContent) && sched.querySelector('[data-act="gpt-open"][data-tab="hist"]') && sched.querySelectorAll(".gpt-list li").length >= 3, "時程 › 本週：時間預算、本週每天的項目、歷史入口");
   setView("world");
-  ok(/公司訓練（A 軌）/.test(card.textContent) && /個人學習（B 軌）/.test(card.textContent), "卡片分開顯示 A 軌和 B 軌");
+  ok(/公司訓練/.test(card.textContent) && /個人學習/.test(card.textContent) && !/[AB] *軌/.test(card.textContent + p), "清單和提示詞以公司訓練和個人學習命名");
+  ok(!card.querySelector("#today-lessons").open && !card.querySelector("#company-today").open, "今日清單預設收合學習和公司提醒");
+  card.querySelector("#today-lessons summary").click();
   const nextMs = gptMsAhead(t)[0];
   ok(!nextMs || (memDiff(t, nextMs.date) <= 14 ? !card.querySelector(".gpt-ms") && document.getElementById("today-alert").textContent.includes(nextMs.t) : card.querySelector(".gpt-ms").textContent.includes(nextMs.t)), "最近的公司驗收倒數只出現一次：14 天內在今天頁頂端，更遠的在今日清單卡片");
   /* 計畫項目會依實際進度自動更新：今天的到期複習已經做完時，「到期複習」會自動完成。
@@ -72,6 +83,7 @@ module.exports = async () => {
   }
   card.querySelector('[data-act="gpt-done"]').click();
   ok(st.gpt.days[0].items[0].done === true && st.gpt.days[0].items[0].s === "done" && document.querySelector('#gptplan .gpt-list li.ok'), "勾選項目會記成完成");
+  ok(card.querySelector("#today-lessons").open && /1 *\/ *3/.test(card.querySelector(".today-count").textContent), "勾選後保留展開狀態並更新完成數");
   const sel = document.querySelectorAll("#gptplan .gpt-st")[1];
   sel.value = "stuck"; sel.dispatchEvent(new Event("change", {bubbles:true}));
   ok(st.gpt.days[0].items[1].s === "stuck" && !st.gpt.days[0].items[1].done, "狀態可以改成卡關");
@@ -127,7 +139,7 @@ module.exports = async () => {
   ok(chk2.warns.some(w => /前置知識/.test(w)), "前置知識還沒學會提醒（" + pre + "）");
   ok(chk2.warns.some(w => /超過這天可用/.test(w)), "超過每日額外學習時間會提醒");
 
-  /* ---------- 設定：B 軌時間和記憶殿堂分開 ---------- */
+  /* ---------- 設定：個人學習時間和記憶殿堂分開 ---------- */
   const memMode = st.mem.settings.mode;
   gptOpen("set");
   click('[data-act="daily-min"][data-v="30"]');
@@ -137,7 +149,7 @@ module.exports = async () => {
   click('[data-act="daily-min"][data-v="75"]');
   closeDlg();
 
-  /* ---------- 每日回報（A 軌） ---------- */
+  /* ---------- 每日回報 ---------- */
   rpOpen(t);
   const setv = (id, v) => { const e = document.getElementById(id); e.value = v; e.dispatchEvent(new Event("input", {bubbles:true})); };
   const changeReport = (id, v) => { const e = document.getElementById(id); e.value = v; e.dispatchEvent(new Event("change", {bubbles:true})); };
@@ -166,7 +178,7 @@ module.exports = async () => {
   gptUI.mode = "day"; gptUI.start = tm; p = gptPrompt();
   ok(/Mentor 回饋：PR 說明要補測試步驟/.test(p) && new RegExp(evId + " .*待知識驗收").test(p), "提示詞包含 Mentor 回饋和公司實作證據");
   ok(/補 Storybook 範例/.test(gptCoItems(tm).join()) && !/補 Storybook 範例/.test(gptCoItems(t).join()), "下一步會出現在隔天的公司訓練事項");
-  ok(/每日工作紀錄（A 軌）/.test(document.getElementById("company").textContent) && /待知識驗收/.test(document.getElementById("company").textContent), "實務頁顯示工作紀錄和證據狀態");
+  ok(/每日工作紀錄/.test(document.getElementById("company").textContent) && /待知識驗收/.test(document.getElementById("company").textContent), "實務頁顯示工作紀錄和證據狀態");
   ok(!!st.done[evId] === evDone, "公司實作證據不會自動完成任務（標準不變）");
 
   rpOpen(t);

@@ -117,6 +117,24 @@ module.exports = async () => {
     setView("company");
     ok(document.querySelectorAll("#cp-list .cp-rows li").length === fq2Checkpoints(st, fq2LiveEnv()).length && !!document.querySelector('#cp-list [data-act="flow-cps"]'), "驗收入口先列出階段能力驗收（日期與風險），可以打開缺口與綜合挑戰");
 
+    const companyPanel = document.getElementById("company");
+    ok(companyPanel.hidden && !document.getElementById("cp-list").hidden, "預設顯示階段能力，分開公司訓練");
+    const riskJump = document.querySelector("#company-today [data-target=training-h]");
+    if (gptCoTrainList(today()).some(x => x.risk.length)){
+      setView("world");
+      riskJump.click();
+      ok(!companyPanel.hidden && document.activeElement.id === "training-h" && companyPanel.querySelectorAll(".panel > .training-risks li").length <= 3, "首頁提醒定位公司訓練，先看最多三項");
+      ok(companyPanel.querySelectorAll(".training-risks li").length === gptCoTrainList(today()).filter(x => x.risk.length).length, "收合後仍保留全部風險項目");
+      const editRisk = companyPanel.querySelector("[data-act=training-edit]");
+      editRisk.click();
+      ok(document.activeElement.id === editRisk.dataset.target && companyPanel.querySelectorAll(".ct-edit[open]").length === 1, "只展開選取的訓練項目並聚焦");
+    }
+    for (const [key, id] of [["rules","rules-h"],["table","course-table-h"]]){
+      setView("badges");
+      document.querySelector('[data-act="me-ref"][data-k="'+key+'"]').click();
+      ok(document.activeElement.id === id && document.activeElement.parentElement.open, "我的捷徑展開並聚焦 " + id);
+    }
+
     /* ---------- 設定 ---------- */
     setView("world");
     document.querySelector('[data-act="budget-jump"]').click(); await wait(10);
@@ -146,10 +164,12 @@ module.exports = async () => {
     setView("plan"); await wait(10);
     ok(!!document.querySelector('#sched-body .road-card [data-act="v2-auto"][data-v="on"]'), "自動排程關著時，時程頁提供「開啟自動排程」");
     setView("menu");
+    document.getElementById("budget-extra").open = true;
     const satB = (v) => document.querySelector('#budget-set [data-act="v2-weekend"][data-d="sat"][data-v="' + v + '"]');
     const sunB = (v) => document.querySelector('#budget-set [data-act="v2-weekend"][data-d="sun"][data-v="' + v + '"]');
     ok(!!satB("90") && !!sunB("90") && satB("free").getAttribute("aria-pressed") === "true" && sunB("free").getAttribute("aria-pressed") === "true", "設定有週六、週日分開的學習時間：預設都不學習");
     satB("90").click(); await wait(10);
+    ok(document.getElementById("budget-extra").open, "調整週末時間後保留進階設定展開狀態");
     const nd7 = [1,2,3,4,5,6,7].map(k => memAdd(t, k)), sat = nd7.find(d => memParse(d).getDay() === 6), sun = nd7.find(d => memParse(d).getDay() === 0);
     ok(st.daily.weekend === "plan" && dailyBudget(st.daily, sat).min === 90 && dailyBudget(st.daily, sun).free && satB("90").getAttribute("aria-pressed") === "true" && sunB("free").getAttribute("aria-pressed") === "true", "週六選 90 分：週六 90 分、週日仍然不學習（行事曆也一樣）");
     sunB("same").click(); await wait(10);

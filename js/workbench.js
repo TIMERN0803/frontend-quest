@@ -447,7 +447,7 @@ function hintLadderHTML(key){
     function(){ var w = WORK[key]; return (w.howto ? '<ol class="howto">' + w.howto.map(function(t){ return '<li>' + fmt(t) + '</li>'; }).join("") + '</ol>' : "") + (typeof GUIDES !== "undefined" && GUIDES[key] ? '<p>完整的步驟示範在「一步步學」：</p><button class="btn small" data-act="guide" data-q="' + key + '">打開一步步學</button>' : (w.howto ? "" : '<p class="hint">這一題沒有完整示範；先關掉回到一般程式實作或課程複習，明天再挑戰。</p>')); }
   ];
   for (var i = 0; i < n && i < layers.length; i++) html += '<div class="hint-layer"><span class="px-label">提示 ' + (i + 1) + '：' + FQ2_HINT_LAYERS[i] + '</span>' + layers[i]() + '</div>';
-  if (n < layers.length) html += '<button class="btn ghost small" data-act="work-hint">看提示 ' + (n + 1) + '：' + FQ2_HINT_LAYERS[n] + (n === 0 ? "（這次就記成輔助）" : "") + '</button>';
+  if (n < layers.length) html += '<button class="btn ghost small" data-act="work-hint">' + ICON.hint + '看提示 ' + (n + 1) + '：' + FQ2_HINT_LAYERS[n] + (n === 0 ? "（這次就記成輔助）" : "") + '</button>';
   return html;
 }
 function showHintLayer(){

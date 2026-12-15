@@ -226,7 +226,7 @@ function renderCloudCard(){
     if (U){
       html += '<p class="hint">已用 Google 帳號同步：<b>' + esc(U.email || "Google 帳號") + '</b>。手機和電腦登入同一個 Google 帳號，進度就會互相同步。</p>' +
         (c ? '<p class="hint">同步代碼「' + esc(c) + '」已暫停，需要時可以改回。</p>' : "") +
-        '<details class="lv-more"' + (fbUI.err && /規則|權限/.test(fbUI.err) ? " open" : "") + '><summary>Firestore 規則（你的 UID：' + esc(U.uid) + '）</summary><p class="hint">加在 Firebase 主控台 → Firestore Database → 規則，原本的 quest、coach 規則不要動：</p><textarea class="gpt-ta" id="fb-rules" readonly aria-label="Google 同步的 Firestore 規則">' + esc(fbUserRules(U.uid)) + '</textarea><div class="row"><button class="btn ghost small" data-act="fb-copy-rules">複製規則</button></div></details>' +
+        '<details class="lv-more"' + (fbUI.err && /規則|權限/.test(fbUI.err) ? " open" : "") + '><summary>Firestore 規則（你的 UID：' + esc(U.uid) + '）</summary><p class="hint">加在 Firebase 主控台 → Firestore Database → 規則，原本的 quest、coach 規則不要動：</p><textarea class="gpt-ta" id="fb-rules" readonly aria-label="Google 同步的 Firestore 規則">' + esc(fbUserRules(U.uid)) + '</textarea><div class="row"><button class="btn ghost small" data-act="fb-copy-rules">' + ICON.copy + '複製規則</button></div></details>' +
         '<div class="row">' + (c ? '<button class="btn ghost small" data-act="fb-code-back">改回同步代碼</button>' : "") + '<button class="btn ghost small" data-act="fb-g-out">登出 Google</button></div>';
     } else {
       html += '<p class="hint">這台裝置設定用 Google 帳號同步，但現在沒有登入，進度先存在這個瀏覽器。</p>' + iosHint +

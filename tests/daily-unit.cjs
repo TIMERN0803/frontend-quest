@@ -273,6 +273,7 @@ console.log("\n[13] AI 收件匣（Claude 每日排程寫回）");
   ok(!("inbox" in C.coachBlank()) && !("inSeen" in C.coachNormalize(null)), "預設沒有收件匣（舊存檔的形狀不變）");
   const plan = {mode:"day", note:"明天先補前置", report:"這週進度剛好，12/14 前先把 Patron WK 操作排進上班時間。", days:[{date:"2026-12-09", items:[{id:"", t:"到期複習", min:10, k:"review"}]}]};
   const R = C.coachInboxRead({fields:{json:{stringValue:JSON.stringify(plan)}, at:{stringValue:"2026-12-08T13:30:00Z"}, by:{stringValue:"claude"}}});
+  ok(R.source === "Claude", "收件匣辨識 Claude 排程來源");
   ok(R.at === "2026-12-08T13:30:00Z" && /^```json\n/.test(R.text) && R.report.indexOf("Patron") > 0, "讀得出時間、計畫（包成 ```json 給 gptParse）和給學習者的一段話");
   ok(C.coachInboxRead({fields:{json:{stringValue:"{壞掉"}, at:{stringValue:"t1"}}}).err && C.coachInboxRead({fields:{json:{stringValue:"{壞掉"}, at:{stringValue:"t1"}}}).at === "t1", "JSON 壞掉：回報錯誤，但記下時間戳（同一份不會一直重試）");
   ok(C.coachInboxRead({}).err && C.coachInboxRead(null).err, "空的收件匣");

@@ -146,12 +146,12 @@ function renderMilestone(ms){
   return '<article class="ms ' + cls + (focus ? " focus" : " folded") + '"><div class="ms-date"><b>' + ymd(ms.date) + '</b><span>' + (acc ? "已驗收" : dueLabel(ms.date)) + '</span></div><div class="ms-body">' +
     '<h4>' + esc(ms.t) + '</h4>' +
     (ms.soft ? '<p class="soft-date">' + ymd(ms.soft.date) + '：' + esc(ms.soft.t) + '（' + dueLabel(ms.soft.date) + '）</p>' : "") +
-    (focus ? "" : '<details class="ms-fold"><summary>' + esc(brief) + '（展開看項目和紀錄）</summary>') +
+    '<details class="ms-fold" id="group-' + ms.id + '"><summary id="milestone-' + ms.id + '">' + esc(brief) + '</summary>' +
     '<ul class="ms-items">' + items + '</ul>' +
     '<p class="hint">準備進度：自己打勾 ' + p.chk + ' / ' + ms.items.length + (p.ids.length ? '，網站任務完成 ' + p.done + ' / ' + p.ids.length + '，Mentor 確認 ' + p.real + ' / ' + p.ids.length : "") + '。打勾和任務完成都只是準備，正式驗收要公司確認。</p>' +
     (acc ? '<p><span class="pass-tag">公司正式驗收通過</span> ' + esc(acc.date) + ' · ' + esc(acc.mentor) + (acc.note ? '：' + esc(acc.note) : "") + ' <button class="linkbtn" data-act="ms-unaccept" data-m="' + ms.id + '">取消紀錄</button></p>'
       : '<details class="lv-more"><summary>記錄公司正式驗收結果</summary><div class="boss-form"><label class="hint" for="acc-' + ms.id + '">確認的 Mentor／主管</label><input id="acc-' + ms.id + '" type="text" autocomplete="off"><label class="hint" for="accn-' + ms.id + '">備註（可以空著）</label><input id="accn-' + ms.id + '" type="text" autocomplete="off"><button class="btn small" data-act="ms-accept" data-m="' + ms.id + '">記錄驗收通過</button></div></details>') +
-    (focus ? "" : '</details>') +
+    '</details>' +
     '</div></article>';
 }
 function renderPrFlow(){
@@ -162,9 +162,9 @@ function renderPrFlow(){
     form = '<div class="boss-form">' +
       (s + 1 >= 3 ? '<label class="hint" for="pr-url">PR 網址' + (s + 1 === 3 ? "" : "（可以不改）") + '</label><input id="pr-url" type="url" inputmode="url" placeholder="https://" autocomplete="off" value="' + esc(f.url || "") + '">' : "") +
       (nx.mentor ? '<label class="hint" for="pr-mentor">是哪位 Mentor 確認的（必填）</label><input id="pr-mentor" type="text" autocomplete="off" value="' + esc(f.mentor || "") + '">' : "") +
-      '<button class="btn small" data-act="pr-next">記錄：' + esc(nx.n) + '</button>' + (s > 0 ? '<button class="linkbtn" data-act="pr-back">記錯了，退回上一步</button>' : "") + '</div>' +
+      '<button class="btn small" data-act="pr-next">記錄：' + esc(nx.n) + '</button>' + (s > 0 ? '<button class="linkbtn" data-act="pr-back">' + ICON.restore + '記錯了，退回上一步</button>' : "") + '</div>' +
       '<p class="hint">下一步「' + esc(nx.n) + '」：' + esc(nx.tip) + '</p>';
-  } else form = '<p><span class="pass-tag">PR 已合併</span> <button class="linkbtn" data-act="pr-back">記錯了，退回上一步</button></p>';
+  } else form = '<p><span class="pass-tag">PR 已合併</span> <button class="linkbtn" data-act="pr-back">' + ICON.restore + '記錯了，退回上一步</button></p>';
   var p8 = st.done.p8 ? '網站的「正式 PR」任務已完成（遊戲進度）。' : '網站的「正式 PR」任務還沒完成。';
   return '<ol class="prsteps">' + steps + '</ol>' +
     (f.url ? '<p class="hint">PR：<a href="' + esc(/^https?:\/\//.test(f.url) ? f.url : "#") + '" target="_blank" rel="noopener">' + esc(f.url) + '</a>' + (f.mentor ? ' · Mentor：' + esc(f.mentor) : "") + '</p>' : "") + form +
@@ -189,19 +189,24 @@ function renderCompany(){
   var mins = function(ids){ return ids.filter(function(id){ return !st.done[id]; }).reduce(function(a, id){ return a + metaOf(id).min; }, 0); };
   var due = dueReviews();
   document.getElementById("company-sub").textContent = next ? "下一個驗收：" + md(next.date) + "（" + dueLabel(next.date) + "）" : "所有驗收都記錄完了";
+  var expanded = Array.from(el.querySelectorAll("details[open][id]"), function(d){ return d.id; });
   el.innerHTML =
     '<div class="co-grid">' +
-    '<section class="card panel co-wide"><h3>公司驗收時程</h3><p class="hint">這裡的日期是公司原定的正式驗收日（不會因為實際執行順序改變）；12/24 是網站建議的 PR 提前送審日，兩者分開看。網站任務完成、打勾，都只是「準備」。每一項的「執行狀態」記錄 Mentor 實際安排的時間，正式驗收結果在每個驗收下面另外記錄。</p>' +
-      '<div class="ms-list">' + MILESTONES.map(renderMilestone).join("") + '</div></section>' +
     (typeof coTrainSection === "function" ? coTrainSection() : "") +
+    '<section class="card panel co-wide"><h3>公司驗收時程</h3><p class="hint">訓練順序可調整，正式驗收日不變。12/24 為建議的 PR 送審日。展開各階段記錄公司確認的結果。</p>' +
+      '<div class="ms-list">' + MILESTONES.map(renderMilestone).join("") + '</div></section>' +
     (typeof gptCoSection === "function" ? gptCoSection() : "") +
-    '<section class="card panel"><h3>公司實務支線</h3><p class="hint">這些任務不用先打敗 Lv0～Lv4 的階段挑戰，隨時都能做（' + coDone + ' / ' + co.length + ' 完成）。真實環境的任務要在自己的電腦上做，把真實的輸出貼回來。</p>' + questTable(co, true) + '</section>' +
-    '<section class="card panel"><h3>正式 PR 進度</h3><p class="hint">手動記錄，不會連到公司的 Git 平台。每一步都記上日期，Mentor 審核和合併要寫是誰確認的。</p>' + renderPrFlow() + '</section>' +
+    '<details class="info-fold co-wide" id="work-quests"><summary id="work-quests-h">公司實務支線</summary><div class="fold-body"><p class="hint">這些任務不用先打敗 Lv0～Lv4 的階段挑戰，隨時都能做（' + coDone + ' / ' + co.length + ' 完成）。真實環境的任務要在自己的電腦上做，把真實的輸出貼回來。</p>' + questTable(co, true) + '</div></details>' +
+    '<details class="info-fold co-wide" id="work-pr"><summary id="work-pr-h">正式 PR 進度</summary><div class="fold-body"><p class="hint">手動記錄，不會連到公司的 Git 平台。每一步都記上日期，Mentor 審核和合併要寫是誰確認的。</p>' + renderPrFlow() + '</div></details>' +
     /* 「今天的複習」拿掉了：首頁主按鈕和知識庫已經有，這裡不再重複 */
-    '<section class="card panel co-wide"><h3 id="course-table-h">課程總表</h3><p class="hint">P0 = 驗收直接用到；P1 = 打底；P2 = 有空再做。尚未完成的預估時間：P0 約 ' + Math.round(mins(byPri.P0) / 60) + ' 小時、P1 約 ' + Math.round(mins(byPri.P1) / 60) + ' 小時、P2 約 ' + Math.round(mins(byPri.P2) / 60) + ' 小時。</p>' +
-      ["P0","P1","P2"].map(function(p){ return '<details class="lv-more"' + (p === "P0" ? " open" : "") + '><summary>' + p + '（' + byPri[p].length + ' 個任務）</summary>' + questTable(byPri[p], true) + '</details>'; }).join("") + '</section>' +
-    '<section class="co-wide"><h3 class="co-h">第二、三個月（規劃中）</h3>' + renderFuture() + '</section>' +
+    '<details class="info-fold co-wide" id="course-table"><summary id="course-table-h">課程總表</summary><div class="fold-body"><p class="hint">P0 = 驗收直接用到；P1 = 打底；P2 = 有空再做。尚未完成的預估時間：P0 約 ' + Math.round(mins(byPri.P0) / 60) + ' 小時、P1 約 ' + Math.round(mins(byPri.P1) / 60) + ' 小時、P2 約 ' + Math.round(mins(byPri.P2) / 60) + ' 小時。</p>' +
+      ["P0","P1","P2"].map(function(p){ return '<details class="lv-more"' + (p === "P0" ? " open" : "") + '><summary>' + p + '（' + byPri[p].length + ' 個任務）</summary>' + questTable(byPri[p], true) + '</details>'; }).join("") + '</div></details>' +
+    '<details class="info-fold co-wide" id="future-topics"><summary id="future-topics-h">第二、三個月（規劃中）</summary><div class="fold-body">' + renderFuture() + '</div></details>' +
     '</div>';
+  expanded.forEach(function(id){
+    var d = document.getElementById(id);
+    if (d && el.contains(d)) d.open = true;
+  });
 }
 
 /* ---------- 錯題本與複習：答錯自動收藏，隔天複習一次、一週後再複習一次 ---------- */
@@ -243,7 +248,7 @@ function renderReviewDlg(box, closeBtn){
   var hints = picked ? "" : lad.slice(0, hn).map(function(sp, i){
       return '<div class="hintbox"><b>提示 ' + (i + 1) + '．' + (sp.kind === "lesson" ? "回到課本" : "線索") + '</b><span>' +
         (sp.kind === "lesson" ? (sp.h ? "課程的「" + esc(sp.h) + "」這一段" : "課程裡講過") + (sp.text ? "：" + fmt(sp.text) : "，回去想想怎麼說的。") : fmt(sp.text)) + '</span></div>'; }).join("") +
-    '<div class="row qhint-row">' + (hn < lad.length ? '<button class="btn ghost small hint-btn" data-act="review-hint">' + (hn ? "再給一點提示（" + (hn + 1) + " / " + lad.length + "）" : "想不起來？給我提示") + '</button>' : "") +
+    '<div class="row qhint-row">' + (hn < lad.length ? '<button class="btn ghost small hint-btn" data-act="review-hint">' + ICON.hint + (hn ? "再給一點提示（" + (hn + 1) + " / " + lad.length + "）" : "想不起來？給我提示") + '</button>' : "") +
     '<span class="hint">' + (hn ? "用了提示答對的話，明天會再複習一次。" : "用提示也沒關係，答對後明天會再複習一次。") + '</span></div>';
   var ok = R.pick === it.a;
   box.innerHTML = head + '<p class="hint">出自：' + esc(QUEST_INDEX[id].q.t) + '。先自己想答案，再選。</p>' +

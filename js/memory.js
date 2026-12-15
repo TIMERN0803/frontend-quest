@@ -57,7 +57,7 @@ function memSecToday(m, now, queue, due, pri){
   if (M.note){
     var nk = Object.keys(m.items).filter(function(k){ return memNoteEmpty(m.notes[k]); }).sort(function(a, c){ return m.items[c].masteryLevel - m.items[a].masteryLevel; })[0];
     rows.push('<li><b>知識筆記 · ' + M.note + ' 分鐘（選填）</b><span class="hint">用自己的話寫四個問題，不寫也不扣分。</span>' +
-      (nk ? '<button class="btn ghost small" data-act="mem-note-open" data-k="' + nk + '">寫「' + esc(memTitle(nk)) + '」的筆記</button>' : '<span class="hint">學過的知識點都寫過筆記了。</span>') + '</li>');
+      (nk ? '<button class="btn ghost small" data-act="mem-note-open" data-k="' + nk + '">' + ICON.edit + '寫「' + esc(memTitle(nk)) + '」的筆記</button>' : '<span class="hint">學過的知識點都寫過筆記了。</span>') + '</li>');
   }
   var backlog = due.length - queue.length - doneToday;
   var first = queue.length ? '<p>先從「' + esc(memTitle(queue[0])) + '」開始 · 預留 ' + M.review + ' 分鐘</p>' : "";
@@ -157,7 +157,7 @@ function memNoteResults(m){
     if (memUI.note === k) return '<li class="note-edit"><b>' + esc(memTitle(k)) + '</b>' + MEM_NOTE_FIELDS.map(function(f){
         return '<label class="hint" for="note-' + f.k + '">' + esc(f.t) + '</label><textarea class="work-input note-ta" id="note-' + f.k + '">' + esc((memUI.drafts[k] || n)[f.k] || "") + '</textarea>'; }).join("") +
       '<div class="row"><button class="btn sky small" data-act="mem-note-save" data-k="' + k + '">儲存筆記</button><button class="btn ghost small" data-act="mem-note-cancel">取消</button>' + (has ? '<button class="linkbtn" data-act="mem-note-del" data-k="' + k + '">清空這則筆記</button>' : "") + '</div></li>';
-    return '<li><div class="note-row"><b>' + esc(memTitle(k)) + '</b>' + (m.items[k] ? memLv(m.items[k].masteryLevel) : "") + '<button class="btn ghost small" data-act="mem-note-open" data-k="' + k + '">' + (has ? "編輯" : "寫筆記") + '</button></div>' +
+    return '<li><div class="note-row"><b>' + esc(memTitle(k)) + '</b>' + (m.items[k] ? memLv(m.items[k].masteryLevel) : "") + '<button class="btn ghost small" data-act="mem-note-open" data-k="' + k + '">' + ICON.edit + (has ? "編輯" : "寫筆記") + '</button></div>' +
       (has ? '<div class="note-view">' + MEM_NOTE_FIELDS.filter(function(f){ return String(n[f.k] || "").trim(); }).map(function(f){ return '<p><span class="hint">' + esc(f.t) + '</span><br>' + esc(n[f.k]) + '</p>'; }).join("") + '<span class="hint">更新：' + esc(n.updatedAt || "") + '</span></div>' : "") + '</li>';
   }).join("");
   return (rows ? '<ul class="notes">' + rows + '</ul>' : '<p class="hint">' + (q ? "找不到符合的筆記。" : "通過小測驗的知識點會出現在這裡。") + '</p>') +
@@ -210,7 +210,7 @@ function memQuestLine(id){
   var it = st.mem.items[id];
   return '<div class="mem-line"><b>記憶殿堂</b>' + memLv(it ? it.masteryLevel : 0) +
     (it ? '<span class="hint">下次複習：' + (it.nextReviewAt <= today() ? "今天" : md(it.nextReviewAt)) + '（跟任務完成分開計算）</span>' : '<span class="hint">通過小測驗後加入複習排程</span>') +
-    '<button class="linkbtn" data-act="mem-note-open" data-k="' + id + '">' + (memNoteEmpty(st.mem.notes[id]) ? "寫費曼筆記" : "看我的筆記") + '</button></div>';
+    '<button class="linkbtn" data-act="mem-note-open" data-k="' + id + '">' + ICON.edit + (memNoteEmpty(st.mem.notes[id]) ? "寫費曼筆記" : "看我的筆記") + '</button></div>';
 }
 
 /* ---------- 複習對話框 ----------
@@ -274,7 +274,7 @@ function renderMemDlg(box, closeBtn){
   }
   if (!done){
     body += steps.slice(0, S.hintN).map(function(sp, i){ return memHintStepHTML(sp, i + 1, Q); }).join("");
-    body += '<div class="row qhint-row">' + (S.hintN < steps.length ? '<button class="btn ghost small hint-btn" data-act="mem-hint">' + (S.hintN ? "再給一點提示（" + (S.hintN + 1) + " / " + steps.length + "）" : "想不起來？給我提示") + '</button>' : "") +
+    body += '<div class="row qhint-row">' + (S.hintN < steps.length ? '<button class="btn ghost small hint-btn" data-act="mem-hint">' + ICON.hint + (S.hintN ? "再給一點提示（" + (S.hintN + 1) + " / " + steps.length + "）" : "想不起來？給我提示") + '</button>' : "") +
       '<button class="linkbtn" data-act="mem-peek">我不會，直接看答案</button></div>' +
       (S.hintN ? '<p class="hint">用了提示，這題會記成「輔助完成」，不會提升熟練度。</p>' : '<p class="hint">用提示也沒關係，只是這題會記成「輔助完成」，不會提升熟練度。</p>');
   } else {
@@ -373,8 +373,8 @@ function renderBackup(){
   el.innerHTML = (saveBlocked ? '<p class="hint" role="alert" id="save-blocked"><b>本機存檔讀不出來，已暫停存檔。</b>原始內容另外保留了，不會被覆蓋。請從下面的自動備份或備份檔還原；有開同步的話，雲端的進度載入後會自動恢復。也可以先下載原始內容留存。</p>' : "") +
     (bad.length ? '<div class="row"><button class="btn ghost small" data-act="backup-corrupt-dl">下載讀不出來的原始存檔（' + esc(bad[0].at.replace("T", " ").slice(0, 16)) + '）</button></div>' : "") +
     '<p class="hint">把所有進度（任務、階段挑戰、學習狀態、正式 PR、記憶殿堂、筆記）下載成一個 JSON 檔，或複製成一段文字。換電腦、換網站或清除瀏覽器資料前，先備份一份。</p>' +
-    '<div class="row"><button class="btn ghost small" data-act="backup-dl">下載備份</button><label class="btn ghost small file-btn">從備份檔還原<input type="file" id="backup-file" accept="application/json,.json"></label></div>' +
-    '<div class="row"><button class="btn ghost small" data-act="backup-copy">複製備份文字</button><button class="btn ghost small" data-act="backup-paste">貼上備份文字還原</button></div>' +
+    '<div class="row"><button class="btn ghost small" data-act="backup-dl">' + ICON.download + '下載備份</button><label class="btn ghost small file-btn">從備份檔還原<input type="file" id="backup-file" accept="application/json,.json"></label></div>' +
+    '<div class="row"><button class="btn ghost small" data-act="backup-copy">' + ICON.copy + '複製備份文字</button><button class="btn ghost small" data-act="backup-paste">貼上備份文字還原</button></div>' +
     (backupUI.mode === "copy" ? '<p class="hint">在 claude.ai 上不能下載檔案時用這個：把下面整段文字複製起來（已經幫你全選，按 Ctrl+C／Cmd+C），到另一個網站按「貼上備份文字還原」貼上。</p><textarea class="gpt-ta" id="backup-text" readonly aria-label="備份文字">' + esc(backupText()) + '</textarea>'
       : backupUI.mode === "paste" ? '<p class="hint">把備份文字整段貼在下面，再按「還原」。原本的進度會先自動備份一份。</p><textarea class="gpt-ta" id="backup-in" aria-label="貼上備份文字"></textarea><div class="row"><button class="btn small" data-act="backup-paste-go">還原</button><button class="linkbtn" data-act="backup-close">取消</button></div>' : "") +
     '<p class="hint" id="backup-msg"></p>' +

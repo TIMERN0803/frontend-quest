@@ -111,14 +111,14 @@ function lessonHTML(id, direct){
       '<div class="try"><textarea id="try-'+id+'" class="try-input" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="練習區程式碼" placeholder="在這裡輸入 HTML…">'+esc(L.tr.code)+'</textarea>'+
       '<div class="pv-host" id="try-pv" aria-label="練習區預覽"></div></div>'+
       (L.tr.goals ? '<div class="try-goals" id="try-goals" aria-live="polite"></div>' : "")+
-      '<div class="try-actions"><button class="btn ghost" data-act="try-reset" data-q="'+id+'">還原範例</button><span class="hint">預覽會跟著你打的字更新</span></div></section>' : "";
+      '<div class="try-actions"><button class="btn ghost" data-act="try-reset" data-q="'+id+'">' + ICON.restore + '還原範例</button><span class="hint">預覽會跟著你打的字更新</span></div></section>' : "";
   var quizHTML = '<section class="lsec" id="lesson-quiz" tabindex="-1"><h3>小測驗</h3><p class="quiz-status" id="quiz-status"></p><div class="quiz">'+
     L.quiz.map(function(it, qi){
       return '<div class="qitem"><div class="qq">'+(qi+1)+'. '+fmt(it.q)+'</div><div class="qopts">'+
         it.o.map(function(o, oi){ return '<button class="qopt" data-act="answer" data-qi="'+qi+'" data-oi="'+oi+'">'+fmt(o)+'</button>'; }).join("")+
         '</div><div class="qfb" id="qfb-'+qi+'" aria-live="polite"></div>'+
         '<div class="qhints" id="qh-'+qi+'" aria-live="polite"></div>'+
-        '<div class="row qhint-row" id="qhr-'+qi+'"><button class="btn ghost small hint-btn" data-act="quiz-hint" data-qi="'+qi+'">想不起來？給我提示</button></div></div>';
+        '<div class="row qhint-row" id="qhr-'+qi+'"><button class="btn ghost small hint-btn" data-act="quiz-hint" data-qi="'+qi+'">' + ICON.hint + '想不起來？給我提示</button></div></div>';
     }).join("")+'</div></section>';
   var html =
     '<div class="lesson-bar"><span class="eyebrow">課程 · '+esc(typeof flowUnitName === "function" && flowUnitName(id) ? flowUnitName(id) : sg.name)+(q.day ? ' · '+q.day : "")+'</span>'+
@@ -195,7 +195,7 @@ function quizHintStepHTML(step, n, qi){
   if (step.kind === "lesson"){
     var where = step.h ? "課程的「" + esc(step.h) + "」這一段" : "課程裡講過";
     return '<div class="hintbox"><b>提示 ' + n + '．回到課本</b><span>' + where + (step.text ? "：" + fmt(step.text) : "，回去看看怎麼說的。") + '</span>' +
-      (step.bi >= 0 ? '<button class="linkbtn" data-act="quiz-goto" data-qi="' + qi + '" data-bi="' + step.bi + '">捲到這一段看看</button>' : "") + '</div>';
+      (step.bi >= 0 ? '<button class="linkbtn" data-act="quiz-goto" data-qi="' + qi + '" data-bi="' + step.bi + '">' + ICON.book + '捲到這一段看看</button>' : "") + '</div>';
   }
   return '<div class="hintbox"><b>提示 ' + n + '．線索</b><span>' + fmt(step.text) + '</span></div>';
 }

@@ -25,7 +25,7 @@ function calHTML(){
   var d = calDate(), v = calUI.v, label = v === "month" ? d.slice(0, 7).replace("-", " 年 ") + " 月" : v === "week" ? gptMd(memWeekKey(d)) + "–" + gptMd(memAdd(memWeekKey(d), 6)) : gptMd(d);
   return '<div class="row cal-nav">' + calSeg("cal-v", CAL_VIEWS, v, "行事曆檢視") +
     '<button class="btn ghost small" data-act="cal-step" data-n="-1" aria-label="上一個">‹</button><b class="cal-label">' + esc(label) + '</b><button class="btn ghost small" data-act="cal-step" data-n="1" aria-label="下一個">›</button>' +
-    '<button class="linkbtn" data-act="cal-today">回到今天</button></div>' +
+    '<button class="linkbtn" data-act="cal-today">' + ICON.calendar + '回到今天</button></div>' +
     (v === "month" ? calMonthHTML(d) : v === "day" ? calDayHTML(d) : calWeekHTML(d));
 }
 function calWeekSummary(W){
@@ -64,12 +64,12 @@ function calDayHTML(d){
     '<label class="hint" for="cal-slot">學習時段</label><select id="cal-slot" data-d="' + d + '">' + calOpt(Object.keys(DAILY_SLOTS).map(function(k){ return [k, DAILY_SLOTS[k]]; }), D.slotOver[d] || "", "照設定（" + DAILY_SLOTS[D.slot] + "）") + '</select>' +
     '<label class="hint" for="cal-time">開始時間（選填）</label><input type="time" id="cal-time" data-d="' + d + '" value="' + esc(D.timeOver[d] || "") + '">' +
     '<label class="hint" for="cal-buf">彈性緩衝</label><select id="cal-buf" data-d="' + d + '">' + calOpt(DAILY_BUF_OPTS.map(function(n){ return [n, n + " 分鐘"]; }), D.bufOver.hasOwnProperty(d) ? D.bufOver[d] : "", "照設定（" + D.buf + " 分）") + '</select></div>' +
-    '<p class="hint">' + (b.free ? "假日自由安排，不強制學習；想學的話把可用時間改成幾分鐘。" : "可用 " + b.min + " 分 − 緩衝 " + b.buf + " 分 = 可排 " + b.plan + " 分；已安排 " + sch + " 分，剩 " + (b.plan - sch) + " 分。") + (b.custom ? ' <button class="linkbtn" data-act="cal-reset-day" data-d="' + d + '">這天改回預設</button>' : "") + '</p></section>';
+    '<p class="hint">' + (b.free ? "假日自由安排，不強制學習；想學的話把可用時間改成幾分鐘。" : "可用 " + b.min + " 分 − 緩衝 " + b.buf + " 分 = 可排 " + b.plan + " 分；已安排 " + sch + " 分，剩 " + (b.plan - sch) + " 分。") + (b.custom ? ' <button class="linkbtn" data-act="cal-reset-day" data-d="' + d + '">' + ICON.restore + '這天改回預設</button>' : "") + '</p></section>';
   html += '<h3>學習項目</h3>';
   if (pd && pd.items.length){
     html += '<ul class="daily gpt-list cal-list">' + pd.items.map(function(it, i){
       var key = d + "|" + i, open = calUI.open === key;
-      return gptItemHTML(d, i, it, {p:"cal", why:true}).replace(/<\/li>$/, '<button class="linkbtn cal-edit" data-act="cal-edit" data-d="' + d + '" data-i="' + i + '" aria-expanded="' + open + '">' + (open ? "收起" : "紀錄") + '</button></li>') + (open ? calEditorHTML(d, i, it) : "");
+      return gptItemHTML(d, i, it, {p:"cal", why:true}).replace(/<\/li>$/, '<button class="linkbtn cal-edit" data-act="cal-edit" data-d="' + d + '" data-i="' + i + '" aria-expanded="' + open + '">' + (open ? "收起" : ICON.edit + "紀錄") + '</button></li>') + (open ? calEditorHTML(d, i, it) : "");
     }).join("") + '</ul>';
   } else html += '<p class="hint">' + (pd && pd.rest ? "這天是休息日。" : "這天還沒有項目。可以用下面的表單新增，或到「規劃」請 GPT 排。") + '</p>';
   html += '<details class="lv-more cal-day-add"' + (calUI.addErr ? " open" : "") + '><summary>新增項目</summary><div class="rp-grid">' +
@@ -85,7 +85,7 @@ function calDayHTML(d){
   }
   var rev = g && g.rev ? g.rev.filter(function(r){ return r.d === d || r.to === d; }) : [];
   if (rev.length) html += '<details class="lv-more"><summary>修改紀錄（' + rev.length + '）</summary><ul class="rules">' + rev.map(calRevText).join("") + '</ul></details>';
-  return html + '<div class="row"><button class="btn ghost small" data-act="cal-v" data-v="week">回到週檢視</button><button class="btn ghost small" data-act="rp-open" data-date="' + (d <= today() ? d : today()) + '">每日回報</button></div>';
+  return html + '<div class="row"><button class="btn ghost small" data-act="cal-v" data-v="week">回到週檢視</button><button class="btn ghost small" data-act="rp-open" data-date="' + (d <= today() ? d : today()) + '">' + ICON.report + '每日回報</button></div>';
 }
 function calRevText(r){
   var t = esc(r.t || ""), op = r.op === "move" ? "移到 " + gptMd(r.to || "") + "：" + t : r.op === "add" ? "新增：" + t + (r.n != null ? "（" + r.n + " 分）" : "") : r.op === "del" ? "刪除：" + t : r.op === "min" ? "預計時間 " + r.from + " → " + r.n + " 分：" + t : r.op === "replace" ? "重新匯入時換掉 " + (r.n || 0) + " 個未開始的項目：" + t : r.op + "：" + t;
@@ -138,7 +138,7 @@ function calSaveItem(d, i){
 function calTimerBtn(date, ii, it){
   var T = st.tmr;
   if (T && T.date === date && T.i === ii) return '<button class="btn small red cal-tmr" data-act="tmr-stop" aria-label="停止計時：' + esc(it.t) + (calTimerStale() ? "（超過 4 小時，不會記錄）" : "") + '">■ <span class="tmr-clock">' + calClock() + '</span></button>';
-  if (!T && date === today() && it.s !== "done" && it.s !== "rest") return '<button class="linkbtn cal-tmr" data-act="tmr-start" data-date="' + date + '" data-i="' + ii + '" aria-label="開始計時：' + esc(it.t) + '">▶ 計時</button>';
+  if (!T && date === today() && it.s !== "done" && it.s !== "rest") return '<button class="linkbtn cal-tmr" data-act="tmr-start" data-date="' + date + '" data-i="' + ii + '" aria-label="開始計時：' + esc(it.t) + '">' + ICON.play + '計時</button>';
   return "";
 }
 /* 超過 4 小時視為忘了停止：停止時不記錄，畫面也不再顯示一長串分鐘數 */
@@ -172,8 +172,8 @@ function statsHTML(){
   var S = planStats(g, r.from, r.to, {today:now, area:gptArea}), A = coStats(st.coLog, r.from, r.to), M = memSnapDelta(st.mem && st.mem.snap, r.from, r.to);
   var label = calUI.sv === "day" ? gptMd(r.from) : calUI.sv === "month" ? r.from.slice(0, 7).replace("-", " 年 ") + " 月" : gptMd(r.from) + "–" + gptMd(r.to);
   var html = '<div class="row cal-nav">' + calSeg("st-v", CAL_VIEWS, calUI.sv, "統計範圍") +
-    '<button class="btn ghost small" data-act="st-step" data-n="-1" aria-label="上一段">‹</button><b class="cal-label">' + esc(label) + '</b><button class="btn ghost small" data-act="st-step" data-n="1" aria-label="下一段">›</button><button class="linkbtn" data-act="st-today">回到今天</button></div>';
-  html += '<section class="st-sec"><h3>B 軌：個人學習</h3>';
+    '<button class="btn ghost small" data-act="st-step" data-n="-1" aria-label="上一段">‹</button><b class="cal-label">' + esc(label) + '</b><button class="btn ghost small" data-act="st-step" data-n="1" aria-label="下一段">›</button><button class="linkbtn" data-act="st-today">' + ICON.calendar + '回到今天</button></div>';
+  html += '<section class="st-sec"><h3>個人學習</h3>';
   if (calUI.sv === "week"){ var W = planWeek(g, st.daily, r.from); html += calWeekSummary(W); }
   var maxT = Math.max(S.est, S.act, 1);
   html += '<ul class="st-bars"><li><span class="st-l">預計</span><span class="st-bar" aria-hidden="true"><span style="width:' + Math.round(S.est / maxT * 100) + '%"></span></span><span class="st-v">' + S.est + ' 分</span></li>' +
@@ -187,11 +187,11 @@ function statsHTML(){
     '</section>';
   var ctl = gptCoTrainList(now), cnt = {}; ctl.forEach(function(x){ cnt[x.r.s] = (cnt[x.r.s] || 0) + 1; });
   var risky = ctl.filter(function(x){ return x.risk.length; }).length;
-  html += '<section class="st-sec"><h3>A 軌：公司訓練（分開統計）</h3>' +
+  html += '<section class="st-sec"><h3>公司訓練（分開統計）</h3>' +
     '<p>公司訓練時間 <b>' + A.min + ' 分</b>（' + Math.round(A.min / 6) / 10 + ' 小時，' + A.days + ' 天有記錄）· 工作紀錄 ' + A.logs + ' 筆</p>' +
     '<p class="hint">在「每日回報」填公司訓練的分鐘數就會算進來；不會算進個人學習時間。</p>' +
     '<h4>公司訓練項目的執行狀態（目前）</h4>' + statsBars(cnt, CO_TRAIN_STATUS, "項") +
-    (risky ? '<p class="hint co-risk">有 ' + risky + ' 個項目要確認時程或驗收風險。<button class="linkbtn" data-act="view" data-v="company">到驗收頁看</button></p>' : "") + '</section>';
+    (risky ? '<p class="hint co-risk">有 ' + risky + ' 個項目要確認時程或驗收風險。<button class="linkbtn" data-act="view" data-v="company" data-target="training-h">查看待確認項目</button></p>' : "") + '</section>';
   return html;
 }
 
@@ -200,8 +200,8 @@ function coTrainItemHTML(ms, it){
   var r = coTrainRec(st.coTrain, it.id), acc = !!(st.accept && st.accept[ms.id]), risk = coTrainRisk(ms.date, r, acc, today()), k = it.id;
   var hist = (st.coTrain.hist || []).filter(function(h){ return h.id === k; }).slice(0, 5);
   var sum = '執行狀態：' + CO_TRAIN_STATUS[r.s] + (r.plan ? " · 預計 " + md(r.plan) : "") + (r.act ? " · 實際 " + md(r.act) : "") + (r.note ? " · 有備註" : "");
-  /* 欄位收在「編輯」裡，平常只看一行狀態；有風險時直接展開 */
-  return '<div class="ct-box"><details class="ct-edit"' + (risk.length ? " open" : "") + '><summary>' + esc(sum) + '<span class="ct-edit-lbl">編輯</span></summary><div class="ct-row"><label class="hint" for="ct-s-' + k + '">執行狀態</label><select class="ct-in" id="ct-s-' + k + '" data-ct="' + k + '" data-f="s">' + calOpt(CO_TRAIN_KEYS.map(function(x){ return [x, CO_TRAIN_STATUS[x]]; }), r.s) + '</select>' +
+  /* 欄位收在「編輯」裡，平常只看一行狀態 */
+  return '<div class="ct-box"><details class="ct-edit" id="ct-edit-' + k + '"><summary>' + esc(sum) + '<span class="ct-edit-lbl">編輯</span></summary><div class="ct-row"><label class="hint" for="ct-s-' + k + '">執行狀態</label><select class="ct-in" id="ct-s-' + k + '" data-ct="' + k + '" data-f="s">' + calOpt(CO_TRAIN_KEYS.map(function(x){ return [x, CO_TRAIN_STATUS[x]]; }), r.s) + '</select>' +
     '<label class="hint" for="ct-plan-' + k + '">預計執行</label><input class="ct-in" type="date" id="ct-plan-' + k + '" data-ct="' + k + '" data-f="plan" value="' + (r.plan || "") + '">' +
     '<label class="hint" for="ct-act-' + k + '">實際執行</label><input class="ct-in" type="date" id="ct-act-' + k + '" data-ct="' + k + '" data-f="act" value="' + (r.act || "") + '"></div>' +
     '<div class="ct-row"><label class="hint" for="ct-note-' + k + '">Mentor 安排備註</label><input class="ct-in ct-note" type="text" id="ct-note-' + k + '" data-ct="' + k + '" data-f="note" maxlength="' + CO_TEXT_MAX + '" placeholder="例如：Git 實機操作等 Mentor 排時間" value="' + esc(r.note || "") + '"></div>' +
@@ -214,13 +214,21 @@ function coTrainSection(){
   list.forEach(function(x){ cnt[x.r.s] = (cnt[x.r.s] || 0) + 1; });
   var risky = list.filter(function(x){ return x.risk.length; }), waiting = list.filter(function(x){ return x.r.s === "wait"; });
   var upcoming = list.filter(function(x){ return x.r.plan && (x.r.s === "set" || x.r.s === "doing") && x.r.plan >= now; }).sort(function(a, b){ return a.r.plan < b.r.plan ? -1 : 1; }).slice(0, 6);
-  return '<section class="card panel co-wide"><h3>公司訓練的實際執行（A 軌）</h3>' +
-    '<p class="hint">公司訓練的順序依 Mentor 安排調整（例如 Git、PR、正式開發環境可能晚一點才做）。每個驗收項目下面可以記執行狀態、Mentor 安排的預計日期、實際執行日期和備註；公司原定驗收日期和標準都不會改，正式驗收結果另外記錄。</p>' +
+  risky.sort(function(a,b){ return a.ms.date.localeCompare(b.ms.date); });
+  function riskRows(rows){
+    return '<ul class="training-risks">' + rows.map(function(x){
+      return '<li><div><b>' + esc(x.it.t) + '</b><div class="hint">' + esc(x.risk.map(function(reason){ return reason.split("：")[0]; }).join("；")) + '</div></div>' +
+        '<button class="btn secondary small" data-act="training-edit" data-target="ct-s-' + x.it.id + '" aria-label="編輯' + esc(x.it.t) + '">' + ICON.edit + '編輯</button></li>';
+    }).join("") + '</ul>';
+  }
+  return '<section class="card panel co-wide"><h3 id="training-h" tabindex="-1">公司訓練進度 · ' + risky.length + ' 項待確認</h3>' +
+    (risky.length ? riskRows(risky.slice(0,3)) : '<p class="hint">目前沒有要確認的驗收風險。</p>') +
+    (risky.length > 3 ? '<details class="info-fold" id="training-more"><summary>其他 ' + (risky.length-3) + ' 項待確認</summary>' + riskRows(risky.slice(3)) + '</details>' : "") +
+    '<details class="info-fold" id="training-stats"><summary>訓練統計與安排</summary><div class="fold-body">' +
     '<p>' + CO_TRAIN_KEYS.map(function(k){ return CO_TRAIN_STATUS[k] + ' <b>' + (cnt[k] || 0) + '</b>'; }).join(" · ") + '</p>' +
-    (risky.length ? '<h4>要確認的時程與驗收風險</h4><ul class="rules co-risk">' + risky.map(function(x){ return '<li><b>' + esc(x.it.t) + '</b>：' + esc(x.risk.join("；")) + '</li>'; }).join("") + '</ul>' : '<p class="hint">目前沒有要確認的驗收風險。</p>') +
-    (waiting.length ? '<p class="hint">等待 Mentor 的實務任務（' + waiting.map(function(x){ return esc(x.it.t); }).join("、") + '）不會自動轉進個人學習（B 軌），規劃時也會提醒 GPT 不要排。</p>' : "") +
+    (waiting.length ? '<p class="hint">等待 Mentor 的實務任務（' + waiting.map(function(x){ return esc(x.it.t); }).join("、") + '）不會自動轉進個人學習，規劃時也會提醒 GPT 不要排。</p>' : "") +
     (upcoming.length ? '<h4>接下來的安排</h4><ul class="rules">' + upcoming.map(function(x){ return '<li>' + gptMd(x.r.plan) + ' ' + esc(x.it.t) + ' <span class="tag">' + CO_TRAIN_STATUS[x.r.s] + '</span></li>'; }).join("") + '</ul>' : "") +
-    '</section>';
+    '</div></details></section>';
 }
 
 /* ---------- 事件 ---------- */
@@ -240,7 +248,9 @@ document.addEventListener("change", function(e){
     var k = t.getAttribute("data-ct"), f = t.getAttribute("data-f"), x = {};
     if (f === "note"){ var bad = privacyIssues(t.value); if (bad.length){ toast("備註看起來有" + bad.join("、") + "，請改寫成自己的短句"); return; } }
     x[f] = t.value;
-    before = stats(); coTrainSet(st.coTrain, k, x, gptStamp()); commit(before); gptFocusAfter(t.id); return;
+    var top = t.getBoundingClientRect().top;
+    before = stats(); coTrainSet(st.coTrain, k, x, gptStamp()); commit(before); gptFocusAfter(t.id);
+    window.scrollBy({top:document.getElementById(t.id).getBoundingClientRect().top - top, behavior:"instant"}); return;
   }
 });
 document.addEventListener("click", function(e){

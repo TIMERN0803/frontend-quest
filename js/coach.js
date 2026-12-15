@@ -19,6 +19,7 @@ var coachUI = {user:null, err:"", busy:false, preview:false, gpt:false, proj:fal
 function coachPlanSchema(){
   return {title:"前端冒險地圖的學習計畫（匯入用）", type:"object", required:["days"],
     properties:{
+      source:{type:"string", enum:["ChatGPT","Claude"], description:"填寫產生計畫的 AI 名稱，不確定時省略"},
       mode:{type:"string", enum:["day", "week"], description:"day＝單日滾動規劃；week＝一週方向（7 天）"},
       note:{type:"string", maxLength:400, description:"這次規劃的重點；week 時是這週的方向"},
       days:{type:"array", minItems:0, maxItems:14, description:"每天一筆，日期不能重複；今天以前的日子不會被覆蓋。只調整 checkpoints（階段能力驗收目標日）時可以是空陣列", items:{type:"object", required:["date", "items"],
@@ -26,8 +27,8 @@ function coachPlanSchema(){
           date:{type:"string", pattern:"^[0-9]{4}-[0-9]{2}-[0-9]{2}$", description:"YYYY-MM-DD"},
           focus:{type:"string", maxLength:60, description:"這天的主題"},
           rest:{type:"boolean", description:"true＝休息日"},
-          co:{type:"array", maxItems:6, items:{type:"string", maxLength:80}, description:"A 軌公司訓練提醒（選填，不算個人學習時間）"},
-          items:{type:"array", maxItems:PLAN_DAY_ITEMS, description:"B 軌個人學習項目，總分鐘不超過這天的可用分鐘", items:{type:"object", required:["id", "t", "min"],
+          co:{type:"array", maxItems:6, items:{type:"string", maxLength:80}, description:"公司訓練提醒（選填，不算個人學習時間）"},
+          items:{type:"array", maxItems:PLAN_DAY_ITEMS, description:"個人學習項目，總分鐘不超過這天的可用分鐘", items:{type:"object", required:["id", "t", "min"],
             properties:{
               id:{type:"string", description:"quests 裡存在的任務 id；複習、錯題、休息類項目用空字串"},
               t:{type:"string", minLength:1, maxLength:80, description:"項目名稱；已完成的任務要複習時寫上「複習」"},
@@ -92,18 +93,18 @@ function coachSnapshot(opt){
   var reviewDays = Object.keys(m.days || {}).filter(function(d){ return d >= memAdd(now, -30) && m.days[d] && m.days[d].n > 0; }).sort();
   var snap = {
     app:"frontend-quest-coach", schema:COACH_SCHEMA, generatedAt:new Date().toISOString(), today:now, weekday:gptWeekday(now),
-    roles:{coach:"前端學習教練（ChatGPT 專案）：負責規劃、教學和計畫調整，回覆 planFormat 的 JSON 由使用者貼回網站", dot:"Dot：負責追蹤、提醒和跨專案的時間協調；讀快照看進度、到期複習、公司訓練的 Mentor 安排與風險，不直接改學習計畫，需要調整時提醒使用者找前端學習教練"},
-    about:"前端冒險地圖的唯讀學習快照。使用者是 UI/UX 設計師，正在公司新人訓練中學前端。A 軌＝公司新人訓練（上班時間，依公司驗收日和 Mentor 指示，不算個人學習時間）；B 軌＝個人前端學習（平日上班前為主，晚上留給健身與休息）。這份資料只能讀，計畫請用 planFormat 的 JSON 回覆，由使用者貼回網站。",
+    roles:{coach:"前端學習教練（ChatGPT 或 Claude）：負責規劃、教學和計畫調整，回覆 planFormat 的 JSON 由使用者貼回網站", dot:"Dot：負責追蹤、提醒和跨專案的時間協調；讀快照看進度、到期複習、公司訓練的 Mentor 安排與風險，不直接改學習計畫，需要調整時提醒使用者找前端學習教練"},
+    about:"前端冒險地圖的唯讀學習快照。使用者是 UI/UX 設計師，正在公司新人訓練中學前端。公司新人訓練（上班時間，依公司驗收日和 Mentor 指示，不算個人學習時間）；個人前端學習（平日上班前為主，晚上留給健身與休息）。這份資料只能讀，計畫請用 planFormat 的 JSON 回覆，由使用者貼回網站。",
     planFormat:'{"mode":"day|week","note":"重點","days":[{"date":"YYYY-MM-DD","focus":"主題","rest":false,"co":["公司訓練提醒（選填）"],"items":[{"id":"任務id或空字串","t":"項目","min":30,"why":"理由"}]}],' + GPT_CP_EXAMPLE + '}',
-    planFormatNote:"checkpoints 是選填的：只在要調整階段能力驗收的目標日時加上；只調整目標日時 days 可以是空陣列。沒有 checkpoints 的舊格式照樣可以匯入。",
+    planFormatNote:"回覆時在 JSON 最外層以 source 標記自己的名稱 ChatGPT 或 Claude，不確定時省略。checkpoints 是選填的：只在要調整階段能力驗收的目標日時加上；只調整目標日時 days 可以是空陣列。沒有 checkpoints 的舊格式照樣可以匯入。",
     planSchema:coachPlanSchema(),
-    rules:["公司驗收日期不能改，也不能降低驗收標準", "B 軌每天不超過 preferences 的可用分鐘；假日自由安排的日子只排選做", "先排到期複習，再排驗收相關的 P0 和還沒學的前置", "沒完成的項目重新評估優先順序，不要整批補做", "公司已做過的實作（evidence）只排知識驗收（小測驗＋用自己的話解釋），不重複練習", "只用 quests 裡存在的任務 id；複習、錯題、休息類項目 id 用空字串", "階段能力驗收（learningPath.checkpoints）的目標日可以依實際進度用 checkpoints 調整，改已確認的日期要寫原因；不能標成已通過。超過目標日（overdue）只代表要重新評估，不代表公司驗收失敗"],
+    rules:["公司驗收日期不能改，也不能降低驗收標準", "個人學習每天不超過 preferences 的可用分鐘；假日自由安排的日子只排選做", "先排到期複習，再排驗收相關的 P0 和還沒學的前置", "沒完成的項目重新評估優先順序，不要整批補做", "公司已做過的實作（evidence）只排知識驗收（小測驗＋用自己的話解釋），不重複練習", "只用 quests 裡存在的任務 id；複習、錯題、休息類項目 id 用空字串", "階段能力驗收（learningPath.checkpoints）的目標日可以依實際進度用 checkpoints 調整，改已確認的日期要寫原因；不能標成已通過。超過目標日（overdue）只代表要重新評估，不代表公司驗收失敗"],
     preferences:{dailyMinutes:D.min, slot:DAILY_SLOTS[D.slot], bufferMinutes:D.buf, weekend:D.weekend === "free" ? "自由安排（不強制）" : "照平日時間", reviewMode:{name:mode.n, reviewMinutes:mode.review, cap:memCap(m)},
       next14:Array.apply(null, Array(14)).map(function(_, i){ var d = memAdd(now, i), b = dailyBudget(D, d), o = {date:d, min:b.min, free:b.free ? 1 : 0, buf:b.buf, plan:b.plan, slot:b.slot}; if (b.time) o.time = b.time; if (b.custom) o.custom = 1; return o; }),
       nextAvailable:dailyNextAvail(D, now)},
     calendar:{weeks:[memAdd(memWeekKey(now), -7), memWeekKey(now), memAdd(memWeekKey(now), 7)].map(function(wk){ var W = planWeek(g, D, wk); delete W.days; return W; })},
     learningStats:coachStats(now, g),
-    companyTraining:{note:"A 軌公司訓練的實際執行狀態，依 Mentor 安排調整順序。dueDate 是公司原定驗收日（不會改），status 是執行狀態，official 是公司正式驗收（只看 milestones.accepted）。等待 Mentor（wait）的實務任務不要排進 B 軌。",
+    companyTraining:{note:"公司訓練的實際執行狀態，依 Mentor 安排調整順序。dueDate 是公司原定驗收日（不會改），status 是執行狀態，official 是公司正式驗收（只看 milestones.accepted）。等待 Mentor（wait）的實務任務不要排進個人學習。",
       statusLabels:CO_TRAIN_STATUS, blockedQuests:gptBlocked(),
       items:gptCoTrainList(now).map(function(x){
         var o = {ms:x.ms.id, id:x.it.id, t:x.it.t, dueDate:x.ms.date, status:x.r.s, official:x.acc ? 1 : 0};
@@ -128,7 +129,7 @@ function coachSnapshot(opt){
     quests:coachQuests(),
     plan:{weekDirection:g && g.week ? {start:g.week.start, note:coachText(g.week.note, 400)} : null, lastNote:g ? coachText(g.note, 400) : "",
       days:g ? g.days.filter(function(d){ return d.date >= memAdd(now, -days) && d.date <= memAdd(now, days); }).map(coachPlanDay) : [],
-      imports:g && g.hist ? g.hist.slice(0, 10).map(function(h){ return {at:h.at, mode:h.mode, from:h.from, to:h.to, n:h.n}; }) : [],
+      imports:g && g.hist ? g.hist.slice(0, 10).map(function(h){ return {at:h.at, source:planSource(h.source), mode:h.mode, from:h.from, to:h.to, n:h.n}; }) : [],
       revisions:g && g.rev ? g.rev.slice(0, 30).map(function(r){ var o = {at:r.at, d:r.d, op:r.op, t:coachText(r.t, 160)}; if (r.to) o.to = r.to; if (r.n != null) o.n = r.n; if (r.from != null) o.from = r.from; return o; }) : [],
       timer:st.tmr ? {date:st.tmr.date, t:coachText(st.tmr.t, 80), startedAt:new Date(st.tmr.start).toISOString()} : null},
     companyLog:Object.keys(st.coLog || {}).filter(function(d){ return d >= memAdd(now, -days); }).sort().map(function(d){
@@ -182,22 +183,22 @@ function coachStats(now, g){
       A:{minutes:A.min, daysWithMinutes:A.days, logs:A.logs}, mastery:M ? {from:M.from, to:M.to, avg0:M.avg0, avg1:M.avg1, delta:M.delta} : null};
   };
   var lastWk = memAdd(memWeekKey(now), -7), lm = memParse(now.slice(0, 8) + "01"); lm.setMonth(lm.getMonth() - 1);
-  return {note:"B＝個人學習（實際分鐘優先用每日回報，沒有就用各項目記錄的實際時間）；A＝公司訓練（每日回報填的分鐘數），兩者分開統計", today:mk(statRange("day", now)),
+  return {note:"個人學習（實際分鐘優先用每日回報，沒有就用各項目記錄的實際時間）；公司訓練（每日回報填的分鐘數），兩者分開統計", today:mk(statRange("day", now)),
     thisWeek:mk(statRange("week", now)), lastWeek:mk(statRange("week", lastWk)), thisMonth:mk(statRange("month", now)), lastMonth:mk(statRange("month", dstr(lm)))};
 }
 /* 給 Dot（追蹤、提醒、跨專案時間協調）的指示：讀同一份快照，不負責排學習計畫 */
 function coachDotInstructions(){
   var src = coachHtmlUrl() ? "用網頁瀏覽打開這個唯讀網頁：" + coachHtmlUrl() : (st.coach.on && st.coach.token ? "用 HTTPS GET 讀這個唯讀網址（fields.json.stringValue 是 JSON）：" + coachUrl() : "我會貼上網站產生的「學習進度快照」JSON，以我最近貼的為準");
   return [
-    "你是 Dot，負責追蹤、提醒和跨專案的時間協調。我是 UI/UX 設計師，同時在跑公司新人訓練（A 軌，上班時間）和個人前端學習（B 軌，上班前為主），還有其他專案。",
+    "你是 Dot，負責追蹤、提醒和跨專案的時間協調。我是 UI/UX 設計師，同時在跑公司新人訓練（上班時間）和個人前端學習（上班前為主），還有其他專案。",
     "",
     "學習進度的來源：" + src,
     "- 分工：前端學習教練（另一個 ChatGPT 專案）負責規劃、教學和調整學習計畫；你不排學習計畫、不改 JSON，只追蹤和提醒。需要調整計畫時，提醒我把快照交給前端學習教練。",
-    "- 每天幫我看：今天 B 軌排了什麼、預計和實際時間（plan.days 的 min、act、itemsActual）、還沒完成或卡關的項目、到期複習數量（memory.dueToday）、計時器有沒有忘了停（plan.timer）。",
+    "- 每天幫我看：今天個人學習排了什麼、預計和實際時間（plan.days 的 min、act、itemsActual）、還沒完成或卡關的項目、到期複習數量（memory.dueToday）、計時器有沒有忘了停（plan.timer）。",
     "- 公司訓練（companyTraining）：追蹤 Mentor 安排的預計執行日期、等待 Mentor 的項目和 risk；原定驗收日（dueDate）不能改，正式驗收只看 milestones.accepted。等待 Mentor 的實務不要建議我用個人時間補做。",
     "- 階段能力驗收（learningPath.checkpoints）：目標日快到或已經超過（overdue）時提醒我；超過時只提醒我找前端學習教練重新評估，不要說成公司驗收失敗，也不要自己改目標日。",
-    "- 時間協調：看 calendar（每週可用、已安排、剩餘時間）和 preferences.next14（每天可用時間、緩衝、時段），跟我其他專案的時間對照；B 軌時間不夠時，建議我縮減或延後，不要壓縮健身和休息。",
-    "- 每週提醒一次 learningStats（預計 vs 實際、完成率、未完成原因、A 軌和 B 軌分開的時間）。",
+    "- 時間協調：看 calendar（每週可用、已安排、剩餘時間）和 preferences.next14（每天可用時間、緩衝、時段），跟我其他專案的時間對照；個人學習時間不夠時，建議我縮減或延後，不要壓縮健身和休息。",
+    "- 每週提醒一次 learningStats（預計 vs 實際、完成率、未完成原因、公司訓練與個人學習分開的時間）。",
     "- 快照的 generatedAt 超過 24 小時就提醒我更新。不要要求同步代碼、唯讀網址或公司內部資料。用繁體中文，簡短、先講結論。"
   ].join("\n");
 }
@@ -228,14 +229,14 @@ function coachOpenApi(){
 }
 function coachInstructions(){
   return [
-    "你是我的長期前端學習教練。我是 UI/UX 設計師，正在公司新人訓練（A 軌，上班時間）中，並在上班前自學前端（B 軌）。",
+    "你是我的長期前端學習教練。我是 UI/UX 設計師，正在公司新人訓練（上班時間）中，並在上班前自學前端。",
     "",
     "每次我問到學習進度、今天或明天要學什麼、排計畫、複習或驗收準備時，先呼叫 getLearningSnapshot 讀最新快照：把 fields.json.stringValue 當 JSON 解析。",
     "- 先看 generatedAt：超過 24 小時就提醒我打開網站更新快照，但仍然可以用舊資料回答。",
     "- 依快照的 rules、milestones（公司驗收）、preferences（每天可用時間、假日、下一次可用時間）、plan（最近的計畫和狀態）、memory 和 mistakes（到期複習、弱點、錯題）、evidence（公司已做過的實作）規劃。",
     "- 公司驗收日期不能改，也不能降低任務或驗收標準。沒完成的項目重新評估，不要整批補做。",
     "- 分工：你是前端學習教練，負責規劃、教學和計畫調整；Dot 負責追蹤、提醒和跨專案時間協調（快照的 roles）。",
-    "- 參考 calendar（每週時間預算）、preferences.next14 的緩衝（排課控制在 plan 分鐘內）、learningStats（預計 vs 實際、完成率、未完成原因）和 plan.days 的實際學習紀錄調整份量；companyTraining 裡等待 Mentor（wait）的實務任務不要排進 B 軌。",
+    "- 參考 calendar（每週時間預算）、preferences.next14 的緩衝（排課控制在 plan 分鐘內）、learningStats（預計 vs 實際、完成率、未完成原因）和 plan.days 的實際學習紀錄調整份量；companyTraining 裡等待 Mentor（wait）的實務任務不要排進個人學習。",
     "- 階段能力驗收（learningPath.checkpoints）是自己的能力檢核，不是公司正式驗收：目標日可以依進度、前置任務、每日可用時間、複習和 Mentor 安排調整（計畫 JSON 加選填的 checkpoints，改日期要寫 why）；公司驗收日期和標準不能改。超過目標日只代表要重新評估，不代表公司驗收失敗。",
     "- 要給我新的計畫時，最後附上一段 ```json 區塊，格式照快照的 planFormat，只用 quests 裡存在的任務 id。我會把整段回覆貼回網站匯入。",
     "- 這個介面只能讀，你沒辦法改我的存檔；不要叫我提供同步代碼或公司內部資料。",
@@ -321,7 +322,7 @@ function coachInboxPull(force){
         if (chk.errs.length) note.err = chk.errs.join("；");
         else {
           backupRaw(JSON.stringify(st), "AI 寫回計畫之前的自動備份");
-          st.gpt = planMerge(gptPlan(), chk, {mode:P.plan.mode, note:P.plan.note, ts:gptStamp() + " AI"}, today());
+          st.gpt = planMerge(gptPlan(), chk, {source:R.source || P.plan.source, mode:P.plan.mode, note:P.plan.note, ts:gptStamp() + " AI"}, today());
           note.n = chk.days.length; note.warn = chk.warns.length;
           if (!note.text) note.text = P.plan.note || "";
         }
@@ -355,13 +356,13 @@ function coachInboxCard(C){
   html += (N ? '<p class="hint">最後一次 AI 寫回：' + esc(coachLocalAt(N.at)) + (N.err ? ' · 沒有匯入：' + esc(N.err) : ' · 更新 ' + N.n + ' 天' + (N.warn ? '，' + N.warn + ' 個提醒' : '')) + '</p>' : '<p class="hint">還沒有收到 AI 寫回的計畫。</p>') +
     (coachUI.inErr ? '<p class="hint gpt-err">' + esc(coachUI.inErr) + '</p>' : "") +
     '<div class="row"><button class="btn ghost small" data-act="coach-inbox-pull">立即檢查</button><button class="btn ghost small" data-act="coach-inbox-setup" aria-pressed="' + !!coachUI.inSetup + '">給 Claude 的設定</button></div>' +
-    (coachUI.inSetup ? '<textarea class="gpt-ta" id="coach-inbox-ta" readonly aria-label="給 Claude 的設定">' + esc(coachInboxSetup()) + '</textarea><div class="row"><button class="btn ghost small" data-act="coach-copy" data-t="coach-inbox-ta">複製設定</button></div>' : "") +
-    '<details class="lv-more"><summary>Firestore 規則（收件匣）</summary><p class="hint">加在 Firebase 主控台 → Firestore Database → 規則，原本的規則不要動：</p><textarea class="gpt-ta" id="coach-inbox-rules" readonly aria-label="收件匣的 Firestore 規則">' + esc(coachInboxRules(U && U.uid)) + '</textarea><div class="row"><button class="btn ghost small" data-act="coach-copy" data-t="coach-inbox-rules">複製規則</button></div></details>' +
+    (coachUI.inSetup ? '<textarea class="gpt-ta" id="coach-inbox-ta" readonly aria-label="給 Claude 的設定">' + esc(coachInboxSetup()) + '</textarea><div class="row"><button class="btn ghost small" data-act="coach-copy" data-t="coach-inbox-ta">' + ICON.copy + '複製設定</button></div>' : "") +
+    '<details class="lv-more"><summary>Firestore 規則（收件匣）</summary><p class="hint">加在 Firebase 主控台 → Firestore Database → 規則，原本的規則不要動：</p><textarea class="gpt-ta" id="coach-inbox-rules" readonly aria-label="收件匣的 Firestore 規則">' + esc(coachInboxRules(U && U.uid)) + '</textarea><div class="row"><button class="btn ghost small" data-act="coach-copy" data-t="coach-inbox-rules">' + ICON.copy + '複製規則</button></div></details>' +
     '<div class="row"><button class="linkbtn" data-act="coach-inbox-off">關閉 AI 收件匣（換掉金鑰，舊的設定立刻失效）</button></div>';
   return html;
 }
 
-/* ---------- 複製給 ChatGPT 專案（不用登入、不用網路） ----------
+/* ---------- 共用學習快照（不用登入、不用網路） ----------
    ChatGPT Plus 的網頁瀏覽打不開 API 網址，自訂 GPT 的「動作」也會在 12/11 隨 GPT 停用，
    所以主要用法是：按一下複製快照，貼進同一個 ChatGPT 專案。 */
 function coachPasteText(){
@@ -371,13 +372,13 @@ function coachPasteText(){
 }
 function coachProjectInstructions(){
   return [
-    "你是我的長期前端學習教練。我是 UI/UX 設計師，正在公司新人訓練（A 軌，上班時間）中，並在上班前自學前端（B 軌）。",
+    "你是我的長期前端學習教練。我是 UI/UX 設計師，正在公司新人訓練（上班時間）中，並在上班前自學前端。",
     "",
     "我會貼上「學習進度快照」（網站產生的 JSON）。在這個專案裡，永遠以我最近一次貼的快照為準；我沒貼、或快照的 generatedAt 超過 24 小時，就提醒我到網站按「複製教練快照」再貼一次，但仍然可以先用舊資料回答。",
     "- 依快照的 rules、milestones（公司驗收）、preferences（每天可用時間、假日、下一次可用時間）、plan（最近的計畫和狀態）、memory 和 mistakes（到期複習、弱點、錯題）、evidence（公司已做過的實作）規劃。",
     "- 公司驗收日期不能改，也不能降低任務或驗收標準。沒完成的項目重新評估，不要整批補做。",
     "- 分工：你是前端學習教練，負責規劃、教學和計畫調整；Dot 負責追蹤、提醒和跨專案時間協調（快照的 roles）。",
-    "- 參考 calendar（每週時間預算）、preferences.next14 的緩衝（排課控制在 plan 分鐘內）、learningStats（預計 vs 實際、完成率、未完成原因）和 plan.days 的實際學習紀錄調整份量；companyTraining 裡等待 Mentor（wait）的實務任務不要排進 B 軌。",
+    "- 參考 calendar（每週時間預算）、preferences.next14 的緩衝（排課控制在 plan 分鐘內）、learningStats（預計 vs 實際、完成率、未完成原因）和 plan.days 的實際學習紀錄調整份量；companyTraining 裡等待 Mentor（wait）的實務任務不要排進個人學習。",
     "- 階段能力驗收（learningPath.checkpoints）是自己的能力檢核，不是公司正式驗收：目標日可以依進度、前置任務、每日可用時間、複習和 Mentor 安排調整（計畫 JSON 加選填的 checkpoints，改日期要寫 why）；公司驗收日期和標準不能改。超過目標日只代表要重新評估，不代表公司驗收失敗。",
     "- 要給我新的計畫時，最後附上一段 ```json 區塊，格式照快照的 planFormat，只用 quests 裡存在的任務 id。我會把整段回覆貼回網站匯入。",
     "- 不要叫我提供同步代碼、唯讀網址或公司內部資料。",
@@ -388,7 +389,7 @@ function coachProjectInstructions(){
 /* 給 ChatGPT 專案：指示裡直接帶 HTML 快照頁的網址，請 ChatGPT 用網頁瀏覽打開（手動貼快照照樣可以用） */
 function coachChatGptInstructions(){
   return [
-    "你是我的長期前端學習教練。我是 UI/UX 設計師，正在公司新人訓練（A 軌，上班時間）中，並在上班前自學前端（B 軌）。",
+    "你是我的長期前端學習教練。我是 UI/UX 設計師，正在公司新人訓練（上班時間）中，並在上班前自學前端。",
     "",
     "每次我問到學習進度、今天或明天要學什麼、排計畫、複習或驗收準備時，先用網頁瀏覽打開這個唯讀網頁，讀最新的學習快照：",
     coachHtmlUrl(),
@@ -398,7 +399,7 @@ function coachChatGptInstructions(){
     "- 依快照的 rules、milestones（公司驗收）、preferences（每天可用時間、假日、下一次可用時間）、plan（最近的計畫和狀態）、memory 和 mistakes（到期複習、弱點、錯題）、evidence（公司已做過的實作）規劃。",
     "- 公司驗收日期不能改，也不能降低任務或驗收標準。沒完成的項目重新評估，不要整批補做。",
     "- 分工：你是前端學習教練，負責規劃、教學和計畫調整；Dot 負責追蹤、提醒和跨專案時間協調（快照的 roles）。",
-    "- 參考 calendar（每週時間預算）、preferences.next14 的緩衝（排課控制在 plan 分鐘內）、learningStats（預計 vs 實際、完成率、未完成原因）和 plan.days 的實際學習紀錄調整份量；companyTraining 裡等待 Mentor（wait）的實務任務不要排進 B 軌。",
+    "- 參考 calendar（每週時間預算）、preferences.next14 的緩衝（排課控制在 plan 分鐘內）、learningStats（預計 vs 實際、完成率、未完成原因）和 plan.days 的實際學習紀錄調整份量；companyTraining 裡等待 Mentor（wait）的實務任務不要排進個人學習。",
     "- 階段能力驗收（learningPath.checkpoints）是自己的能力檢核，不是公司正式驗收：目標日可以依進度、前置任務、每日可用時間、複習和 Mentor 安排調整（計畫 JSON 加選填的 checkpoints，改日期要寫 why）；公司驗收日期和標準不能改。超過目標日只代表要重新評估，不代表公司驗收失敗。",
     "- 要給我新的計畫時，最後附上一段 ```json 區塊，格式照網頁的 planFormat 與 planSchema，只用 quests 裡存在的任務 id。我會把整段回覆貼回網站匯入。",
     "- 不要叫我提供同步代碼或公司內部資料。用繁體中文回答，簡潔、具體，先講結論。"
@@ -408,7 +409,7 @@ function coachChatGptInstructions(){
 /* 給 Codex 這類能發 HTTPS 請求的工具：指示裡直接帶唯讀網址 */
 function coachCodexInstructions(){
   return [
-    "你是我的長期前端學習教練。我是 UI/UX 設計師，正在公司新人訓練（A 軌，上班時間）中，並在上班前自學前端（B 軌）。",
+    "你是我的長期前端學習教練。我是 UI/UX 設計師，正在公司新人訓練（上班時間）中，並在上班前自學前端。",
     "",
     "每次我問到學習進度、今天或明天要學什麼、排計畫、複習或驗收準備時，先用 HTTPS GET 讀這個唯讀網址（不用驗證）：",
     coachUrl(),
@@ -417,7 +418,7 @@ function coachCodexInstructions(){
     "- 依快照的 rules、milestones（公司驗收）、preferences（每天可用時間、假日、下一次可用時間）、plan（最近的計畫和狀態）、memory 和 mistakes（到期複習、弱點、錯題）、evidence（公司已做過的實作）規劃。",
     "- 公司驗收日期不能改，也不能降低任務或驗收標準。沒完成的項目重新評估，不要整批補做。",
     "- 分工：你是前端學習教練，負責規劃、教學和計畫調整；Dot 負責追蹤、提醒和跨專案時間協調（快照的 roles）。",
-    "- 參考 calendar（每週時間預算）、preferences.next14 的緩衝（排課控制在 plan 分鐘內）、learningStats（預計 vs 實際、完成率、未完成原因）和 plan.days 的實際學習紀錄調整份量；companyTraining 裡等待 Mentor（wait）的實務任務不要排進 B 軌。",
+    "- 參考 calendar（每週時間預算）、preferences.next14 的緩衝（排課控制在 plan 分鐘內）、learningStats（預計 vs 實際、完成率、未完成原因）和 plan.days 的實際學習紀錄調整份量；companyTraining 裡等待 Mentor（wait）的實務任務不要排進個人學習。",
     "- 階段能力驗收（learningPath.checkpoints）是自己的能力檢核，不是公司正式驗收：目標日可以依進度、前置任務、每日可用時間、複習和 Mentor 安排調整（計畫 JSON 加選填的 checkpoints，改日期要寫 why）；公司驗收日期和標準不能改。超過目標日只代表要重新評估，不代表公司驗收失敗。",
     "- 要給我新的計畫時，最後附上一段 ```json 區塊，格式照快照的 planFormat，只用 quests 裡存在的任務 id。我會把整段回覆貼回網站匯入。",
     "- 不要叫我提供同步代碼或公司內部資料。用繁體中文回答，簡潔、具體，先講結論。"
@@ -428,14 +429,14 @@ function coachCodexInstructions(){
 function renderCoachCard(){
   var el = document.getElementById("coachsync"); if (!el) return;
   var C = st.coach, U = coachUI.user, cloud = !onClaude();
-  var html = '<p class="hint">把最新的學習進度交給 ChatGPT，不用每天複製提示詞。快照只放學習資料：真實 PR 連結、Mentor 名字、程式碼、筆記全文一律不放，公司工作紀錄的文字預設不放。</p>' +
-    '<h4 class="gpt-h">複製給 ChatGPT 專案</h4>' +
-    '<p class="hint">第一次：在 ChatGPT 建立一個「專案」，把「專案指示」貼進專案的指示。之後想問進度或排計畫時，按「複製教練快照」貼進那個專案就好。</p>' +
+  var html = '<p class="hint">ChatGPT 和 Claude 可共用同一份學習快照。快照只放學習資料：真實 PR 連結、Mentor 名字、程式碼、筆記全文一律不放，公司工作紀錄的文字預設不放。</p>' +
+    '<h4 class="gpt-h">共用學習快照</h4>' +
+    '<p class="hint">按「複製教練快照」貼到任一 AI。切換教練前請重新複製，確保兩邊看到最新進度。使用專案時可先加入下方的專案指示。</p>' +
     '<div class="row"><button class="btn small" data-act="coach-paste">複製教練快照</button><button class="btn ghost small" data-act="coach-proj" aria-pressed="' + coachUI.proj + '">專案指示</button><button class="btn ghost small" data-act="coach-preview" aria-pressed="' + coachUI.preview + '">預覽快照</button><button class="btn ghost small" data-act="coach-dot" aria-pressed="' + !!coachUI.dot + '">Dot 指示</button></div>' +
     '<label class="ck"><input type="checkbox" id="coach-co"' + (C.co ? " checked" : "") + '> <span>包含公司工作紀錄的文字（進度、問題、Mentor 回饋、下一步）。關掉時只放日期和相關任務 id</span></label>' +
     (coachUI.pasted ? '<textarea class="gpt-ta" id="coach-paste-ta" readonly aria-label="教練快照">' + esc(coachUI.pasted) + '</textarea>' : "") +
-    (coachUI.proj ? '<textarea class="gpt-ta" id="coach-proj-ta" readonly aria-label="專案指示">' + esc(coachProjectInstructions()) + '</textarea><div class="row"><button class="btn ghost small" data-act="coach-copy" data-t="coach-proj-ta">複製專案指示</button></div>' : "") +
-    (coachUI.dot ? '<p class="hint">Dot 負責追蹤、提醒和跨專案時間協調，讀同一份快照，但不排學習計畫（那是前端學習教練的工作）。</p><textarea class="gpt-ta" id="coach-dot-ta" readonly aria-label="Dot 指示">' + esc(coachDotInstructions()) + '</textarea><div class="row"><button class="btn ghost small" data-act="coach-copy" data-t="coach-dot-ta">複製 Dot 指示</button></div>' : "") +
+    (coachUI.proj ? '<textarea class="gpt-ta" id="coach-proj-ta" readonly aria-label="專案指示">' + esc(coachProjectInstructions()) + '</textarea><div class="row"><button class="btn ghost small" data-act="coach-copy" data-t="coach-proj-ta">' + ICON.copy + '複製專案指示</button></div>' : "") +
+    (coachUI.dot ? '<p class="hint">Dot 負責追蹤、提醒和跨專案時間協調，讀同一份快照，但不排學習計畫（那是前端學習教練的工作）。</p><textarea class="gpt-ta" id="coach-dot-ta" readonly aria-label="Dot 指示">' + esc(coachDotInstructions()) + '</textarea><div class="row"><button class="btn ghost small" data-act="coach-copy" data-t="coach-dot-ta">' + ICON.copy + '複製 Dot 指示</button></div>' : "") +
     (coachUI.preview ? '<textarea class="gpt-ta" id="coach-json" readonly aria-label="快照內容">' + esc(JSON.stringify(JSON.parse(coachBuild().json), null, 1)) + '</textarea>' : "");
   /* 進階：唯讀網址（給能讀網址的工具；ChatGPT Plus 的瀏覽目前讀不到） */
   html += '<details class="lv-more"' + (U || C.on || (coachUI.err && coachUI.adv) ? " open" : "") + '><summary>進階：唯讀網址（需要 Google 登入）</summary>' +
@@ -445,17 +446,17 @@ function renderCoachCard(){
     html += '<div class="row"><button class="btn ghost small" data-act="coach-login"' + (coachUI.busy ? " disabled" : "") + '>用 Google 登入</button></div>';
   } else {
     html += '<p class="hint">已登入：' + esc(U.email || "Google 帳號") + ' <button class="linkbtn" data-act="coach-logout">登出</button></p>' +
-      '<details class="lv-more"' + (coachUI.err && /規則|UID/.test(coachUI.err) ? " open" : "") + '><summary>Firestore 規則（你的 UID：' + esc(U.uid) + '）</summary><p class="hint">加在 Firebase 主控台 → Firestore Database → 規則，原本的 quest 規則不要動：</p><textarea class="gpt-ta" id="coach-rules" readonly aria-label="Firestore 規則">' + esc(coachRules(U.uid)) + '</textarea><div class="row"><button class="btn ghost small" data-act="coach-copy" data-t="coach-rules">複製規則</button></div></details>';
+      '<details class="lv-more"' + (coachUI.err && /規則|UID/.test(coachUI.err) ? " open" : "") + '><summary>Firestore 規則（你的 UID：' + esc(U.uid) + '）</summary><p class="hint">加在 Firebase 主控台 → Firestore Database → 規則，原本的 quest 規則不要動：</p><textarea class="gpt-ta" id="coach-rules" readonly aria-label="Firestore 規則">' + esc(coachRules(U.uid)) + '</textarea><div class="row"><button class="btn ghost small" data-act="coach-copy" data-t="coach-rules">' + ICON.copy + '複製規則</button></div></details>';
     if (!C.on){
       html += '<div class="row"><button class="btn ghost small" data-act="coach-on"' + (coachUI.busy ? " disabled" : "") + '>開啟並產生唯讀網址</button></div>';
     } else {
       html += '<p class="hint">狀態：' + (coachUI.busy ? "發布中…" : C.at ? "最後發布 " + esc(C.at.replace("T", " ").slice(0, 16)) : "還沒發布") + ' · 快照 ' + Math.round(coachBuild().bytes / 1024) + ' KB</p>' +
         '<label class="hint" for="coach-url">唯讀網址（像密碼一樣保管，不要公開）</label><input class="mem-text" id="coach-url" readonly value="' + esc(coachUrl()) + '">' +
-        '<div class="row"><button class="btn ghost small" data-act="coach-push"' + (coachUI.busy ? " disabled" : "") + '>立即更新</button><button class="btn ghost small" data-act="coach-copy" data-t="coach-url">複製網址</button><button class="btn ghost small" data-act="coach-codex" aria-pressed="' + coachUI.codex + '">Codex 指示</button><button class="btn ghost small" data-act="coach-gpt" aria-pressed="' + coachUI.gpt + '">OpenAPI 設定</button></div>' +
-        (coachUI.codex ? '<p class="hint">Codex 會自己用 HTTPS 讀這個網址。把下面的指示放進 Codex 的自訂指示，或貼在對話的第一則。裡面有唯讀網址，不要放進公開的 repo。</p><textarea class="gpt-ta" id="coach-codex-ta" readonly aria-label="Codex 指示">' + esc(coachCodexInstructions()) + '</textarea><div class="row"><button class="btn ghost small" data-act="coach-copy" data-t="coach-codex-ta">複製 Codex 指示</button></div>' : "") +
+        '<div class="row"><button class="btn ghost small" data-act="coach-push"' + (coachUI.busy ? " disabled" : "") + '>立即更新</button><button class="btn ghost small" data-act="coach-copy" data-t="coach-url">' + ICON.copy + '複製網址</button><button class="btn ghost small" data-act="coach-codex" aria-pressed="' + coachUI.codex + '">Codex 指示</button><button class="btn ghost small" data-act="coach-gpt" aria-pressed="' + coachUI.gpt + '">OpenAPI 設定</button></div>' +
+        (coachUI.codex ? '<p class="hint">Codex 會自己用 HTTPS 讀這個網址。把下面的指示放進 Codex 的自訂指示，或貼在對話的第一則。裡面有唯讀網址，不要放進公開的 repo。</p><textarea class="gpt-ta" id="coach-codex-ta" readonly aria-label="Codex 指示">' + esc(coachCodexInstructions()) + '</textarea><div class="row"><button class="btn ghost small" data-act="coach-copy" data-t="coach-codex-ta">' + ICON.copy + '複製 Codex 指示</button></div>' : "") +
         (coachUI.gpt ? '<p class="hint">給支援 OpenAPI 動作的工具用（驗證選「無」）。Schema 裡有唯讀金鑰，只能設定成自己用。</p>' +
-          '<label class="hint" for="coach-inst">指示</label><textarea class="gpt-ta" id="coach-inst" readonly>' + esc(coachInstructions()) + '</textarea><div class="row"><button class="btn ghost small" data-act="coach-copy" data-t="coach-inst">複製指示</button></div>' +
-          '<label class="hint" for="coach-schema">Schema（OpenAPI）</label><textarea class="gpt-ta" id="coach-schema" readonly>' + esc(coachOpenApi()) + '</textarea><div class="row"><button class="btn ghost small" data-act="coach-copy" data-t="coach-schema">複製 Schema</button></div>' : "") +
+          '<label class="hint" for="coach-inst">指示</label><textarea class="gpt-ta" id="coach-inst" readonly>' + esc(coachInstructions()) + '</textarea><div class="row"><button class="btn ghost small" data-act="coach-copy" data-t="coach-inst">' + ICON.copy + '複製指示</button></div>' +
+          '<label class="hint" for="coach-schema">Schema（OpenAPI）</label><textarea class="gpt-ta" id="coach-schema" readonly>' + esc(coachOpenApi()) + '</textarea><div class="row"><button class="btn ghost small" data-act="coach-copy" data-t="coach-schema">' + ICON.copy + '複製 Schema</button></div>' : "") +
         coachHtmlCard(C) + coachInboxCard(C) +
         '<div class="row"><button class="linkbtn" data-act="coach-rotate">重新產生網址（舊網址立刻失效）</button><button class="linkbtn" data-act="coach-off">停用並刪除快照</button></div>';
     }
@@ -473,8 +474,8 @@ function coachHtmlCard(C){
     '<input class="mem-text" id="coach-html-base" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://….workers.dev" value="' + esc(C.html) + '">' +
     '<div class="row"><button class="btn ghost small" data-act="coach-html-save">' + (C.html ? "更新服務網址" : "儲存服務網址") + '</button>' + (C.html ? '<button class="linkbtn" data-act="coach-html-clear">不用 HTML 快照頁</button>' : "") + '</div>' +
     (url ? '<label class="hint" for="coach-html-url">ChatGPT 讀的網址（像密碼一樣保管，不要公開）</label><input class="mem-text" id="coach-html-url" readonly value="' + esc(url) + '">' +
-      '<div class="row"><button class="btn ghost small" data-act="coach-copy" data-t="coach-html-url">複製網址</button><button class="btn ghost small" data-act="coach-chatgpt" aria-pressed="' + coachUI.chatgpt + '">ChatGPT 專案指示（自動讀網頁）</button></div>' +
-      (coachUI.chatgpt ? '<p class="hint">放進 ChatGPT 專案的「指示」（取代上面那份也可以）。之後在專案裡問進度，ChatGPT 會自己打開網頁讀最新快照；讀不到時照樣可以手動貼快照。裡面有網址，不要分享這個專案。</p><textarea class="gpt-ta" id="coach-chatgpt-ta" readonly aria-label="ChatGPT 專案指示">' + esc(coachChatGptInstructions()) + '</textarea><div class="row"><button class="btn ghost small" data-act="coach-copy" data-t="coach-chatgpt-ta">複製 ChatGPT 指示</button></div>' : "") : "");
+      '<div class="row"><button class="btn ghost small" data-act="coach-copy" data-t="coach-html-url">' + ICON.copy + '複製網址</button><button class="btn ghost small" data-act="coach-chatgpt" aria-pressed="' + coachUI.chatgpt + '">ChatGPT 專案指示（自動讀網頁）</button></div>' +
+      (coachUI.chatgpt ? '<p class="hint">放進 ChatGPT 專案的「指示」（取代上面那份也可以）。之後在專案裡問進度，ChatGPT 會自己打開網頁讀最新快照；讀不到時照樣可以手動貼快照。裡面有網址，不要分享這個專案。</p><textarea class="gpt-ta" id="coach-chatgpt-ta" readonly aria-label="ChatGPT 專案指示">' + esc(coachChatGptInstructions()) + '</textarea><div class="row"><button class="btn ghost small" data-act="coach-copy" data-t="coach-chatgpt-ta">' + ICON.copy + '複製 ChatGPT 指示</button></div>' : "") : "");
 }
 function coachRules(uid){
   return "match /coach/{token} {\n  allow get: if token.size() >= 32;\n  allow list: if false;\n  allow create, update: if request.auth != null && request.auth.uid == \"" + uid + "\"\n    && request.resource.data.json is string && request.resource.data.json.size() < 200000;\n  allow delete: if request.auth != null && request.auth.uid == \"" + uid + "\";\n}";
@@ -505,7 +506,7 @@ document.addEventListener("click", function(e){
     coachUI.err = ""; coachUI.pasted = r.text; renderCoachCard();
     var pt = document.getElementById("coach-paste-ta");
     var manualP = function(){ if (pt){ pt.focus(); pt.select(); } toast("請按 Ctrl+C（Mac 按 Cmd+C）複製已選取的快照"); };
-    try { navigator.clipboard.writeText(r.text).then(function(){ toast("已複製教練快照（" + Math.round(r.bytes / 1024) + " KB），貼到 ChatGPT 專案吧"); }, manualP); } catch(err){ manualP(); }
+    try { navigator.clipboard.writeText(r.text).then(function(){ toast("已複製教練快照（" + Math.round(r.bytes / 1024) + " KB），貼到 ChatGPT 或 Claude 專案吧"); }, manualP); } catch(err){ manualP(); }
     return;
   }
   if (act === "coach-logout"){ coachSignOut(); return; }

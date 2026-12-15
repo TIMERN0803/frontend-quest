@@ -123,11 +123,15 @@ document.addEventListener("click", function(e){
     /* 「我的」裡的參考資料：課程總表在時程 › 驗收的最下面，學習規則在設定的最下面 */
     var k = el.getAttribute("data-k");
     setView(k === "table" ? "company" : "menu");
-    var tgt = k === "table" ? document.getElementById("course-table-h") : document.getElementById("rules-h");
-    if (tgt && tgt.scrollIntoView) tgt.scrollIntoView({block:"start"});
+    revealArea(k === "table" ? "course-table-h" : "rules-h");
+  } else if (act === "assess-tab"){
+    showAssessment(el.getAttribute("aria-controls"));
+  } else if (act === "training-edit"){
+    revealArea(el.dataset.target);
   } else if (act === "view"){
     if (el.getAttribute("data-v") === "adventure" && view !== "adventure"){ pathLevel = null; renderStages(); renderAdventure(); }
     setView(el.getAttribute("data-v"), false, !!el.closest("#nav-m"));
+    if (el.dataset.target) revealArea(el.dataset.target);
   } else if (act === "quest"){
     var qid = el.getAttribute("data-q"); if (QUEST_INDEX[qid]) selected = QUEST_INDEX[qid].stage;
     openQuest(qid);
@@ -424,6 +428,12 @@ renderMusicUI();
 armMusic();
 initCloud();
 
+document.querySelectorAll(".me-links button").forEach(function(btn){
+  var icon = btn.dataset.k === "table" ? ICON.book : btn.dataset.k === "rules" ? ICON.report : ICON.gear;
+  btn.insertAdjacentHTML("afterbegin", icon);
+});
+document.querySelector("#view-menu .heading button").insertAdjacentHTML("afterbegin", ICON.prev);
+
 /* PWA：放在一般網站（https 或本機）時註冊離線快取；claude.ai 裡不註冊 */
 (function(){
   try {
@@ -433,3 +443,25 @@ initCloud();
     window.addEventListener("load", function(){ navigator.serviceWorker.register("sw.js").catch(function(){}); });
   } catch(e){}
 })();
+
+function showAssessment(id){
+  document.querySelectorAll('[data-act="assess-tab"]').forEach(function(btn){
+    var panel = document.getElementById(btn.getAttribute("aria-controls"));
+    panel.hidden = panel.id !== id;
+    btn.setAttribute("aria-pressed", String(!panel.hidden));
+  });
+}
+
+// 跨頁捷徑先展開所屬區塊，讓觸控和鍵盤使用者到達同一位置。
+function revealArea(id){
+  var target = document.getElementById(id);
+  if (!target) return;
+  var panel = target.closest("#company, #cp-list");
+  if (panel) showAssessment(panel.id);
+  for (var node = target; node; node = node.parentElement){
+    if (node.tagName === "DETAILS") node.open = true;
+  }
+  target.focus({preventScroll:true});
+  var anchor = target.closest(".ms-items > li, .ms") || target;
+  anchor.scrollIntoView({block:"start", behavior:"instant"});
+}

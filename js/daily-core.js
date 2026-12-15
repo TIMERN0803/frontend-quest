@@ -2,7 +2,7 @@
    A 軌：公司新人訓練。上班時間進行，依公司驗收日和 Mentor 指示。每天的工作紀錄存在 st.coLog，
          不算進個人額外學習時間。
    B 軌：個人前端學習。平日上班前為主、下班後彈性；每天的可用時間存在 st.daily，
-         跟記憶殿堂的複習模式（st.mem.settings.mode）分開設定。
+         跟複習方式（st.mem.settings.mode）分開設定。
    存檔欄位（都在 frontend-quest-log-v1 裡）：
      daily  {min:0|30|60|75|90, slot:"am"|"pm"|"flex", weekend:"free"|"plan", over:{日期: 分鐘},
              buf:彈性緩衝分鐘, slotOver:{日期: 時段}, bufOver:{日期: 緩衝分鐘}, timeOver:{日期: "HH:MM" 開始時間}}
@@ -234,7 +234,7 @@ function planCheck(inc, ctx){
       if (ctx.done(it.id) && !/複習|驗收|回顧|解釋|review/i.test(it.t)) warns.push(d.date.slice(5) + " " + it.id + "「" + ctx.title(it.id) + "」已經完成了；如果是要複習，項目名稱寫上「複習」");
       var miss = ctx.pre(it.id).filter(function(p){ return !ctx.ready(p) && !(order.hasOwnProperty(p) && order[p] < di * 100 + ii); });
       if (miss.length) warns.push(d.date.slice(5) + " " + it.id + " 的前置知識 " + miss.join("、") + " 還沒學，也沒有排在它前面");
-      if (ctx.blocked && ctx.blocked(it.id)) warns.push(d.date.slice(5) + " " + it.id + "「" + ctx.title(it.id) + "」是等待 Mentor 安排的公司實務（A 軌），不會自動轉成個人學習；確定要在個人時間先預習再匯入");
+      if (ctx.blocked && ctx.blocked(it.id)) warns.push(d.date.slice(5) + " " + it.id + "「" + ctx.title(it.id) + "」是等待 Mentor 安排的公司實務，不會自動轉成個人學習；確定要在個人時間先預習再匯入");
     });
     var b = dailyBudget(ctx.daily, d.date), sum = d.rest ? 0 : planDayMin(d);
     if (!b.free && sum > b.min + 5) warns.push(d.date.slice(5) + " 個人學習排了 " + sum + " 分鐘，超過這天可用的 " + b.min + " 分鐘");
@@ -249,6 +249,11 @@ function planCheck(inc, ctx){
    - 今天以前的日子完全不動
    - 匯入的日子：已經有進度（不是「未開始」）的項目保留，再接上新的項目；實際時間、心得、休息也保留
    - 沒有匯入到的未來日子保留（單日規劃不會把後面幾天清掉） */
+// 來源只作辨識，不作授權依據。舊紀錄與未知值不推測提供者。
+function planSource(value){
+  var key = typeof value === "string" ? value.trim().toLowerCase() : "";
+  return key === "claude" ? "Claude" : key === "chatgpt" ? "ChatGPT" : "";
+}
 function planMerge(cur, chk, meta, now){
   var p = cur ? JSON.parse(JSON.stringify(cur)) : planBlank();
   if (!Array.isArray(p.days)) p.days = [];
@@ -277,7 +282,7 @@ function planMerge(cur, chk, meta, now){
   p.note = meta.note || "";
   var from = chk.days[0].date, to = chk.days[chk.days.length - 1].date;
   if (meta.mode === "week" || !p.week) p.week = {start:from, note:meta.note || ""};
-  p.hist.unshift({at:now, mode:meta.mode === "week" ? "week" : "day", from:from, to:to, n:chk.days.length, note:String(meta.note || "").slice(0, 120), warn:chk.warns.length});
+  p.hist.unshift({at:now, source:planSource(meta.source), mode:meta.mode === "week" ? "week" : "day", from:from, to:to, n:chk.days.length, note:String(meta.note || "").slice(0, 120), warn:chk.warns.length});
   p.hist = p.hist.slice(0, PLAN_HIST_MAX);
   return p;
 }

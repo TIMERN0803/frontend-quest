@@ -54,7 +54,7 @@ function coachInboxRead(doc){
   try { x = JSON.parse(json); } catch(e){ return {at:at, err:"AI 寫回的內容不是正確的 JSON"}; }
   if (!x || typeof x !== "object") return {at:at, err:"AI 寫回的內容格式不對"};
   var report = typeof x.report === "string" ? x.report.trim().slice(0, COACH_NOTE_MAX) : "";
-  return {at:at.slice(0, 40), text:"```json\n" + json + "\n```", report:report};
+  return {at:at.slice(0, 40), source:planSource(f.by && f.by.stringValue), text:"```json\n" + json + "\n```", report:report};
 }
 /* 192 位元的亂數，base64url（32 個字）。rand(n) 回傳 n 個 0–255 的數字；預設用 crypto */
 function coachNewToken(rand){

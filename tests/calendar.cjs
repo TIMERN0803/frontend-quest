@@ -1,4 +1,4 @@
-/* 行事曆、實際學習紀錄、計時器、學習統計、A 軌公司訓練的彈性管理、教練快照的新欄位（在瀏覽器裡執行，回傳 [[ok, 說明], ...]） */
+/* 行事曆、實際學習紀錄、計時器、學習統計、公司訓練的彈性管理、教練快照的新欄位（在瀏覽器裡執行，回傳 [[ok, 說明], ...]） */
 module.exports = async () => {
   const out = [], ok = (c, m) => out.push([!!c, m]);
   const saved = JSON.stringify(st), t = today(), tm = memAdd(t, 1);
@@ -98,20 +98,29 @@ module.exports = async () => {
   gptOpen("stats");
   const sx = box().textContent;
   ok(/預計/.test(sx) && /實際/.test(sx) && /計畫完成率/.test(sx) && /各知識領域的時間/.test(sx) && /新知識、複習、實作/.test(sx) && /沒完成的原因/.test(sx) && /知識熟練度變化/.test(sx), "統計有預計 vs 實際、完成率、知識領域、新知識／複習／實作、未完成原因、熟練度變化");
-  ok(/A 軌：公司訓練（分開統計）/.test(sx) && /B 軌：個人學習/.test(sx), "A 軌和 B 軌分開統計");
+  ok(/公司訓練（分開統計）/.test(sx) && /個人學習/.test(sx), "公司訓練與個人學習分開統計");
   click('[data-act="st-v"][data-v="month"]'); ok(/年 .* 月/.test(box().querySelector(".cal-label").textContent), "可以切換每月統計");
   click('[data-act="st-v"][data-v="day"]'); click('[data-act="st-step"][data-n="-1"]'); ok(box().querySelector(".cal-label").textContent.includes(gptMd(memAdd(t, -1))), "可以切換每日統計、往前看");
   closeDlg();
 
-  /* ---------- 每日回報：A 軌分鐘數 ---------- */
+  /* ---------- 每日回報：公司訓練分鐘數 ---------- */
   rpOpen(t);
   ok(document.getElementById("rp-min") && /各項目記錄的實際時間合計/.test(box().textContent), "每日回報可以填公司訓練分鐘數，並顯示項目實際時間合計");
+  const duration = () => document.getElementById("rp-duration-text").textContent;
+  const originalTime = document.getElementById("rp-actual").value;
+  ok(!document.getElementById("rp-duration").open && duration().includes("分鐘"), "時間摘要預設收合");
+  document.getElementById("rp-duration").open = true;
+  click('[data-act="rp-time"][data-v="15"]');
+  click('[data-act="rp-time"][data-v=""]');
+  ok(duration() === "計時合計 " + planItemsActual(planFind(gptPlan(),t)) + " 分鐘" && dlgState.f.actual === "", "可恢復採用項目合計，不固定覆寫分鐘");
+  document.getElementById("rp-actual").value = originalTime;
+  document.getElementById("rp-actual").dispatchEvent(new Event("input", {bubbles:true}));
   document.getElementById("rp-min").value = "300"; document.getElementById("rp-min").dispatchEvent(new Event("input", {bubbles:true}));
   click('[data-act="rp-save"]');
-  ok(st.coLog[t] && st.coLog[t].min === 300 && coStats(st.coLog, t, t).min === 300, "公司訓練時間存在 A 軌紀錄，不算進個人學習時間");
+  ok(st.coLog[t] && st.coLog[t].min === 300 && coStats(st.coLog, t, t).min === 300, "公司訓練時間存在 公司訓練紀錄，不算進個人學習時間");
   ok(planStats(st.gpt, t, t, {today:t}).act === planDayActual(planFind(st.gpt, t)), "個人學習時間不含公司訓練");
 
-  /* ---------- A 軌：公司訓練的彈性管理 ---------- */
+  /* ---------- 公司訓練的彈性管理 ---------- */
   setView("company");
   const before = MILESTONES.map(m => m.date).join();
   ok(document.getElementById("ct-s-m1-git") && document.getElementById("ct-plan-m1-git") && document.getElementById("ct-act-m1-git") && document.getElementById("ct-note-m1-git"), "實務頁每個驗收項目有執行狀態、預計執行日期、實際執行日期和 Mentor 安排備註");
@@ -126,10 +135,10 @@ module.exports = async () => {
   ok(/原定驗收 2026\/12\/03（不變）/.test(document.getElementById("company").textContent), "畫面同時顯示原定驗收日（不變）、執行狀態和正式驗收狀態");
   if (t > "2026-12-03") ok(/原定 12\/03 驗收已過、尚未安排/.test(document.getElementById("company").textContent), "驗收日已過但尚未安排：保留原定日期並提示確認時程與驗收風險");
   const blk = gptBlocked();
-  ok(blk.h6 && blk.g5 && gptOpenQuests(999).indexOf("g5") < 0 && gptTaskList().must.indexOf("h6") < 0, "等待 Mentor 的實務任務不會自動轉入 B 軌");
+  ok(blk.h6 && blk.g5 && gptOpenQuests(999).indexOf("g5") < 0 && gptTaskList().must.indexOf("h6") < 0, "等待 Mentor 的實務任務不會自動轉入個人學習");
   gptUI.mode = "day"; gptUI.start = tm;
   const p = gptPrompt();
-  ok(/公司訓練的實際執行狀態/.test(p) && /等待 Mentor 安排的公司實務：.*h6/.test(p) && /不要排進 B 軌/.test(p), "提示詞告訴 GPT 哪些公司實務在等 Mentor、不要排進 B 軌");
+  ok(/公司訓練的實際執行狀態/.test(p) && /等待 Mentor 安排的公司實務：.*h6/.test(p) && /不要排進個人學習/.test(p), "提示詞告訴 GPT 哪些公司實務在等 Mentor、不要排進個人學習");
   ok(/時間預算/.test(p) && /緩衝/.test(p) && /最近 7 天的實際學習紀錄/.test(p), "提示詞帶入每週時間預算、緩衝和最近的實際學習紀錄");
   const chk = gptCheck({unknown:[], days:[{date:tm, co:[], items:[{id:"h6", t:"Git", min:20, s:"todo", done:false}]}]});
   ok(chk.warns.some(w => /等待 Mentor/.test(w)), "匯入時排到等待 Mentor 的公司實務會提醒");
@@ -147,7 +156,7 @@ module.exports = async () => {
   const sd = sn.plan.days.find(d => d.date === t), si = sd.items.find(x => x.act === 45);
   ok(si && si.sr === "concept" && si.moved && si.t0 && sd.orig && sd.budget && sd.budget.buf != null, "快照有每個項目的實際學習紀錄、移動紀錄、原計畫和每天的時間預算");
   ok(sn.plan.revisions.length && sn.calendar.weeks.length === 3 && sn.preferences.next14[0].plan != null, "快照有修改紀錄、每週時間預算和每天的緩衝");
-  ok(sn.learningStats.thisWeek.B && sn.learningStats.thisWeek.A.minutes >= 300 && sn.learningStats.thisMonth, "快照有每日、每週、每月學習統計，A 軌和 B 軌分開");
+  ok(sn.learningStats.thisWeek.B && sn.learningStats.thisWeek.A.minutes >= 300 && sn.learningStats.thisMonth, "快照有每日、每週、每月學習統計，公司訓練與個人學習分開");
   ok(sn.roles && /規劃/.test(sn.roles.coach) && /追蹤/.test(sn.roles.dot) && /跨專案/.test(sn.roles.dot), "快照寫明分工：教練規劃教學，Dot 追蹤提醒、跨專案時間協調");
   ok(/Dot/.test(coachProjectInstructions()) && /你是 Dot/.test(coachDotInstructions()) && /不排學習計畫/.test(coachDotInstructions()), "教練指示和 Dot 指示都寫清楚分工");
   render();

@@ -51,6 +51,9 @@ function render(){
 /* ---------- V2.1 圖示（線條 SVG）與插圖 ---------- */
 function svgIco(d, cls){ return '<svg class="ico' + (cls ? " " + cls : "") + '" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">' + d + '</svg>'; }
 var ICON = {
+  edit: svgIco('<path d="M15 5l4 4M4 20l5-1L21 7a2.8 2.8 0 0 0-4-4L5 15z"/>'),
+  hint: svgIco('<path d="M9 17h6c0-4 4-4 4-9a7 7 0 0 0-14 0c0 5 4 5 4 9zM10 21h4"/>'),
+  download: svgIco('<path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/>'),
   restore: svgIco('<path d="M4 5v6h6M4 11a8 8 0 1 1 2 7"/>'),
   next: svgIco('<path d="M4 6l6 6-6 6m9-12 6 6-6 6"/>'),
   pause: svgIco('<circle cx="12" cy="12" r="9"/><path d="M10 9v6m4-6v6"/>'),
@@ -184,12 +187,12 @@ function weekPickerHTML(now, plan){
 function schedWeekHTML(){
   var now = today(), g = typeof gptPlan === "function" ? gptPlan() : null, wk = g ? planWeek(g, st.daily, memWeekKey(now)) : null;
   var tomorrow = memAdd(now, 1);
-  var controls = '<div class="row sched-acts"><button class="btn action-soft small" data-act="gpt-open" data-tab="plan" data-start="' + tomorrow + '">' + ICON.magic + '用 ChatGPT 規劃</button><button class="btn action-outline small" data-act="gpt-open" data-tab="set">' + ICON.clock + '時間設定</button></div>';
+  var controls = '<div class="row sched-acts"><button class="btn action-soft small" data-act="gpt-open" data-tab="plan" data-start="' + tomorrow + '">' + ICON.magic + 'AI 學習規劃</button><button class="btn action-outline small" data-act="gpt-open" data-tab="set">' + ICON.clock + '時間設定</button></div>';
   return '<div class="week-layout">' + roadHTML(controls) + '<div class="card panel sched-card"><h3>本週學習</h3>' +
     weekPickerHTML(now, g) +
     (wk ? '<p class="hint">本週時間預算 · 已排 ' + wk.scheduled + ' / ' + wk.plan + ' 分鐘 · 實際 ' + wk.actual + ' 分鐘</p>' : "") +
     gptWeekHTML(true) +
-    '<div class="row sched-acts"><button class="btn ghost small" data-act="rp-open">今日回報</button><button class="btn ghost small" data-act="gpt-open" data-tab="hist">歷史</button></div></div></div>';
+    '<div class="row sched-acts"><button class="btn ghost small" data-act="rp-open">' + ICON.report + '今日回報</button><button class="btn ghost small" data-act="gpt-open" data-tab="hist">' + ICON.clock + '歷史</button></div></div></div>';
 }
 
 window.addEventListener("hashchange", function(){ var v = location.hash.slice(1); v = VIEW_ALIAS[v] || v; if (validView(v) && v !== view) setView(v, true); });
@@ -342,13 +345,13 @@ function todayAlertHTML(){
     dates.push(left === 0 ? "今天驗收" : md(ms.date) + " 公司驗收");
     var unset = 0;
     try { unset = gptCoTrainList(t).filter(function(x){ return x.ms.id === ms.id && x.risk.length; }).length; } catch(e){}
-    rows.push('<button class="today-alert warn" data-act="view" data-v="company"><span class="ta-n"><b>' + (left || "今天") + '</b><small>' + (left ? "天後" : "驗收") + '</small></span>' +
+    rows.push('<button class="today-alert warn" data-act="view" data-v="company" data-target="milestone-' + ms.id + '"><span class="ta-n"><b>' + (left || "今天") + '</b><small>' + (left ? "天後" : "驗收") + '</small></span>' +
       '<span class="ta-t"><b>' + esc(md(ms.date)) + ' ' + esc(ms.t) + '</b><small>' + (unset ? unset + " 項要確認時程或驗收風險" : "公司驗收・準備狀況到時程頁看") + '</small></span>' + ICON.chev + '</button>');
   }
   var cp = null;
   try { cp = fq2Checkpoints(st, fq2LiveEnv()).filter(function(c){ return !c.passed && /^(late|overdue|risk)$/.test(c.risk); })[0] || null; } catch(e){}
   if (cp)
-    rows.push('<button class="today-alert risk" data-act="view" data-v="company"><span class="ta-n">' + ICON.flag + '</span>' +
+    rows.push('<button class="today-alert risk" data-act="view" data-v="company" data-target="cp-' + cp.id + '"><span class="ta-n">' + ICON.flag + '</span>' +
       '<span class="ta-t"><b>' + (cp.deadline ? esc(md(cp.deadline)) + " " : "") + esc(cp.n) + '</b><small>階段能力驗收・' + esc(FQ2_RISK_LABEL[cp.risk] || "") + '</small></span>' + ICON.chev + '</button>');
   if (!rows.length) return "";
   if (cp) dates.push((cp.deadline ? md(cp.deadline) + " " : "") + (cp.risk === "late" ? "可能延期" : FQ2_RISK_LABEL[cp.risk]));
@@ -623,7 +626,7 @@ function renderCpList(){
   el.innerHTML = '<div class="between"><h2>階段能力驗收</h2><button class="btn secondary sm" data-act="flow-cps">查看缺口與綜合挑戰</button></div>'+
     '<p class="small">只看證據：必要任務能獨立實作（Lv3）、知識熟練度 Lv.2 以上，再加一次不看提示的綜合挑戰。</p>'+
     '<ul class="cp-rows">'+cps.map(function(c){
-      return '<li class="datecard"><span class="datemark">'+(c.deadline ? esc(md(c.deadline)) : "—")+'<small>'+(c.deadline ? (c.deadlineKind === "soft" ? "建議日" : "目標日") : "待確認")+'</small></span>'+
+      return '<li class="datecard" id="cp-'+c.id+'" tabindex="-1"><span class="datemark">'+(c.deadline ? esc(md(c.deadline)) : "—")+'<small>'+(c.deadline ? (c.deadlineKind === "soft" ? "建議日" : "目標日") : "待確認")+'</small></span>'+
         '<span class="cp-t"><b>'+esc(c.n)+'</b> '+riskChip(c)+'<small>'+esc(c.passed ? "已通過" : (c.reasons[0] || ""))+'</small></span></li>';
     }).join("")+'</ul>';
 }
@@ -632,7 +635,7 @@ function renderCpList(){
 function autoSchedOn(){ return !!(st.learningV2 && st.learningV2.auto === true); }
 function autoSchedHTML(){
   var on = autoSchedOn();
-  return '<h3>自動排程</h3><p class="hint">開啟後，網站依你每天的時間、到期複習、前置順序和難度，把今天到最後一個驗收日的學習都排好；每天依實際完成狀況重排：沒做完的接續，隔天太重就往後延。你自己加的、已開始或有紀錄的項目都不會被換掉。</p>' +
+  return '<h3>自動排程</h3><p class="hint">依可用時間與複習進度每天重排，保留手動加入、已開始或有紀錄的任務。</p>' +
     '<div class="seg" role="group" aria-label="自動排程">' + [["on","開啟"],["off","關閉"]].map(function(x){ return '<button class="btn ghost small" data-act="v2-auto" data-v="' + x[0] + '" aria-pressed="' + ((x[0] === "on") === on) + '">' + x[1] + '</button>'; }).join("") + '</div>';
 }
 /* 時程頁：全程規劃的摘要（各個驗收來不來得及、接下來兩週排了什麼、排不下的） */
@@ -659,7 +662,9 @@ function roadHTML(controls){
 /* ---------- 設定：每日學習時間（沿用學習規劃的同一組設定按鈕） ---------- */
 function renderBudgetSet(){
   var el = document.getElementById("budget-set"); if (!el || typeof gptSetHTML !== "function") return;
-  el.innerHTML = '<h2 class="set-h">每日學習時間</h2>' + autoSchedHTML() + gptSetHTML();
+  var expanded = !!el.querySelector("#budget-extra[open]");
+  el.innerHTML = '<h2 class="set-h">每日學習時間</h2>' + gptSetHTML(true);
+  document.getElementById("budget-extra").open = expanded;
 }
 
 /* ---------- 我的成長 ---------- */
