@@ -51,6 +51,7 @@ function render(){
 /* ---------- V2.1 圖示（線條 SVG）與插圖 ---------- */
 function svgIco(d, cls){ return '<svg class="ico' + (cls ? " " + cls : "") + '" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">' + d + '</svg>'; }
 var ICON = {
+  restore: svgIco('<path d="M4 5v6h6M4 11a8 8 0 1 1 2 7"/>'),
   next: svgIco('<path d="M4 6l6 6-6 6m9-12 6 6-6 6"/>'),
   pause: svgIco('<circle cx="12" cy="12" r="9"/><path d="M10 9v6m4-6v6"/>'),
   report: svgIco('<rect x="5" y="5" width="14" height="16" rx="2"/><rect x="9" y="3" width="6" height="4" rx="1" fill="white"/><path d="M9 12h6m-6 4h4"/>'),

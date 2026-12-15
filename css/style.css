@@ -734,7 +734,18 @@ button.kcard:hover{box-shadow:0 3px 0 var(--select-line);border-color:var(--sele
 .indep-note{border:2px solid #D9CBFB;background:#F7F3FF;border-radius:12px}
 .warn-note{border:2px solid #F1DFA8;background:#FFF8DF;border-radius:12px;color:#6B4A00}
 .verdict{border-radius:15px}
-.verdict.ok{background:#E3F8CB;border-color:#D4EFA9;box-shadow:none}
+.verdict.ok{background:var(--accent-light);border-color:var(--accent-edge);box-shadow:none}
+/* 作業通過後把重點移到下一步，保留原本的檢查位置。 */
+#work-panel:has(#work-result .verdict.ok) .btn[data-act="check-work"]{
+  background:white;color:var(--brand-deep);border:1px solid var(--brand-border);box-shadow:none;font-weight:650
+}
+#work-panel .try-actions .btn:is([data-act="copy-work"],[data-act="reset-work"]){
+  color:var(--muted);background:#f7f7fa;font-weight:600;gap:5px;min-height:44px
+}
+#work-panel .try-actions .btn.small .ico{width:16px;height:16px}
+#work-panel .try-actions .btn:is([data-act="copy-work"],[data-act="reset-work"],[data-act="check-work"]):hover:not(:disabled){filter:brightness(.96)}
+#work-result .verdict.ok{color:var(--accent);background:var(--accent-light);border:0;font-size:15px}
+#work-result .verdict.ok .btn:not(.red,.sky):not(:active){font-weight:750;box-shadow:0 2px var(--brand-shadow)}
 .verdict.bad{background:#FFE6E6;border-color:#FFD2D2;box-shadow:none}
 .tag{border:0;border-radius:8px}
 .tag.co{background:var(--brand-light);color:var(--brand-deep)}
@@ -1078,7 +1089,8 @@ body:has(#dlg:not([hidden])){overflow:hidden}
 .report-panel :is(input:not([type=checkbox]),textarea,select),.report-panel #rp-date{min-width:0;max-width:100%;min-height:44px;padding:8px 10px;border:1.5px solid #bbb8cb;border-radius:11px;color:#302745;background:#fff;font:inherit;font-size:16px}
 .rp-times input{flex:1;width:76px}
 .rp-times .btn{flex:0 0 19%;min-height:44px;background:#f2effc;color:#5533a4}
-.rp-times .btn[aria-pressed=true],.rp-actions .btn{background:var(--brand);color:white;box-shadow:0 3px 0 var(--brand-shadow)}
+.rp-times .btn[aria-pressed=true]{background:var(--brand-light);border:2px solid var(--brand);color:var(--brand-deep);box-shadow:none}
+.rp-actions .btn:not(.action-soft){box-shadow:0 2px var(--brand-shadow)}
 .rp-actions button{min-height:44px}
 .rp-actions{position:sticky;bottom:-2px;padding:10px 0 4px;background:white;border-top:1px solid #e7e3f0;z-index:1}
 .rp-fold{border-top:1px solid #e7e3f0}
@@ -1172,7 +1184,10 @@ body:has(:is(.lesson,.dlg,.clear):not([hidden])){overflow:hidden;overscroll-beha
   .editor-switch+.try:not(.previewing) .pv-col{visibility:hidden;opacity:0;pointer-events:none;position:absolute;inset:0;overflow:hidden}
   .editor-switch+.try.previewing textarea{display:none}
   .editor-switch+.try :is(#work-pv,#work-code){min-height:clamp(156px,32dvh,300px)}
+  #work-panel .lesson-bar .btn{flex:none;white-space:nowrap}
   #work-panel .try-actions{gap:6px}
+  #work-panel .try-actions [data-act="check-work"],#work-result .verdict [data-act="close-work"]{flex:0 0 100%}
+  #work-panel .try-actions .btn.small{flex:1 0 auto}
   #work-panel .try-actions .btn{padding-inline:9px}
   #dlg:has(.planner){padding:0;background:white}
   #dlg-box:has(.planner){width:100%;height:100%;max-width:none;border:0;border-radius:0;box-shadow:none;padding:0 20px;animation:none}
@@ -1297,20 +1312,22 @@ body:has(:is(.lesson,.dlg,.clear):not([hidden])){overflow:hidden;overscroll-beha
 }
 
 /* 次要動作使用外框，延伸流程使用淡紫底。保留文字與鍵盤焦點。 */
-:root{--action-ink:#42395b;--action-edge:#d7d3e4;--action-tint:var(--brand-light);--action-purple:var(--brand-deep);--action-press:#e0d7f8}
+:root{--action-ink:#42395b;--action-edge:#d7d3e4;--action-tint:var(--brand-faint);--action-purple:var(--brand-deep);--action-press:#e0d7f8}
 .btn:is(.action-outline,.action-soft){
   min-height:46px;min-width:0;gap:7px;padding:10px 13px;border:1.5px solid var(--action-edge);border-radius:13px;
   background:#fff;color:var(--action-ink);box-shadow:0 2px var(--action-edge);font-size:14px;font-weight:750;text-wrap:balance
 }
-.btn.action-soft{color:var(--action-purple);background:var(--action-tint);border-color:var(--action-press);box-shadow:0 2px var(--action-press)}
+.btn.action-soft{color:var(--action-purple);background:var(--action-tint);border-color:var(--action-press);box-shadow:none}
 .btn:is(.action-outline,.action-soft):hover:not(:disabled){border-color:#9477d5;background:#f7f4ff;color:#4b269a;filter:none}
 .btn:is(.action-outline,.action-soft):active:not(:disabled){transform:translateY(2px);box-shadow:none}
 .btn:is(.action-outline,.action-soft) .ico,.flow-cta .ico,.plan-buttons .ico{width:19px;height:19px;stroke-width:2.1}
 .btn.action-outline .ico{color:#665495}
 .btn:is(.action-outline,.action-soft):focus-visible{outline:3px solid #5433a8;outline-offset:2px}
-#flow-panel .done .flow-cta{gap:13px 10px;padding-bottom:20px}
-#flow-panel .done .flow-cta button{min-height:48px}
-#flow-panel .done .flow-cta .big{min-height:52px}
+#flow-panel .done .flow-cta{gap:10px;padding-bottom:16px}
+#flow-panel .done .flow-cta button{min-height:44px;font-weight:650}
+#flow-panel .done .flow-cta .action-soft{background:white;border-color:var(--line);color:var(--action-ink)}
+#flow-panel .done .flow-cta .action-soft .ico{color:var(--brand-deep)}
+#flow-panel .done .flow-cta .big{min-height:48px;font-weight:800}
 #flow-panel .done .flow-cta [data-act="flow-next"].big + [data-act="flow-close"]{grid-column:1/-1}
 #npc .acts{gap:8px;padding:10px;container-type:inline-size}
 #npc .acts .btn{flex:1 1 0;padding:7px 4px;gap:5px;min-height:44px;font-size:13px;box-shadow:0 1px #ddd8ee}

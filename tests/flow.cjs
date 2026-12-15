@@ -108,9 +108,15 @@ module.exports = async ({sol}) => {
       document.getElementById("flow-main").click();
       await wait(mode === "vue" || mode === "story" ? 600 : 50);
       ok(workOpen === k && !workIndep, k + "：打開原本的練功場（沿用原本的檢查器）");
+      const checkBtn = document.querySelector('#work-panel [data-act="check-work"]');
+      const primaryColor = getComputedStyle(checkBtn).backgroundColor;
       await setCode(k, sol[k]);
       ok(!!st.work[k], k + "：正確答案通過檢查（真的跑過預覽／模擬器）");
-      closeWork();
+      const resultBtn = document.querySelector('#work-result [data-act="close-work"]');
+      ok(resultBtn && resultBtn.textContent.includes("查看學習成果"), k + "：通過後直接前往學習成果");
+      ok(resultBtn && getComputedStyle(resultBtn).backgroundColor === primaryColor &&
+        getComputedStyle(checkBtn).backgroundColor !== primaryColor, k + "：通過後主色從檢查作業移到查看學習成果");
+      if (resultBtn) resultBtn.click(); else closeWork();
       F = fq2FlowSteps(st, k, flowEnv());
       ok(F.steps[F.cur] && F.steps[F.cur].k === "indep" && document.querySelector("#flow .flow-card.done"), k + "：完成頁出現，下一步是獨立挑戰");
       document.querySelector('[data-act="flow-continue"]').click();

@@ -387,7 +387,7 @@ function openWork(key, opts){
     editor = '<h3>'+(w.preview ? "寫下你的答案" : "寫下你的回顧")+'</h3>'+
       (w.howto && !workIndep ? '<ol class="howto">' + w.howto.map(function(t){ return '<li>' + fmt(t) + '</li>'; }).join("") + '</ol>' : "")+
       '<div class="'+(w.preview ? "try" : "")+'"><textarea id="work-code" class="work-input" spellcheck="false" aria-label="作業內容">'+esc(loadDraft(key))+'</textarea>'+
-      (w.preview ? '<div class="pv-host" id="work-pv" aria-label="要調查的頁面"></div>' : "")+'</div>';
+      (w.preview ? '<div class="pv-host" id="work-pv" role="region" aria-label="要調查的頁面"></div>' : "")+'</div>';
   } else {
     workPvW = 960;
     var isVue = mode === "vue" || mode === "story";
@@ -398,7 +398,7 @@ function openWork(key, opts){
       (w.showFiles ? w.showFiles.map(function(f){ return '<details class="cheat"><summary>參考檔案：' + esc(f) + '（唯讀）</summary><pre class="code">' + hl(DS_FILES[f] || (w.files || {})[f] || "") + '</pre></details>'; }).join("") : "")+
       '<div class="try"><textarea id="work-code" class="work-input" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="作業內容">'+esc(loadDraft(key))+'</textarea>'+
       '<div class="pv-col">'+(w.rwd ? '<div class="pv-modes" role="group" aria-label="預覽寬度"><button class="btn ghost small" data-act="pv-width" data-w="960" aria-pressed="true">電腦 960px</button><button class="btn ghost small" data-act="pv-width" data-w="375" aria-pressed="false">手機 375px</button></div>' : "")+
-      '<div class="pv-host" id="work-pv" aria-label="預覽"></div></div></div>';
+      '<div class="pv-host" id="work-pv" role="region" aria-label="預覽"></div></div></div>';
   }
   panel.innerHTML =
     '<div class="lesson-bar"><span class="eyebrow">程式實作 · '+esc(m.label)+(workIndep ? " · 獨立挑戰" : "")+'</span><button class="btn ghost" data-act="close-work" id="work-close">關閉</button></div>'+
@@ -406,10 +406,10 @@ function openWork(key, opts){
       (workIndep ? '<p class="indep-note" id="indep-note">' + indepNote(key) + '</p>' : "")+'</div>'+
     (workIndep ? "" : cheatHTML(key))+
     '<section class="lsec">'+editor+
-      '<div class="try-actions"><button class="btn green" data-act="check-work">檢查作業</button>'+
+      '<div class="try-actions"><button class="btn green" data-act="check-work">'+ICON.check+'檢查作業</button>'+
         '<button class="btn sky" data-act="ai-work" id="ai-btn" hidden>看不出哪裡錯？問 Claude 導師</button>'+
-        '<button class="btn ghost small" data-act="copy-work">複製我的程式碼</button>'+
-        '<button class="btn ghost small" data-act="reset-work">'+(mode === "terminal" ? "重新開始" : "還原起始內容")+'</button></div></section>'+
+        '<button class="btn ghost small" data-act="copy-work">'+ICON.copy+'複製程式碼</button>'+
+        '<button class="btn ghost small" data-act="reset-work">'+ICON.restore+(mode === "terminal" ? "重新開始" : "還原起始內容")+'</button></div></section>'+
     (workIndep ? '<section class="lsec" id="work-hints">' + hintLadderHTML(key) + '</section>' : "")+
     '<section class="lsec" id="work-result" aria-live="polite"></section>'+
     '<section class="lsec" id="work-ai" hidden><h3>Claude 導師的回饋</h3><div class="ai-box" id="ai-text"></div></section>';
@@ -564,13 +564,16 @@ function renderWorkResult(){
       next = '<button class="btn red" data-act="close-work">回到階段挑戰</button>';
     } else {
       var q = QUEST_INDEX[key].q;
-      if (st.done[key]) next = '<span class="pass-tag">任務已完成</span>';
+      if (st.done[key] && typeof flowOpen !== "undefined" && flowOpen === key && flowMode === "task"){
+        var label = flowHasNewResult(key) ? "查看學習成果" : "回到學習流程";
+        next = '<button class="btn" data-act="close-work">' + ICON.next + label + '</button>';
+      } else if (st.done[key]) next = '<span class="pass-tag">任務已完成</span>';
       else if (q.realPR && !st.pr[key]) next = '<span class="hint">模擬練習合格了！下一步：到公司 repo 實際做一次並發 PR，再把連結貼回任務視窗。</span><button class="btn sky small" data-act="quest" data-q="'+key+'">打開任務視窗</button>';
       else if (needsQuiz(key)) next = '<span class="hint">還差一步：先通過這一課的小測驗，就能領取任務 XP。</span><button class="btn sky small" data-act="lesson" data-q="'+key+'">去上課</button>';
       else if (!questOpen(key)) next = '<span class="hint">這個區域還沒解鎖。</span>';
       else next = '<button class="btn green" data-act="toggle" data-q="'+key+'">完成任務 +'+q.xp+' XP</button>';
     }
-    verdict = '<div class="verdict ok"><span class="px-label green">Pass</span><b>合格！所有條件都達成了。</b><div class="try-actions">'+next+'</div></div>';
+    verdict = '<div class="verdict ok"><b>所有條件都已達成</b><div class="try-actions">'+next+'</div></div>';
   } else {
     var n = workResults.filter(function(r){ return !r.ok; }).length;
     verdict = workIndep ? '<div class="try-nudge"><span class="px-label">還差 '+n+' 項</span><span>獨立挑戰不顯示提示。真的卡住，先關掉回到一般程式實作複習，再回來挑戰。</span></div>'

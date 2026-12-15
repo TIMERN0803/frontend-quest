@@ -90,12 +90,14 @@ function flowIndepStart(key){
 }
 
 /* ---------- 畫面 ---------- */
+function flowHasNewResult(id){
+  return flowView !== "next" && flowBefore && ((st.done[id] && !flowBefore.done[id]) || (levelOf(id) >= 3 && fq2Level(flowBefore, id) < 3));
+}
 function renderFlow(){
   var panel = document.getElementById("flow-panel"); if (!panel || !flowOpen) return;
   if (flowMode === "cp"){ panel.innerHTML = flowCpHTML(); return; }
   var id = flowOpen, F = fq2FlowSteps(st, id, flowEnv()), n = F.steps.length;
-  var newlyDone = flowBefore && ((st.done[id] && !flowBefore.done[id]) || (levelOf(id) >= 3 && fq2Level(flowBefore, id) < 3));
-  if (newlyDone && flowView !== "next") flowView = "done";
+  if (flowHasNewResult(id)) flowView = "done";
   var at = F.steps.filter(function(x){ return x.done; }).length, pct = Math.round(at / Math.max(1, n) * 100);
   var html = '<div class="lesson-bar flow-bar"><span class="eyebrow">專注學習 · ' + esc(flowUnitName(id)) + '</span>' +
     '<button class="btn ghost" data-act="flow-close" id="flow-close">' + (F.cur < 0 ? "離開" : "暫停學習") + '</button></div>' +
