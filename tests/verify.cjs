@@ -288,6 +288,20 @@ const OLD_SAVE = fs.existsSync(path.join(__dirname, "old-save.json")) ? fs.readF
     await phone.evaluate(() => { closeWork(); gptOpen("plan",today()); });
     await phone.tap('[data-act="gpt-step"]');
     report(await phone.evaluate(() => document.getElementById("dlg-box").offsetHeight === innerHeight && document.querySelector(".plan-stages [aria-current]").textContent === "貼上回覆"), "手機 AI 規劃使用全螢幕並標示目前步驟");
+    await phone.evaluate(() => { closeDlg(); rpOpen(today()); });
+    report(await phone.evaluate(() => document.getElementById("dlg-box").offsetHeight === innerHeight), "手機每日回報使用全螢幕");
+    await phone.tap("#rp-note");
+    // 模擬鍵盤只縮小 visualViewport，保留原本的版面高度。
+    await phone.evaluate(() => {
+      Object.defineProperty(visualViewport, "height", {configurable:true, value:510});
+      visualViewport.dispatchEvent(new Event("resize"));
+    });
+    await phone.waitForSelector("html.keyboard-open");
+    report(await phone.evaluate(() => {
+      const note = document.getElementById("rp-note"), r = note.getBoundingClientRect();
+      return r.top >= 0 && r.bottom <= visualViewport.height &&
+        document.elementFromPoint(r.left + 10, r.bottom - 4) === note;
+    }), "鍵盤打開時儲存列不遮住心得欄");
     await phone.close();
   }
   console.log("\n[8] JavaScript 錯誤");

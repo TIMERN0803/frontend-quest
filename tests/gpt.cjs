@@ -169,6 +169,13 @@ module.exports = async () => {
   ok(/每日工作紀錄（A 軌）/.test(document.getElementById("company").textContent) && /待知識驗收/.test(document.getElementById("company").textContent), "實務頁顯示工作紀錄和證據狀態");
   ok(!!st.done[evId] === evDone, "公司實作證據不會自動完成任務（標準不變）");
 
+  rpOpen(t);
+  click('#dlg [data-then="plan"]');
+  ok(!!document.querySelector(".planner .rp-saved") && document.getElementById("gpt-start").value === tm, "儲存後接續規劃，顯示回報已儲存並選定明天");
+  closeDlg();
+  gptOpen("plan", tm);
+  ok(!document.querySelector(".rp-saved"), "單獨開啟規劃不顯示上次的回報通知");
+  closeDlg();
   /* ---------- 歷史 ---------- */
   gptOpen("hist");
   ok(document.getElementById("dlg-box").textContent.includes("昨天沒做完") && /匯入紀錄/.test(document.getElementById("dlg-box").textContent), "歷史分頁顯示過去的計畫和匯入紀錄");
@@ -200,6 +207,7 @@ module.exports = async () => {
   st = normalize(blank()); st.learningV2 = fq2Normalize({auto:true}); commit(stats());
   rpOpen(t);
   ok(!!document.getElementById("rp-budget") && !document.querySelector('#dlg [data-then="plan"]'), "開啟自動排程後可直接設定明日時間");
+  ok(document.querySelector('#dlg [data-act="rp-save"]').textContent.includes("自動排程"), "儲存前說明將自動排程");
   changeReport("rp-budget", "0"); closeDlg();
   ok(st.daily.over[tm] == null, "取消回報不改明天的時間");
   rpOpen(t); changeReport("rp-budget", "0"); setv("rp-note", "https://example.com/");
