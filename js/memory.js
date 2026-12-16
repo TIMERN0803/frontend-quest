@@ -279,7 +279,7 @@ function renderMemDlg(box, closeBtn){
       (S.hintN ? '<p class="hint">用了提示，這題會記成「輔助完成」，不會提升熟練度。</p>' : '<p class="hint">用提示也沒關係，只是這題會記成「輔助完成」，不會提升熟練度。</p>');
   } else {
     var lab = S.res === "correct" ? "答對了！" : S.res === "assisted" ? (S.peek ? "看了答案：記成「輔助完成」，會放進錯題練習。" : "答對了，但用了提示：記成「輔助完成」，不會提升熟練度。") : "答錯了，這題會放進錯題練習，明天換一題變化題。";
-    body += '<div class="qfb ' + (S.res === "correct" ? "ok" : "bad") + '">' + bitArt(S.res === "correct" ? "yes" : "think", "answer-bit") + lab + '</div>' +
+    body += '<div class="qfb ' + (S.res === "correct" ? "ok" : "bad") + '">' + bitArt(S.res === "correct" ? "yes" : "think", "answer-bit") + (S.res === "correct" ? comboChip(S.combo) : "") + lab + soundAskHTML() + '</div>' +
       (Q.kind === "text" && S.res !== "correct" ? '<p>正確答案：' + fmt("`" + Q.show + "`") + '</p>' : "") +
       '<p class="hint">' + fmt(Q.why) + '</p>';
     if (S.res === "wrong") body += '<div class="row mem-reasons"><span class="hint">錯誤原因：</span>' + MEM_REASONS.map(function(r){ return '<button class="btn ghost small" data-act="mem-reason" data-r="' + esc(r) + '" aria-pressed="' + (S.reason === r) + '">' + esc(r) + '</button>'; }).join("") + '</div>';
@@ -316,9 +316,10 @@ function memSessionEnd(){
 function memAnswer(correct, ansText, oi){
   var S = dlgState, Q = S.q;
   S.ph = "done"; S.res = correct ? (S.hint ? "assisted" : "correct") : "wrong";
+  S.combo = S.res === "correct" ? (S.combo || 0) + 1 : 0;
   S.ans = ansText;
   if (!correct && Q.kind === "mc" && Q.omix && Q.omix[oi]){ S.pickMix = Q.omix[oi]; S.reason = "被相似的知識搞混"; }
-  sfx(correct ? "correct" : "wrong"); renderDlg();
+  sfx(S.combo >= 3 ? "combo" : correct ? "correct" : "wrong"); buzz(correct ? 15 : [30, 40, 30]); renderDlg();
 }
 function memRate(self){
   var S = dlgState, Q = S.q, now = today(), kid = Q.kid, m = st.mem, it = m.items[kid]; if (!it) return;

@@ -270,12 +270,32 @@ function stats(){
   /* 2.0：公司訓練紀錄標了任務、而且那個任務的知識驗收已通過（有課程的要過小測驗＋自己的話解釋），那天也算打卡。不加 XP */
   if (typeof fq2CheckinDates === "function") Object.keys(fq2CheckinDates(st, {hasQuiz:function(id){ return !!LESSONS[id]; }})).forEach(function(d){ dates[d] = 1; });
   var t = today();
-  var streak = 0, cur = dates[t] ? t : shift(t, -1);
-  while (dates[cur]) { streak++; cur = shift(cur, -1); }
+  /* 休息日保護：時間設定是「不學習」的日子（假日自由、單日設 0 分鐘）沒學不算斷，只是不加天數。 */
+  var rest = streakRestFn();
+  var streak = 0, cur = dates[t] ? t : shift(t, -1), restDays = 0;
+  for (var guard = 0; guard < 4000; guard++){
+    if (dates[cur]) streak++;
+    else if (rest(cur) && hasEarlier(dates, cur)) restDays++;
+    else break;
+    cur = shift(cur, -1);
+  }
   var best = 0, sorted = Object.keys(dates).sort(), run = 0, prev = null;
-  sorted.forEach(function(d){ run = (prev && shift(prev,1) === d) ? run+1 : 1; if (run > best) best = run; prev = d; });
+  sorted.forEach(function(d){ run = (prev && bridged(prev, d, rest)) ? run+1 : 1; if (run > best) best = run; prev = d; });
   return {xp:xp, chestCount:chestCount, questCount:questCount, quizCount:quizCount, cardCount:cardCount, miniCount:miniCount, streak:streak, bestStreak:best, todayActive:!!dates[t], todayMini:!!st.mini[t],
     reviewDays:reviewDays, reviewCount:reviewCount, trialCount:trialCount, dates:dates};
+}
+/* 休息日：用目前的時間設定判斷（沒有排程模組時，例如舊版測試環境，就沒有休息日）。 */
+function streakRestFn(){
+  if (typeof fq2DayBudget !== "function" || typeof st === "undefined" || !st || !st.daily) return function(){ return false; };
+  var memo = {};
+  return function(d){ if (!(d in memo)) { try { memo[d] = fq2DayBudget(st, d).min === 0; } catch(e){ memo[d] = false; } } return memo[d]; };
+}
+function hasEarlier(dates, d){ return Object.keys(dates).some(function(x){ return x < d; }); }
+/* prev 和 d 之間只隔著休息日，就算連續 */
+function bridged(prev, d, rest){
+  var c = shift(prev, 1);
+  for (var i = 0; i < 14 && c < d; i++){ if (!rest(c)) return false; c = shift(c, 1); }
+  return c === d;
 }
 /* 跳關小測驗解鎖到的最遠區域（沒有跳關就是 -1） */
 function skipIdx(){

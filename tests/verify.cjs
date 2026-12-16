@@ -253,6 +253,12 @@ const OLD_SAVE = fs.existsSync(path.join(__dirname, "old-save.json")) ? fs.readF
       if (!(r.minKid >= 47 && Math.abs(r.h - r.h0 - 47) < 1 && r.sideKid >= 47)) safe.push(w + "px " + JSON.stringify(r));
     }
     report(!safe.length, "iPhone 狀態列（safe-area 47px）：頂端列和側欄會讓出這段高度，內容不被時間和訊號蓋住；沒有狀態列時高度不變" + (safe.length ? "：" + safe.join("、") : ""));
+    {
+      const sp = await browser.newPage({viewport:{width:390,height:844},serviceWorkers:"block"});
+      await sp.goto(url);
+      (await sp.evaluate(require("./streak.cjs"))).forEach(([ok,msg]) => report(ok, "連續天數 · " + msg));
+      await sp.close();
+    }
     for (const motion of ["no-preference", "reduce"]){
       const practice = await browser.newPage({viewport:{width:390,height:844},reducedMotion:motion,serviceWorkers:"block"});
       await practice.goto(url);

@@ -6,6 +6,7 @@ var clearTimer = null;
 function showClear(idx){
   var sg = STAGES[idx], next = STAGES[idx+1];
   var box = document.getElementById("clear-box");
+  box.classList.remove("streak-box");
   box.innerHTML = bitArt("cheer", "clear-art")+
     '<h2 class="clear-h" id="clear-title">階段挑戰通過！</h2>'+
     '<p>完成「'+esc(sg.boss.t)+'」，獲得稱號「'+esc(REGIONS[idx].title)+'」</p>'+
@@ -15,8 +16,58 @@ function showClear(idx){
   var b = box.querySelector("button"); if (b) b.focus();
   clearTimeout(clearTimer); clearTimer = setTimeout(hideClear, 5000);
 }
-function hideClear(){ clearTimeout(clearTimer); document.getElementById("clear").hidden = true; }
+function hideClear(){
+  clearTimeout(clearTimer); document.getElementById("clear").hidden = true;
+  /* 連續天數畫面關掉後，焦點回到打開前的位置 */
+  var back = streakOpener; streakOpener = null;
+  if (back && back !== document.body && document.body.contains(back) && back.focus) back.focus({preventScroll:true});
+  else if (back && document.activeElement && document.activeElement.closest && document.activeElement.closest("#clear")) document.activeElement.blur();
+  if (pendingStreak) setTimeout(maybeShowStreak, 300);
+}
 
+/* 最近 7 天：有學打勾，時間設定成「不學習」又沒學的日子標「休」（不會中斷連續天數） */
+function streakWeekHTML(s){
+  var wd = ["日", "一", "二", "三", "四", "五", "六"], t = today(), rest = streakRestFn();
+  var html = '<ol class="week" aria-label="最近 7 天打卡">';
+  for (var k = 6; k >= 0; k--){
+    var d = shift(t, -k), on = !!(s.dates && s.dates[d]), off = !on && d !== t && rest(d), p = d.split("-");
+    var w = wd[new Date(+p[0], +p[1] - 1, +p[2]).getDay()];
+    html += '<li class="day' + (on ? " done" : off ? " rest" : "") + (d === t ? " today" : "") + '"><span>' + w + '</span><b>' + (on ? ICON.check : off ? "休" : d === t ? "·" : "") + '</b><span class="visually-hidden">' + esc(md(d)) + (on ? " 已打卡" : off ? " 休息日" : " 沒有打卡") + '</span></li>';
+  }
+  return html + '</ol>';
+}
+
+/* 每天第一次打卡：等課程、程式實作這些視窗都關掉，再整頁顯示「連續 N 天」，要按「繼續」才關。 */
+var pendingStreak = false, streakTimer = null, streakOpener = null;
+function queueStreak(){ pendingStreak = true; setTimeout(maybeShowStreak, 450); }
+function maybeShowStreak(){
+  if (!pendingStreak) return;
+  if (topOverlay()){ clearTimeout(streakTimer); streakTimer = setTimeout(maybeShowStreak, 800); return; }   // 視窗還開著：過一下再看
+  pendingStreak = false;
+  var s = stats();
+  if (s.todayActive) showStreak(s);   // 等待期間取消了完成（或換了存檔）就不顯示
+}
+function streakMilestone(n){
+  return n >= 100 ? "100 天！你已經把寫程式變成習慣了。" : n >= 30 ? "連續一個月！穩穩地往前走。" : n >= 7 ? "連續一週！最難的開頭已經過了。" :
+    n === 1 ? "今天開始一段新的連續紀錄。明天再來一次就是 2 天。" : "明天再學一點，就能延續下去。";
+}
+function showStreak(s){
+  var box = document.getElementById("clear-box");
+  box.innerHTML = '<div class="streak-hero" aria-hidden="true">' + ICON.flame + '</div>' +
+    '<p class="streak-num">' + s.streak + '</p>' +
+    '<h2 class="clear-h streak-h" id="clear-title">連續 ' + s.streak + ' 天！</h2>' +
+    '<p>' + esc(streakMilestone(s.streak)) + '</p>' + streakWeekHTML(s) +
+    '<button class="btn" data-act="clear-close">繼續</button>';
+  box.classList.add("streak-box");
+  streakOpener = document.activeElement || document.body;
+  document.getElementById("clear").hidden = false;
+  sfx("quest"); buzz([20, 40, 30]);
+  var b = box.querySelector("button"); if (b) b.focus();
+  clearTimeout(clearTimer);
+}
+
+/* 連對 2 題以上才顯示 */
+function comboChip(n){ return n >= 2 ? '<span class="combo-chip">' + ICON.flame + '連對 ' + n + ' 題</span>' : ""; }
 /* ---------- Rendering ---------- */
 function esc(s){ return String(s).replace(/[&<>"']/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]; }); }
 /* 2.0 用詞：課程與任務內容裡的舊名稱，顯示時換成新名稱（內容資料本身不改，避免動到驗收與存檔比對） */
@@ -46,6 +97,7 @@ function render(){
   var s = stats();
   renderHUD(s); renderNav(s); renderWorld(s); renderAdventure(); renderCodex(s); renderBadges(s); renderGrowth(s); renderReset(); renderCompany(); renderCpList(); renderMemory(); renderGptCard(); renderSchedule(); renderBudgetSet(); renderBackup(); renderCloudCard(); renderCoachCard();
   refreshLesson(); renderDlg(); renderWorkResult(); renderMusicUI();
+  if (pendingStreak) setTimeout(maybeShowStreak, 450);
 }
 
 /* ---------- V2.1 圖示（線條 SVG）與插圖 ---------- */
@@ -390,15 +442,10 @@ function renderWorld(s){
   document.getElementById("budget-pill").innerHTML = '<button class="pilltime" data-act="budget-jump" aria-label="今天可用時間 ' + b.min + ' 分鐘，調整">' + ICON.clock + '<span>' + b.min + ' 分鐘</span></button>';
 
   /* 連續學習 */
-  var wd = ["日", "一", "二", "三", "四", "五", "六"], t = today(), days = [];
-  for (var k = 6; k >= 0; k--) days.push(shift(t, -k));
   document.getElementById("streak-card").innerHTML =
     '<div class="between"><h3>連續學習</h3><span class="streakstat">' + art("streak.png", "", "streak-art") + s.streak + ' 天</span></div>' +
-    '<ol class="week" aria-label="最近 7 天打卡">' + days.map(function(d){
-      var on = !!(s.dates && s.dates[d]), p = d.split("-"), w = wd[new Date(+p[0], +p[1] - 1, +p[2]).getDay()];
-      return '<li class="day' + (on ? " done" : "") + (d === t ? " today" : "") + '"><span>' + w + '</span><b>' + (on ? ICON.check : d === t ? "·" : "") + '</b><span class="visually-hidden">' + esc(md(d)) + (on ? " 已打卡" : " 沒有打卡") + '</span></li>';
-    }).join("") + '</ol>' +
-    '<p class="small">完成一個有效學習單元，就算今天打卡（迷你任務也算）。最長紀錄 ' + s.bestStreak + ' 天。</p>';
+    streakWeekHTML(s) +
+    '<p class="small">完成一個有效學習單元，就算今天打卡（迷你任務也算）。時間設定成「不學習」的日子不會中斷。最長紀錄 ' + s.bestStreak + ' 天。</p>';
 
   /* 頂端的提醒：最近的公司驗收（14 天內）和有時程風險的階段能力驗收；沒有要注意的就不出現 */
   document.getElementById("today-alert").innerHTML = todayAlertHTML();

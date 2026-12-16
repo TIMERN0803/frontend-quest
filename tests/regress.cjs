@@ -1,7 +1,7 @@
 /* 2.0 Gate 5 上線前回歸：node tests/regress.cjs
    [R1] 同步（模擬雲端，不碰正式 Firebase）：兩台裝置、離線→重連、沒有權限、雲端連不上、未來版本的存檔
    [R2] 新舊版本同時在線＋rollback 演練：用 git 取出 Gate 3 的版本（ROLLBACK_REF，預設 33c86c0）當「舊版」
-   [R3] 無障礙自動檢查（axe-core，WCAG 2.1 A/AA）：五個入口、設定、對話框、專注頁，1440 與 390 寬度
+   [R3] 無障礙自動檢查（axe-core，WCAG 2.1 A/AA）：五個入口、設定、對話框、專注頁、連續天數畫面，1440 與 390 寬度
    [R4] 鍵盤：Tab 順序、焦點可見、Enter／Space、對話框焦點留在裡面、Escape 關閉後回到原本的按鈕
    [R6] 連點「完成任務」、連續重新整理，不重複計入 XP、打卡（D06）
    需要：Playwright（和 verify.cjs 一樣）；axe-core 用 `cd tests && npm install` 安裝，沒裝時 [R3] 標「未執行」。
@@ -189,13 +189,15 @@ const wait = (ms) => new Promise(r => setTimeout(r, ms));
   else {
     const screens = [["今天", "setView('world')"], ["地圖與節點路徑", "setView('adventure')"], ["時程・本週", "setView('plan')"], ["時程・行事曆", "setView('calendar')"], ["時程・驗收", "setView('company')"], ["知識庫", "setView('codex')"], ["錯題練習與筆記", "setView('memory')"], ["我的（成長、統計）", "setView('badges')"], ["設定", "setView('menu')"],
       ["任務說明對話框", "setView('adventure'); document.querySelector('#path .node[aria-current=step]').click()"], ["階段挑戰對話框", "closeDlg(); openBoss(0)"],
-      ["課程專注頁", "closeDlg(); openLesson('c2')"], ["今日學習專注頁", "closeLesson(); setView('world'); document.querySelector('[data-act=flow-today]').click()"], ["程式實作專注頁", "if (lessonOpen) closeLesson(); if (flowOpen) closeFlow(); openWork('c2')"]];
+      ["課程專注頁", "closeDlg(); openLesson('c2')"], ["今日學習專注頁", "closeLesson(); setView('world'); document.querySelector('[data-act=flow-today]').click()"], ["程式實作專注頁", "if (lessonOpen) closeLesson(); if (flowOpen) closeFlow(); openWork('c2')"],
+      ["連續天數畫面", "if (workOpen) closeWork(); showStreak(stats())"]];
     for (const scheme of ["light", "dark"]) for (const w of [1440, 390]){
       const D = await device(url, SEED, "axe" + w + scheme);
       await D.p.emulateMedia({colorScheme:scheme});
       await D.p.waitForFunction(s => document.documentElement.dataset.theme === s, scheme);
       await D.p.setViewportSize({width:w, height:w < 600 ? 844 : 900});
       await D.p.evaluate(() => { const b = stats(); ["d1", "d2", "c1"].forEach(id => { st.done[id] = today(); st.quiz[id] = today(); }); commit(b); });
+      await D.p.waitForTimeout(700); await D.p.evaluate(() => hideClear());   // 今天第一次打卡會跳出連續天數畫面，像使用者一樣按掉
       await D.p.addScriptTag({content:AXE});
       const bad = [];
       for (const [n, js] of screens){
@@ -212,7 +214,8 @@ const wait = (ms) => new Promise(r => setTimeout(r, ms));
   /* ---------- [R4] 鍵盤 ---------- */
   console.log("\n[R4] 鍵盤操作與焦點");
   const K = await device(url, SEED, "鍵盤"), kp = K.p;
-  await kp.evaluate(() => { const b = stats(); ["d1", "d2"].forEach(id => { st.done[id] = today(); st.quiz[id] = today(); }); commit(b); });
+  // 這裡測的是剛打開網頁時的 Tab 順序，先取消「今天第一次打卡」的連續天數畫面（畫面本身在 [R3] 和 verify.cjs 檢查）
+  await kp.evaluate(() => { const b = stats(); ["d1", "d2"].forEach(id => { st.done[id] = today(); st.quiz[id] = today(); }); commit(b); pendingStreak = false; });
   const act = () => kp.evaluate(() => { const a = document.activeElement, cs = getComputedStyle(a); return {tag:a.tagName, txt:(a.getAttribute("aria-label") || a.textContent || "").trim(), id:a.id, ring:(cs.outlineStyle !== "none" && parseFloat(cs.outlineWidth) > 0) || cs.boxShadow !== "none", inDlg:!!a.closest("#dlg"), q:a.getAttribute("data-q")}; });
   const seq = [];
   for (let i = 0; i < 9; i++){ await kp.keyboard.press("Tab"); seq.push(await act()); }

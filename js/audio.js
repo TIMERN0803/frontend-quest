@@ -2,26 +2,44 @@
 "use strict";
 
 /* ---------- 8-bit sound (off by default) ---------- */
-var soundOn = false, actx = null;
-try { soundOn = localStorage.getItem("frontend-quest-sound") === "on"; } catch(e){}
+/* 音效：沒設定過的人（soundAsked 為 false）第一次答題時問一次要不要開。震動跟著音效開關。 */
+var soundOn = false, soundAsked = false, actx = null;
+try { var sv = localStorage.getItem("frontend-quest-sound"); soundOn = sv === "on"; soundAsked = sv === "on" || sv === "off"; } catch(e){}
+function setSound(on){
+  soundOn = !!on; soundAsked = true;
+  try { localStorage.setItem("frontend-quest-sound", soundOn ? "on" : "off"); } catch(err){}
+  renderSoundBtn();
+}
+function soundAskHTML(){
+  if (soundAsked) return "";
+  return '<span class="sound-ask">要開啟答題音效和震動嗎？<button class="btn ghost small" data-act="sound-set" data-v="on">開啟</button><button class="btn ghost small" data-act="sound-set" data-v="off">先不用</button></span>';
+}
+/* 答題回饋用柔和的三角波；任務、寶箱、通關保留 8-bit 方波 */
+var SFX = {quest:[523,659,784], correct:[660,880], combo:[660,880,1175], wrong:[247,196], boss:[523,659,784,1047,784,1047], mini:[440,660], open:[392]};
+var SFX_SOFT = {correct:1, combo:1, wrong:1};
 function sfx(kind){
   if (!soundOn) return;
-  var seq = {quest:[523,659,784], correct:[660,880], wrong:[220,165], boss:[523,659,784,1047,784,1047], mini:[440,660], open:[392]}[kind];
+  var seq = SFX[kind];
   if (!seq) return;
   try {
     actx = actx || new (window.AudioContext || window.webkitAudioContext)();
-    var t = actx.currentTime;
+    var t = actx.currentTime, soft = SFX_SOFT[kind], step = soft ? 0.09 : 0.085, len = soft ? 0.22 : 0.12, vol = soft ? 0.12 : 0.05;
     seq.forEach(function(f, i){
       var o = actx.createOscillator(), gn = actx.createGain();
-      o.type = "square"; o.frequency.value = f;
-      gn.gain.setValueAtTime(0.05, t+i*0.085); gn.gain.exponentialRampToValueAtTime(0.0008, t+i*0.085+0.12);
-      o.connect(gn); gn.connect(actx.destination); o.start(t+i*0.085); o.stop(t+i*0.085+0.13);
+      o.type = soft ? "triangle" : "square"; o.frequency.value = f;
+      gn.gain.setValueAtTime(vol, t+i*step); gn.gain.exponentialRampToValueAtTime(0.0008, t+i*step+len);
+      o.connect(gn); gn.connect(actx.destination); o.start(t+i*step); o.stop(t+i*step+len+0.01);
     });
   } catch(e){}
 }
+/* 震動：Android 的瀏覽器支援；iPhone 的網頁不支援，會直接略過 */
+function buzz(pattern){
+  if (!soundOn || !navigator.vibrate) return;
+  try { navigator.vibrate(pattern); } catch(e){}
+}
 function renderSoundBtn(){
   var b = document.getElementById("sound-btn");
-  b.textContent = soundOn ? "音效：開" : "音效：關";
+  b.textContent = soundOn ? "音效與震動：開" : "音效與震動：關";
   b.setAttribute("aria-pressed", String(soundOn));
 }
 

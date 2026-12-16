@@ -1730,3 +1730,19 @@ button:is(.linkbtn,.btn.ghost):active:not(:disabled){background:var(--brand-ligh
   @keyframes bit-ponder{0%{transform:rotate(30deg)}46%,80%{transform:rotate(-79deg)}}
   @keyframes bit-yes{25%{transform:scale(1.06,.85)}55%{transform:translateY(-9px) rotate(6deg)}82%{transform:scale(1.04,.94)}}
 }
+
+/* ---------- 連續天數：休息日、每天第一次打卡畫面、連對、音效詢問 ---------- */
+.day.rest b{background:var(--night-soft,#E8F4FC);color:var(--night-secondary,#2C79B5);font-size:12px;font-weight:800}
+.clear-box.streak-box{gap:8px;padding:28px 22px 22px;width:min(380px,100%)}
+.streak-hero .flame{width:88px;height:88px}
+.streak-num{margin:-6px 0 0;font-size:56px;line-height:1;font-weight:900;color:var(--night-warning,#E07A00)}
+.streak-h{color:var(--ink)}
+.streak-box .week{width:100%;margin:6px 0 10px}
+.streak-box .btn{width:100%;min-height:48px}
+@media (prefers-reduced-motion: no-preference){
+  .streak-box .streak-hero{animation:reward-pop .5s ease-out}
+  .streak-box .day.today.done b{animation:reward-pop .45s .25s ease-out both}
+}
+.combo-chip{display:inline-flex;align-items:center;gap:3px;margin-right:6px;padding:2px 9px 2px 5px;border-radius:999px;background:var(--night-warning-bg,#FFF1DD);color:var(--night-warning,#B35A00);font-size:13px;font-weight:800;vertical-align:middle}
+.combo-chip .flame{width:16px;height:16px}
+.sound-ask{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin-top:10px;padding-top:10px;border-top:1px solid currentColor;border-top-color:color-mix(in srgb,currentColor 25%,transparent);color:var(--ink);font-weight:600;font-size:14px}
