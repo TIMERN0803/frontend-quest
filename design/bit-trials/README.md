@@ -14,3 +14,6 @@
 
 ## 第二版：Shape language
 參考 Duolingo 官方文章 https://blog.duolingo.com/shape-language-duolingos-art-style/ 與角色指南。統一圓角身體、雲帽與四肢粗細，利用視線、姿勢不對稱、負空間與表情差異區分三種動作。Cheer 閉眼大笑；Think 以扶下巴、向上看和微笑表達好奇。保留 Bit 原創紫色方塊造型。靜態 PNG 另於對話交付；尚未整合現行 CSS 動畫（cheer 的空 look 與直接星形需轉換）。
+
+## V3：四肢比例
+維持 V2 身體、雲帽、五官與色彩；手臂 16→19 SVG units，腳 19→21，縮短手臂伸展與 Think 彎曲路徑，腳端向外微展，三張統一。已檢視靜態淺／深背景、48px 與剪影；未驗證 runtime CSS 動畫。仍為審查用試稿，不修改快取與正式資源。
