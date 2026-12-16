@@ -1,0 +1,45 @@
+"use strict";
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const vm = require("node:vm");
+const zlib = require("node:zlib");
+const root = path.join(__dirname, "..");
+const read = f => fs.readFileSync(path.join(root, f), "utf8");
+const source = read("js/bit.js"), sw = read("sw.js"), ui = read("js/ui.js"), html = read("index.html");
+const moods = ["welcome","coding","explore","yes","think","cheer","rest","streak"];
+const classes = ["bit-jump","bit-body","bit-arm-l","bit-arm-r","bit-foot-l","bit-foot-r","bit-hat","bit-face","bit-look","bit-grin","bit-mouth","bit-shadow","bit-stars"];
+const forbidden = /<(?:linearGradient|radialGradient|filter|mask)\b/i;
+const make = reduced => {const ctx=vm.createContext({matchMedia:()=>({matches:reduced})});vm.runInContext(source,ctx);return ctx;};
+const live = make(false), quiet = make(true);
+for(const m of moods){
+  const svg=live.bitArt(m,"probe"), still=quiet.bitArt(m,"probe");
+  assert.match(svg, /viewBox="0 0 180 150"/);
+  assert.ok(!forbidden.test(svg),m+" effects");
+  for(const c of classes)assert.ok(svg.includes('class="'+c+'"'),m+" "+c);
+  assert.equal((svg.match(/<g(?:\s|>)/g)||[]).length,(svg.match(/<\/g>/g)||[]).length,m+" balanced groups");
+  assert.ok(still.startsWith("<img ") && still.includes("img/"+quiet.BIT_PNG[m]),m+" reduced motion");
+  assert.ok(still.includes("alt=\"\"") && still.includes("aria-hidden=\"true\""));
+}
+const dims={
+  "hero.png":[360,300],"welcome.png":[360,300],"coding.png":[360,300],"explorer.png":[360,300],"yes.png":[360,300],"retry.png":[360,300],"celebrate.png":[360,300],"rest.png":[360,300],"streak.png":[360,300],
+  "flame.png":[192,192],"xp.png":[192,192],"chest.png":[192,176],"chest_open.png":[192,176],
+  "badge_star.png":[128,128],"badge_code.png":[128,128],"badge_check.png":[128,128]
+};
+for(let i=1;i<=7;i++)dims["world"+i+".png"]=[480,280];
+for(const [f,[w,h]] of Object.entries(dims)){
+  const png=fs.readFileSync(path.join(root,"img",f));
+  assert.equal(png.subarray(0,8).toString("hex"),"89504e470d0a1a0a",f+" signature");
+  assert.equal(png.readUInt32BE(16),w,f+" width");assert.equal(png.readUInt32BE(20),h,f+" height");
+  assert.equal(png[24],8,f+" bit depth");assert.equal(png[25],6,f+" RGBA");
+  let data=[];for(let p=8;p<png.length;){const n=png.readUInt32BE(p),t=png.toString("ascii",p+4,p+8);if(t==="IDAT")data.push(png.subarray(p+8,p+8+n));p+=12+n;}
+  const decoded=zlib.inflateSync(Buffer.concat(data));assert.equal(decoded.length,(w*4+1)*h,f+" decoded length");
+  assert.ok(sw.includes('"./img/'+f+'"'),f+" cache");
+}
+assert.ok(!/coding\.webp|explorer\.webp/.test(ui+sw));
+assert.ok(html.includes('href="css/bit.css"') && sw.includes('"./css/bit.css"'));
+assert.ok(ui.includes("dailyChestArt(ti.opened)") && ui.includes('bitArt("streak", "streak-bit")'));
+const svgs=fs.readdirSync(path.join(root,"design/bit-assets")).filter(n=>n.endsWith(".svg"));
+assert.equal(svgs.length,22);
+for(const f of svgs)assert.ok(!forbidden.test(read("design/bit-assets/"+f)),f);
+console.log("Bit: 8 SVG poses + 23 runtime PNG paths + 22 editable sources; static contract passed.");
