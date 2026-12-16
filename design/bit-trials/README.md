@@ -11,3 +11,6 @@
 - 7 張島嶼、3 張徽章皆需重新統一；導航 SVG 與字標不在本次範圍。
 - 色彩上限建議角色約 10 色，道具／島嶼另採語意色，不變更全站 CSS token；Zz 為休息圖唯一文字例外。
 - 批准後才進行其他圖、運動／減少動態分支與 runtime 驗證，並將當時 sw.js VERSION 增加 1。目前仍為 fq-v54，未改快取或任何 runtime。
+
+## 第二版：Shape language
+參考 Duolingo 官方文章 https://blog.duolingo.com/shape-language-duolingos-art-style/ 與角色指南。統一圓角身體、雲帽與四肢粗細，利用視線、姿勢不對稱、負空間與表情差異區分三種動作。Cheer 閉眼大笑；Think 以扶下巴、向上看和微笑表達好奇。保留 Bit 原創紫色方塊造型。靜態 PNG 另於對話交付；尚未整合現行 CSS 動畫（cheer 的空 look 與直接星形需轉換）。
