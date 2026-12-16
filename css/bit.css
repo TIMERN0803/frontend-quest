@@ -1,0 +1,55 @@
+/* Bit V5: scoped motion/layout overrides only. Brand tokens and buttons stay in style.css. */
+.bit.bit-flat :is(.bit-jump,.bit-body,.bit-arm-l,.bit-arm-r,.bit-foot-l,.bit-foot-r,.bit-hat,.bit-face,.bit-look,.bit-grin,.bit-mouth,.bit-shadow){transform:none;animation:none}
+.bit.bit-flat :is(.bit-stars,.bit-grin){display:inline}
+.bit.bit-flat .bit-look{opacity:1}
+.bit.bit-flat .bit-jump{transform-origin:90px 137px}
+.bit.bit-flat .bit-shadow{transform-origin:90px 137px}
+.bit.bit-flat .bit-arm-l{transform-origin:47px 83px}
+.bit.bit-flat .bit-arm-r{transform-origin:134px 83px}
+.bit.bit-flat.bit-think .bit-arm-r{transform-origin:136px 91px}
+.bit.bit-flat .bit-foot-l{transform-origin:68px 115px}
+.bit.bit-flat .bit-foot-r{transform-origin:111px 115px}
+.bit.bit-flat .bit-hat{transform-origin:90px 41px}
+.bit.bit-flat .bit-face{transform-origin:90px 85px}
+.bit.bit-flat .bit-look{transform-origin:90px 76px}
+.bit.bit-flat .bit-mouth{transform-origin:90px 99px}
+.bit.bit-flat .bit-map{animation:none}
+.bit.bit-flat .bit-stars > *{transform-box:fill-box;transform-origin:center}
+.bit-static{object-fit:contain}
+#npc .heroart.bit-coding,#npc .heroart[src$="coding.png"],.trail-bit{filter:none}
+#npc .heroart[src$="coding.png"]{align-self:center;padding:10px 10px 8px 0;max-height:178px}
+@media(max-width:600px){#npc .heroart[src$="coding.png"]{max-height:154px;padding:4px 5px 6px 0}}
+.streakstat .flame{filter:none}
+.streakstat.off .flame{filter:grayscale(1)}
+.streak-celebration{display:flex;align-items:center;gap:6px}
+#streak-card .streak-bit{width:64px;height:54px;object-fit:contain;flex:none}
+.ico.flame,.ico.xp-icon{object-fit:contain}
+@media(prefers-reduced-motion:no-preference){
+  .bit.bit-flat.bit-welcome .bit-arm-r{animation:bit-v5-wave 1.05s ease-in-out both}
+  .bit.bit-flat.bit-think .bit-jump{animation:bit-v5-ponder .78s ease-out both}
+  .bit.bit-flat.bit-think .bit-arm-r{animation:bit-v5-hand .78s ease-out both}
+  .bit.bit-flat.bit-yes .bit-jump{animation:bit-v5-nod .65s ease-in-out both}
+  .bit.bit-flat.bit-cheer .bit-jump{animation:bit-v5-hop 1.15s ease-in-out both}
+  .bit.bit-flat.bit-cheer .bit-shadow{animation:bit-v5-shadow 1.15s ease-in-out both}
+  .bit.bit-flat.bit-cheer .bit-arm-l,.bit.bit-flat.bit-cheer .bit-arm-r{animation:bit-v5-cheer-arms 1.15s ease-in-out both}
+  .bit.bit-flat.bit-cheer .bit-hat{animation:bit-v5-hat 1.15s ease-in-out both}
+  .bit.bit-flat:is(.bit-yes,.bit-cheer) .bit-stars > *{animation:bit-v5-star .7s ease-out both}
+  .bit.bit-flat.bit-cheer .bit-stars > :nth-child(2){animation-delay:.1s}
+  .bit.bit-flat.bit-cheer .bit-stars > :nth-child(3){animation-delay:.2s}
+  .bit.bit-flat.bit-coding .bit-arm-l,.bit.bit-flat.bit-coding .bit-arm-r{animation:bit-v5-type .3s ease-in-out 4}
+  .bit.bit-flat.bit-coding .bit-arm-r{animation-delay:.15s}
+  .bit.bit-flat.bit-explore .bit-look{animation:bit-v5-scan .9s ease-in-out both}
+  .bit.bit-flat.bit-streak .bit-flame{animation:bit-v5-flame .85s ease-in-out both}
+  @keyframes bit-v5-wave{0%,100%{transform:none}25%,65%{transform:rotate(-12deg)}45%,85%{transform:rotate(13deg)}}
+  @keyframes bit-v5-ponder{0%{transform:rotate(-5deg)}55%{transform:rotate(3deg)}100%{transform:none}}
+  @keyframes bit-v5-hand{0%{transform:rotate(9deg)}60%{transform:rotate(-3deg)}100%{transform:none}}
+  @keyframes bit-v5-nod{0%,100%{transform:none}35%{transform:translateY(3px) scale(1.02,.96)}65%{transform:translateY(-4px)}}
+  @keyframes bit-v5-hop{0%,100%{transform:none}18%{transform:scale(1.045,.93)}42%{transform:translateY(-13px) scale(.98,1.02)}70%{transform:translateY(-2px) scale(1.02,.98)}85%{transform:translateY(-4px)}}
+  @keyframes bit-v5-shadow{0%,100%{transform:none}42%{transform:scaleX(.68);opacity:.20}}
+  @keyframes bit-v5-cheer-arms{0%,100%{transform:none}40%{transform:rotate(5deg)}70%{transform:rotate(-4deg)}}
+  @keyframes bit-v5-hat{0%,100%{transform:none}42%{transform:translateY(-4px)}65%{transform:translateY(2px)}}
+  @keyframes bit-v5-star{0%{opacity:0;transform:scale(.4)}55%{opacity:1;transform:scale(1.15)}100%{opacity:1;transform:none}}
+  @keyframes bit-v5-type{0%,100%{transform:none}50%{transform:translateY(-2px)}}
+  @keyframes bit-v5-scan{0%,100%{transform:none}50%{transform:translateX(-3px)}}
+  @keyframes bit-v5-flame{0%,100%{opacity:1}50%{opacity:.82}}
+}
