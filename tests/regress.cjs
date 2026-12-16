@@ -190,8 +190,10 @@ const wait = (ms) => new Promise(r => setTimeout(r, ms));
     const screens = [["今天", "setView('world')"], ["地圖與節點路徑", "setView('adventure')"], ["時程・本週", "setView('plan')"], ["時程・行事曆", "setView('calendar')"], ["時程・驗收", "setView('company')"], ["知識庫", "setView('codex')"], ["錯題練習與筆記", "setView('memory')"], ["我的（成長、統計）", "setView('badges')"], ["設定", "setView('menu')"],
       ["任務說明對話框", "setView('adventure'); document.querySelector('#path .node[aria-current=step]').click()"], ["階段挑戰對話框", "closeDlg(); openBoss(0)"],
       ["課程專注頁", "closeDlg(); openLesson('c2')"], ["今日學習專注頁", "closeLesson(); setView('world'); document.querySelector('[data-act=flow-today]').click()"], ["程式實作專注頁", "if (lessonOpen) closeLesson(); if (flowOpen) closeFlow(); openWork('c2')"]];
-    for (const w of [1440, 390]){
-      const D = await device(url, SEED, "axe" + w);
+    for (const scheme of ["light", "dark"]) for (const w of [1440, 390]){
+      const D = await device(url, SEED, "axe" + w + scheme);
+      await D.p.emulateMedia({colorScheme:scheme});
+      await D.p.waitForFunction(s => document.documentElement.dataset.theme === s, scheme);
       await D.p.setViewportSize({width:w, height:w < 600 ? 844 : 900});
       await D.p.evaluate(() => { const b = stats(); ["d1", "d2", "c1"].forEach(id => { st.done[id] = today(); st.quiz[id] = today(); }); commit(b); });
       await D.p.addScriptTag({content:AXE});
@@ -202,7 +204,7 @@ const wait = (ms) => new Promise(r => setTimeout(r, ms));
         const v = await D.p.evaluate(async () => (await axe.run(document, {runOnly:{type:"tag", values:["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]}})).violations.map(x => x.id + "×" + x.nodes.length + "（" + x.nodes.slice(0, 2).map(n => n.target.join(" ") + " " + ((n.any[0] || {}).message || "")).join("；") + "）"));
         if (v.length) bad.push(n + "：" + v.join("、"));
       }
-      report(!bad.length, w + "px：" + screens.length + " 個畫面沒有 WCAG 2.1 A／AA 違規（對比、標籤、aria、可捲動區域可用鍵盤）" + (bad.length ? "\n         " + bad.join("\n         ") : ""));
+      report(!bad.length, scheme + " " + w + "px：" + screens.length + " 個畫面沒有 WCAG 2.1 A／AA 違規（對比、標籤、aria、可捲動區域可用鍵盤）" + (bad.length ? "\n         " + bad.join("\n         ") : ""));
       await D.ctx.close();
     }
   }
