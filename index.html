@@ -40,17 +40,21 @@
   <main class="main" id="main" tabindex="-1">
     <section class="view" id="view-world" aria-labelledby="world-h">
       <div class="heading"><div><span class="eyebrow" id="world-date">今天</span><h1 id="world-h">今日學習</h1></div><span id="budget-pill"></span></div>
+      <!-- 首頁分三層：主角（推薦學習）→ 每天看（每日任務、連續學習）→ 需要時再看（驗收提醒、今日清單） -->
       <div class="cols">
         <div class="stack learn-main">
           <div class="hero" id="npc"></div>
-          <div id="today-alert"></div>
-          <div class="card" id="gptplan"></div>
         </div>
         <div class="rightcol stack">
-          <div class="card" id="streak-card"></div>
           <div class="card" id="daily"></div>
+          <div class="card" id="streak-card"></div>
         </div>
       </div>
+      <section class="today-more stack" aria-labelledby="today-more-h">
+        <h2 class="tier-h" id="today-more-h">其他・需要時再看</h2>
+        <div id="today-alert"></div>
+        <div class="card" id="gptplan"></div>
+      </section>
     </section>
 
     <section class="view" id="view-map" hidden aria-labelledby="map-h">

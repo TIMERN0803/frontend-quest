@@ -425,7 +425,7 @@ function renderWorld(s){
     sub += (sub ? "　" : "") + (est ? "約 " + est + " 分鐘" : "");
     if (phase) eyebrow += "　" + phase;
   }
-  if (!nid && !allCleared && stageState(ci) === "open") side += '<button class="btn ghost sm" data-act="bossdlg" data-s="' + ci + '">階段挑戰：' + esc(STAGES[ci].boss.t) + '</button>';
+  if (!nid && !allCleared && stageState(ci) === "open") side += '<button class="btn ghost sm" data-act="bossdlg" data-s="' + ci + '">' + ICON.star + '階段挑戰：' + esc(STAGES[ci].boss.t) + '</button>';
   if (id) side += '<button class="btn action-outline sm" data-act="quest" data-q="' + id + '">' + ICON.book + '任務說明</button>';
   side += '<button class="btn action-outline sm" data-act="flow-cps">' + ICON.flag + '階段能力驗收</button>';
   if (!s.todayActive && !allCleared) side += '<button class="btn action-outline sm" data-act="mini" title="打開昨天的程式碼，改一個字">' + ICON.bolt + '迷你任務<span class="mini-points">+' + MINI_XP + ' XP</span></button>';
@@ -460,7 +460,8 @@ function renderWorld(s){
     '<h3>每日任務</h3>' +
     '<ul class="daily">' + ti.objs.map(function(o, i){
       var achieved = o.ok && prevGoals[i] && (!prevGoals[i].classList.contains("ok") || prevGoals[i].classList.contains("pending-goal"));
-      return '<li class="' + (achieved ? "ok pending-goal" : o.ok ? "ok" : "") + '"><span class="box" aria-hidden="true">' + (o.ok ? ICON.check : "") + '</span><span class="txt">' + esc(o.t) + (o.ok ? '<span class="visually-hidden">（已完成）</span>' : "") + '</span><span class="prog">' + o.prog + '</span></li>';
+      var pp = o.prog.split("/"), pct = Math.round(100 * Math.min(1, (+pp[0] || 0) / (+pp[1] || 1)));
+      return '<li class="' + (achieved ? "ok pending-goal" : o.ok ? "ok" : "") + '"><span class="box" aria-hidden="true">' + (o.ok ? ICON.check : "") + '</span><span class="txt">' + esc(o.t) + (o.ok ? '<span class="visually-hidden">（已完成）</span>' : "") + '<span class="dbar" aria-hidden="true"><i style="width:' + pct + '%"></i></span></span><span class="prog">' + o.prog + '</span></li>';
     }).join("") + '</ul>' +
     '<div class="chest' + (ti.ready && !ti.opened ? " ready" : "") + (ti.opened ? " opened" : "") + '">' + dailyChestArt() + '<div class="ct">' +
       (ti.opened ? '<b>寶箱已打開</b><span class="hint">獲得 +' + CHEST_XP + ' XP。明天會有新的寶箱。</span>'

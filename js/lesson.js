@@ -122,7 +122,7 @@ function lessonHTML(id, direct){
     }).join("")+'</div></section>';
   var html =
     '<div class="lesson-bar"><span class="eyebrow">課程 · '+esc(typeof flowUnitName === "function" && flowUnitName(id) ? flowUnitName(id) : sg.name)+(q.day ? ' · '+q.day : "")+'</span>'+
-      '<button class="btn ghost" data-act="close-lesson" id="lesson-close">'+(direct ? "暫停" : "關閉")+'</button></div>'+
+      '<button class="btn ghost lesson-x" data-act="close-lesson" id="lesson-close" aria-label="'+(direct ? "暫停" : "關閉")+'"><span aria-hidden="true">✕</span><span class="lesson-x-t">'+(direct ? "暫停" : "關閉")+'</span></button></div>'+
     '<div class="lesson-links" role="group" aria-label="課程捷徑"><button data-act="lesson-jump" data-to="lesson-intro">觀念</button>' +
     (L.tr ? '<button data-act="lesson-jump" data-to="lesson-try">練習</button>' : '') +
     '<button data-act="lesson-jump" data-to="lesson-quiz">小測驗</button>' +
@@ -352,13 +352,29 @@ function showLessonPage(page, initial){
   panel.querySelector('[data-act="study-back"]').hidden = lessonPage === 0;
   var next = panel.querySelector('[data-act="study-next"]');
   next.disabled = quiz && !quizSession.ok[currentQuestion];
-  next.textContent = lessonPage === end ? (flowOpen ? "回到學習流程" : "結束本課") : quiz ? (next.disabled ? "請選擇答案" : currentQuestion + 1 < count ? "下一題" : "查看學習成果") :
+  dockFeedback(panel, quiz && !next.disabled ? currentQuestion : -1);
+  next.textContent = lessonPage === end ? (flowOpen ? "回到學習流程" : "結束本課") : quiz ? (next.disabled ? "請選擇答案" : currentQuestion + 1 < count ? "繼續" : "查看學習成果") :
     lessonPage + 1 < conceptCount ? "下一段" : lessonPage + 1 < quizPage ? "動手練習" : "開始小測驗";
   if (!initial && compactLesson.matches){
     document.getElementById("toast").classList.remove("show");
     panel.scrollTop = 0;
     meter.tabIndex = -1; meter.focus({preventScroll:true});
   }
+}
+/* 手機版答對時，把解說搬到畫面底部、和「繼續」按鈕放在一起（多鄰國的底部回饋列）。
+   換題或答錯時搬回題目下方；元素本身不重建，id 和朗讀（aria-live）都不變。 */
+function dockFeedback(panel, qi){
+  var dock = panel.querySelector(".study-dock"); if (!dock) return;
+  var held = dock.querySelector(".qfb");
+  if (held && (qi < 0 || held.id !== "qfb-" + qi)){
+    var home = document.getElementById("qh-" + held.id.slice(4));
+    if (home) home.parentNode.insertBefore(held, home);
+    held = null;
+  }
+  var fb = qi >= 0 && document.getElementById("qfb-" + qi);
+  var ok = !!(fb && fb.classList.contains("ok"));
+  if (ok && !held) dock.insertBefore(fb, dock.firstChild);
+  dock.classList.toggle("dock-ok", ok);
 }
 document.addEventListener("click", function(e){
   var btn = e.target.closest("#lesson-panel [data-act]");
@@ -381,6 +397,7 @@ compactLesson.addEventListener("change", function(){
   }
   else {
     var panel = document.getElementById("lesson-panel");
+    dockFeedback(panel, -1);   // 桌面版沒有底部列：解說搬回題目下方
     var target = panel.querySelector(".qitem:not(.page-away)");
     if (lessonPage >= quizPage && target) target.scrollIntoView({block:"start"});
     else (panel.querySelector("#lesson-try:not(.page-away),#lesson-copy > [data-page]:not(.page-away)") || panel).scrollIntoView({block:"start"});

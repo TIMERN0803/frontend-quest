@@ -1606,7 +1606,7 @@ button:is(.linkbtn,.btn.ghost):active:not(:disabled){background:var(--brand-ligh
   .reward-burst i:nth-child(even){animation-delay:.25s}
   .daily .achieved .box,.daily .achieved .prog{animation:reward-pop .4s}
   .daily .achieved path{animation:tick-in .32s .08s ease-out backwards}
-  #lesson-quiz .qfb.ok,#lesson-quiz .qfb.bad,#lesson-quiz .qhints .hintbox:last-child,.finish-list li{animation:bit-arrive .26s ease-out backwards}
+  #lesson-quiz .qfb.ok,#lesson-quiz .qfb.bad,.study-dock .qfb.ok,#lesson-quiz .qhints .hintbox:last-child,.finish-list li{animation:bit-arrive .26s ease-out backwards}
   .finish-list li:nth-child(2){animation-delay:.09s}
   .finish-list li:nth-child(3){animation-delay:.18s}
   @keyframes try-again{20%,60%{transform:translateX(-4px)}40%,80%{transform:translateX(4px)}}
@@ -1793,16 +1793,57 @@ button:is(.linkbtn,.btn.ghost):active:not(:disabled){background:var(--brand-ligh
 
 /* 次要按鈕：白底、灰框、底部灰邊、紫字（多鄰國的次要按鈕做法） */
 .btn:is(.secondary,.sky,.action-outline,.action-soft):where(:not(#npc .acts *)):not([aria-pressed=true]):not(:disabled),
-.btn.ghost:where(:not([aria-pressed=true],.seg *,.rp-times *,.editor-switch *,#npc .acts *)):not(:disabled){
+.btn.ghost:where(:not([aria-pressed=true],.hint-btn,.seg *,.rp-times *,.editor-switch *,#npc .acts *)):not(:disabled){
   background:var(--panel);color:var(--btn2-ink);border:2px solid var(--btn2-line);box-shadow:0 3px 0 var(--btn2-line);font-weight:800
 }
-.btn:is(.secondary,.sky,.action-outline,.action-soft,.ghost):not([aria-pressed=true]):active:not(:disabled){transform:translateY(2px);box-shadow:0 1px 0 var(--btn2-line)}
+.btn:is(.secondary,.sky,.action-outline,.action-soft,.ghost):not([aria-pressed=true],.hint-btn):active:not(:disabled){transform:translateY(2px);box-shadow:0 1px 0 var(--btn2-line)}
 .btn:is(.action-outline,.action-soft) .ico,.btn.action-outline .ico{color:var(--brand-deep)}
 :root[data-theme=dark] .btn:is(.action-outline,.action-soft) .ico{color:var(--brand-deep)}
 @media(hover:hover){
-  .btn:is(.secondary,.sky,.action-outline,.action-soft,.ghost):not([aria-pressed=true]):hover:not(:disabled){background:var(--panel-2);border-color:var(--btn2-line);color:var(--btn2-ink)}
+  .btn:is(.secondary,.sky,.action-outline,.action-soft,.ghost):not([aria-pressed=true],.hint-btn):hover:not(:disabled){background:var(--panel-2);border-color:var(--btn2-line);color:var(--btn2-ink)}
 }
 
 /* 文字連結：藍字、不加框 */
 .linkbtn:not([data-act=quest],[data-act=lesson]){color:var(--info);border-color:transparent;background:transparent;font-weight:800}
 @media(hover:hover){.linkbtn:not([data-act=quest],[data-act=lesson]):hover:not(:disabled){background:var(--info-soft);color:var(--info)}}
+
+/* ==========================================================================
+   首頁分三層：主角（推薦學習，最大）→ 每天看（每日任務、連續學習，中等卡片）→ 需要時再看（灰色小標、細框）
+   ========================================================================== */
+.today-more{margin-top:22px}
+.tier-h{margin:0;font-size:13px;font-weight:800;letter-spacing:.04em;color:var(--muted)}
+.today-more :is(.card,#today-alert>*){box-shadow:none}
+.today-more .card{border:1px solid var(--line)}
+/* 主卡下方的次要入口：改成一列一列的清單，不再是四個一樣重的按鈕 */
+#npc .acts{display:flex;flex-direction:column;gap:0;padding:4px 14px;container-type:normal}
+#npc .acts .btn,#npc .acts .btn.ghost,#npc .acts .btn.action-outline{
+  flex:none;width:100%;justify-content:flex-start;flex-direction:row;gap:10px;min-height:44px;padding:8px 2px;
+  background:transparent;border:0;border-radius:0;box-shadow:none;font-size:14px;font-weight:700;color:var(--ink);text-align:left
+}
+#npc .acts .btn + .btn{border-top:1px solid var(--line)}
+#npc .acts .btn::after{content:"";margin-left:auto;width:7px;height:7px;flex:none;border:solid var(--muted);border-width:2px 2px 0 0;transform:rotate(45deg)}
+#npc .acts .btn .ico{color:var(--brand-deep)}
+#npc .acts .btn:active:not(:disabled){transform:none;background:var(--panel-2)}
+@media(hover:hover){#npc .acts .btn:hover:not(:disabled){background:var(--panel-2);color:var(--ink)}}
+#npc .acts .mini-points{margin-left:6px;color:var(--reward);font-weight:800}
+/* 每日任務：每個目標下方一條金色進度條（XP、寶箱用金色） */
+.daily .txt{display:flex;flex-direction:column;gap:5px}
+.dbar{display:block;height:10px;border-radius:6px;background:var(--panel-2);overflow:hidden}
+.dbar i{display:block;height:100%;border-radius:6px;background:var(--reward-fill)}
+.daily li.ok .txt{text-decoration:none}
+.daily li.ok .dbar i{background:var(--accent-fill)}
+#npc .acts [data-act=bossdlg] .ico{color:var(--reward-fill)}
+
+/* ==========================================================================
+   手機課程：答對時底部回饋列（綠底＋解說＋「繼續」）、左上角 ✕
+   ========================================================================== */
+@media(max-width:700px){
+  .study-dock.dock-ok{flex-wrap:wrap;margin-inline:calc(-1 * max(19px,env(safe-area-inset-left,0px)));padding-inline:max(19px,env(safe-area-inset-left,0px));background:var(--accent-light);border-top:0}
+  .study-dock.dock-ok .qfb{flex:1 0 100%;margin:0;padding:4px 0 2px;background:transparent;border-radius:0;color:var(--accent);font-size:15px}
+  .study-dock.dock-ok .qfb .answer-bit{width:58px}
+  .study-dock.dock-ok .green{background:var(--accent-fill);box-shadow:0 4px var(--accent-press)}
+  .study-dock.dock-ok [data-act=study-back]{background:transparent;border-color:var(--accent-edge);box-shadow:none;color:var(--accent)}
+  .lesson-x .lesson-x-t{display:none}
+  .lesson-x{min-width:44px;padding:6px 10px;font-size:20px;line-height:1}
+}
+@media(min-width:701px){.lesson-x>span[aria-hidden]{display:none}}
