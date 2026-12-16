@@ -1,0 +1,13 @@
+# Bit 平面風格試稿（待確認）
+![welcome](welcome.svg) ![think](think.svg) ![cheer](cheer.svg)
+
+此 PR 僅新增 3 張獨立 SVG 試稿，非正式替換。PNG 360×300 另於對話交付。保留指定 class、viewBox；無漸層、filter、mask、ID。試稿 transform 是靜態用，正式整合必須對齊 CSS 肩膀、帽沿、腳、眼睛旋轉中心，並保留 bit-stars use 的動畫契約。現有 CSS 的 grin/look 顯示邏輯與靜態試稿不同，不可直接複製替換 bitArt()。
+
+## 盤點
+- 原 bit.js 有 linearGradient、radialGradient、mask、filter；有多處額外色彩與陰影。
+- 目前只有部分場景有 reduced-motion 圖片分支；答題、慶祝、階段完成仍使用 bitArt。rest 現為 PNG；streak 既有 PNG 是火焰日曆。
+- hero.png / welcome.png 都需要統一；coding.webp / explorer.webp 需要保留既有 WebP 路徑或同步調整引用及快取，不能只改副檔名。
+- 火焰、XP、每日寶箱是 js/ui.js inline SVG；chest.png 另用於階段挑戰，已開／未開狀態要區分。
+- 7 張島嶼、3 張徽章皆需重新統一；導航 SVG 與字標不在本次範圍。
+- 色彩上限建議角色約 10 色，道具／島嶼另採語意色，不變更全站 CSS token；Zz 為休息圖唯一文字例外。
+- 批准後才進行其他圖、運動／減少動態分支與 runtime 驗證，並將當時 sw.js VERSION 增加 1。目前仍為 fq-v54，未改快取或任何 runtime。
