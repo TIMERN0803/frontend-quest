@@ -57,6 +57,7 @@ document.addEventListener("click", function(e){
     if (WORK[id] && !st.work[id]) { if (workOpen !== id) openWork(id); toast("先在程式實作通過檢查，再完成任務"); return; }
     st.done[id] = today();
     var fresh = commit(before);
+    queueTrail(id);
     var msg = '<span class="x">+'+info.q.xp+' XP</span> '+esc(info.q.t);
     if (!before.todayActive) msg += " · 今天打卡成功";
     if (info.q.gate !== false && stageReady(info.stage) && stageState(info.stage) === "open") msg += " · 階段挑戰開放了！";
@@ -209,7 +210,7 @@ document.addEventListener("click", function(e){
     var ck = workOpen; if (!ck) return;
     try { localStorage.setItem(draftKey(ck), workSource()); } catch(err){}
     clearTimeout(liveTimer);
-    liveCheckWork().then(function(){
+    liveCheckWork(true).then(function(){
       if (workResults && !workResults.every(function(r){ return r.ok; })) sfx("wrong");
       var wr = document.getElementById("work-result"); if (wr) wr.scrollIntoView({block:"nearest"});
     });
@@ -234,6 +235,10 @@ document.addEventListener("click", function(e){
     if (!tinfo.ready || tinfo.opened) return;
     st.chest[today()] = true;
     var fc = commit(before);
+    var chest = document.querySelector("#daily .chest.opened");
+    chest.classList.add("opening");
+    setTimeout(function(){ chest.classList.remove("opening"); }, 700);
+    rewardBurst(chest);
     sfx("boss");
     toast('<span class="x">+'+CHEST_XP+' XP</span> 打開每日寶箱！'+(fc.length ? " · 獲得徽章「"+esc(fc[0].n)+"」" : ""));
   } else if (act === "mini"){
@@ -266,7 +271,7 @@ document.addEventListener("click", function(e){
       quizSession.ok[qi] = 1;
       el.classList.add("ok");
       Array.prototype.forEach.call(el.parentNode.querySelectorAll(".qopt"), function(b){ b.disabled = true; });
-      fb.className = "qfb ok"; fb.innerHTML = "答對了！" + fmt(item.why);
+      fb.className = "qfb ok"; fb.innerHTML = bitArt("yes", "answer-bit") + "答對了！" + fmt(item.why);
       quizHintRender(qi);
       sfx("correct");
       if (Object.keys(quizSession.ok).length === LESSONS[lid].quiz.length && !st.quiz[lid]){
@@ -282,7 +287,7 @@ document.addEventListener("click", function(e){
       el.classList.add("bad"); el.disabled = true;
       (quizSession.bad[qi] = quizSession.bad[qi] || {})[oi] = 1;
       var more = (quizSession.hint[qi] || 0) < quizLadder(qi).length;
-      fb.className = "qfb bad"; fb.textContent = "不太對，再想想看。" + (more ? "下面多給你一段提示。" : "") + "這一題已收進錯題本，明天會再複習一次。";
+      fb.className = "qfb bad"; fb.innerHTML = bitArt("think", "answer-bit") + "不太對，再想想看。" + (more ? "下面多給你一段提示。" : "") + "這一題已收進錯題本，明天會再複習一次。";
       if (more) quizHint(qi, true);
       noteWrong(lid, qi); memNoteQuizWrong(lid, qi, oi); commit(before);
       sfx("wrong");

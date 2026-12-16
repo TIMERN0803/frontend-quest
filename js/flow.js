@@ -115,7 +115,10 @@ function renderFlow(){
     return '<li class="' + cls + '"' + (i === F.cur ? ' aria-current="step"' : "") + '><span class="mk" aria-hidden="true">' + (x.done ? "✓" : i + 1) + '</span><span>' + esc(x.t) + '</span><span class="hint">' + tag + '</span></li>';
   }).join("") + '</ol></section>';
   panel.innerHTML = html;
-  if (flowView === "done") panel.scrollTop = 0;
+  if (flowView === "done"){
+    panel.scrollTop = 0;
+    rewardBurst(panel.querySelector(".finish-banner"));
+  }
 }
 var FLOW_HOW = {
   learn:"先讀觀念說明和範例，在練習區試寫看看。",
@@ -148,7 +151,7 @@ function flowDoneHTML(id, F){
   if (S.lvTo > S.lvFrom) li.push(LEVELS[S.lvFrom].n + " → " + LEVELS[S.lvTo].n);
   if (S.nextReview) li.push("下次複習 · " + md(S.nextReview));
   return '<section class="lsec flow-card done" role="status"><div class="finish-banner">' +
-    art("celebrate.png", "", "finish-bit") + '<div><span class="eyebrow">本次成果</span><h3>' + milestone + '！</h3>' +
+    bitArt("cheer", "finish-bit") + '<div><span class="eyebrow">本次成果</span><h3>' + milestone + '！</h3>' +
     (S.taskDone ? '<strong class="earned-xp">+' + q.xp + ' XP</strong><span class="finish-day">今天已打卡</span>' : "") +
     '</div></div><ul class="finish-list">' + li.map(function(t){ return '<li>' + ICON.check + esc(t) + '</li>'; }).join("") + '</ul>' +
     (F.cur >= 0 && F.steps[F.cur].k === "indep" ? '<p class="hint">下一步可以不看提示再做一次，也可以改天挑戰。</p>' : "") +

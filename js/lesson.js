@@ -342,7 +342,7 @@ function showLessonPage(page, initial){
   panel.querySelectorAll("#lesson-cards,#lesson-cards + section").forEach(function(el){ el.classList.toggle("page-away", lessonPage !== end); });
   var results = panel.querySelector(".study-reward");
   if (lessonPage === end && !results){
-    panel.querySelector("#lesson-cards").insertAdjacentHTML("beforebegin", '<div class="study-reward"><img src="img/celebrate.png" alt=""><div><strong>小測驗全對！</strong><p>答對 ' + count + ' 題 · 已解鎖 ' + (LESSONS[lessonOpen].cards || []).length + ' 張知識卡</p></div></div>');
+    panel.querySelector("#lesson-cards").insertAdjacentHTML("beforebegin", '<div class="study-reward">' + bitArt("cheer", "quiz-bit") + '<div><strong>小測驗全對！</strong><p>答對 ' + count + ' 題 · 已解鎖 ' + (LESSONS[lessonOpen].cards || []).length + ' 張知識卡</p></div></div>');
   } else if (lessonPage !== end && results) results.remove();
   var meter = panel.querySelector(".study-meter"), progress = meter.querySelector("progress");
   progress.max = concept ? conceptCount : quiz ? count : 1;

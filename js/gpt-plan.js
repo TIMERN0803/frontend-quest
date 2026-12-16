@@ -328,7 +328,7 @@ function gptItemHTML(date, ii, it, opt){
   var lbl = esc(it.t) + (it.min ? '<span class="hint"> · ' + it.min + ' 分</span>' : "") + (it.act != null ? '<span class="hint"> · 實際 ' + it.act + ' 分</span>' : "") + (it.moved ? '<span class="hint"> · 已移到 ' + gptMd(it.moved) + '</span>' : "");
   var sel = '<select class="gpt-st" id="gst-' + (opt && opt.p || "") + date + '-' + ii + '" data-date="' + date + '" data-i="' + ii + '" aria-label="狀態：' + esc(it.t) + '">' +
     PLAN_STATUS_KEYS.map(function(k){ return '<option value="' + k + '"' + (it.s === k ? " selected" : "") + '>' + PLAN_STATUS[k] + '</option>'; }).join("") + '</select>';
-  return '<li class="' + (it.done ? "ok" : "") + ' s-' + it.s + '"><button class="gpt-check" data-act="gpt-done" data-date="' + date + '" data-i="' + ii + '" aria-pressed="' + !!it.done + '" aria-label="' + (it.done ? "取消完成：" : "標記完成：") + esc(it.t) + '"><span class="box" aria-hidden="true">' + (it.done ? ICON.check : "") + '</span></button>' +
+  return '<li class="' + (it.done ? "ok" : "") + ' s-' + it.s + '"><button class="gpt-check" data-item="' + esc(it.id || it.t) + '" data-act="gpt-done" data-date="' + date + '" data-i="' + ii + '" aria-pressed="' + !!it.done + '" aria-label="' + (it.done ? "取消完成：" : "標記完成：") + esc(it.t) + '"><span class="box" aria-hidden="true">' + (it.done ? ICON.check : "") + '</span></button>' +
     '<span class="txt">' + (it.id && !(opt && opt.report) ? '<button class="linkbtn" data-act="quest" data-q="' + it.id + '">' + lbl + '</button>' : lbl) + (opt && opt.why && it.why ? '<span class="hint gpt-why">' + esc(it.why) + '</span>' : "") + '</span>' + sel +
     (typeof calTimerBtn === "function" && !it.moved && !(opt && opt.report) ? calTimerBtn(date, ii, it) : "") + '</li>';
 }
@@ -397,7 +397,19 @@ function renderGptCard(){
   if (autoSchedOn()) html += rpTomorrowHTML();
   html += '<div class="today-actions"><button class="btn action-outline" data-act="rp-open">' + ICON.report + '今日回報</button>' +
     (autoSchedOn() ? "" : '<button class="btn action-soft" data-act="gpt-open" data-tab="plan" data-start="' + memAdd(now, 1) + '" aria-label="用 AI 規劃明天">' + ICON.magic + '規劃明天</button>') + '</div>';
+  var newlyDone = [];
+  if (priorList && priorList.dataset.date === now){
+    priorList.querySelectorAll('.gpt-check[aria-pressed="false"]').forEach(function(btn){
+      var index = +btn.dataset.i, item = td.items[index];
+      if (item && item.done && btn.dataset.item === (item.id || item.t)) newlyDone.push(index);
+    });
+  }
   el.innerHTML = html;
+  newlyDone.forEach(function(index){
+    var btn = el.querySelector('#today-lessons .gpt-check[data-i="' + index + '"]');
+    if (btn) btn.closest("li").classList.add("achieved");
+  });
+  if (newlyDone.length) el.querySelector("#today-lessons").classList.add("count-up");
 }
 
 /* ---------- GPT 對話框：規劃／本週／歷史／設定 ---------- */

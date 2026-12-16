@@ -6,7 +6,7 @@ var clearTimer = null;
 function showClear(idx){
   var sg = STAGES[idx], next = STAGES[idx+1];
   var box = document.getElementById("clear-box");
-  box.innerHTML = '<img class="clear-art" src="img/celebrate.png" alt="">'+
+  box.innerHTML = bitArt("cheer", "clear-art")+
     '<h2 class="clear-h" id="clear-title">階段挑戰通過！</h2>'+
     '<p>完成「'+esc(sg.boss.t)+'」，獲得稱號「'+esc(REGIONS[idx].title)+'」</p>'+
     (next ? '<p class="hint">「'+esc(next.name)+'」的任務也打開了。</p>' : '<p class="hint">所有階段挑戰都完成了，恭喜畢業！</p>')+
@@ -84,6 +84,88 @@ function worldArt(li, cls){
 }
 
 /* ---------- Daily quests + chest ---------- */
+/* 彩帶只在領獎或通關時產生，結束後移除，切換頁籤不重播。 */
+function rewardBurst(host){
+  if (!host || !window.matchMedia("(prefers-reduced-motion: no-preference)").matches) return;
+  var burst = document.createElement("span");
+  burst.className = "reward-burst";
+  burst.setAttribute("aria-hidden", "true");
+  for (var i = 0; i < 16; i++){
+    var piece = document.createElement("i");
+    piece.style.setProperty("--angle", (i * 22.5) + "deg");
+    piece.style.setProperty("--reach", (60 + i * 17 % 40) / 100);
+    burst.appendChild(piece);
+  }
+  host.appendChild(burst);
+  setTimeout(function(){ burst.remove(); }, 1200);
+}
+
+/* 完成時常還在專注頁。畫面重繪後，等獎勵進入視野再播放一次。 */
+var pendingTrail = new Set();
+var rewardObserver = typeof IntersectionObserver === "function" && new IntersectionObserver(function(entries){
+  entries.forEach(function(entry){
+    var node = entry.target;
+    if (entry.intersectionRatio < .5 || !node.isConnected || topOverlay()) return;
+    rewardObserver.unobserve(node);
+    if (node.classList.contains("pending-goal")){
+      node.classList.remove("pending-goal");
+      node.classList.add("achieved");
+      setTimeout(function(){ node.classList.remove("achieved"); }, 500);
+    } else if (pendingTrail.delete(node.dataset.q)){
+      stampTrail(node);
+    }
+  });
+}, {threshold:0.5});
+function watchRewards(){
+  if (!rewardObserver) return;
+  rewardObserver.disconnect();
+  if (topOverlay()) return;
+  document.querySelectorAll("#daily .pending-goal").forEach(function(row){ rewardObserver.observe(row); });
+  pendingTrail.forEach(function(id){
+    if (!st.done[id]) { pendingTrail.delete(id); return; }
+    var node = document.getElementById("trail-" + id);
+    if (node) rewardObserver.observe(node);
+  });
+}
+function queueTrail(id){
+  if (!rewardObserver || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  pendingTrail.add(id);
+  watchRewards();
+}
+function stampTrail(node){
+  var row = node.closest(".node-row"), next = row.nextElementSibling;
+  row.classList.add("stamped");
+  var target = next && next.querySelector(".node.open,.node.current");
+  if (target){
+    row.classList.add("trail-out");
+    next.classList.add("trail-in");
+  } else {
+    target = document.querySelector("#path .node.current");
+    if (target) target.classList.add("trail-unlock");
+  }
+  setTimeout(function(){
+    row.classList.remove("stamped", "trail-out");
+    if (next) next.classList.remove("trail-in");
+    if (target) target.classList.remove("trail-unlock");
+  }, 900);
+}
+
+function dailyChestArt(){
+  return '<svg aria-hidden="true" class="chest-art" viewBox="0 0 96 88">' +
+    '<defs><linearGradient id="chest-gold" x2="0" y2="1"><stop stop-color="#fff48d"/><stop offset=".48" stop-color="#ffce23"/><stop offset="1" stop-color="#ff9909"/></linearGradient></defs>' +
+    '<ellipse cx="48" cy="81" rx="39" ry="5" fill="#ad5100" opacity=".2"/>' +
+    '<g class="chest-lid"><path d="M9 44V32Q9 17 24 17H72Q87 17 87 32V44Z" fill="url(#chest-gold)" stroke="#d67a05" stroke-width="3"/>' +
+    '<path d="M20 41V33Q20 25 27 25H69Q76 25 76 33V41" fill="#bc510b"/><path d="M28 25H68" stroke="#ee8612" stroke-width="5"/></g>' +
+    '<g class="chest-light" fill="#ffcb18"><path d="M13 46L4 24L36 35L47 13L61 35L92 23L83 46Z" fill="#fff58c"/>' +
+    '<path d="M48 12L53 25L67 26L56 35L59 48H37L40 35L29 26L43 25Z" stroke="#fff" stroke-width="3"/>' +
+    '<path d="M16 5L19 13L27 16L19 19L16 27L13 19L5 16L13 13ZM80 1L82 7L88 9L82 11L80 17L78 11L72 9L78 7Z"/></g>' +
+    '<rect x="10" y="43" width="76" height="37" rx="7" fill="url(#chest-gold)" stroke="#d67a05" stroke-width="3"/>' +
+    '<rect x="19" y="51" width="58" height="21" rx="3" fill="#b54b0a"/><path d="M20 58H76V70H20Z" fill="#e6740e"/>' +
+    '<rect x="7" y="41" width="82" height="8" rx="3" fill="url(#chest-gold)"/>' +
+    '<rect x="37" y="39" width="22" height="24" rx="6" fill="#ffcf25" stroke="#fff184" stroke-width="3"/>' +
+    '<path d="M48 43L51 49L56 51L51 54L48 59L45 54L40 51L45 49Z" fill="#9b400a"/></svg>';
+}
+
 var CHEST_XP = 20;
 function todayInfo(){
   var t = today(), actions = 0, xp = 0;
@@ -295,9 +377,12 @@ function renderWorld(s){
   if (id) side += '<button class="btn action-outline sm" data-act="quest" data-q="' + id + '">' + ICON.book + '任務說明</button>';
   side += '<button class="btn action-outline sm" data-act="flow-cps">' + ICON.flag + '階段能力驗收</button>';
   if (!s.todayActive && !allCleared) side += '<button class="btn action-outline sm" data-act="mini" title="打開昨天的程式碼，改一個字">' + ICON.bolt + '迷你任務<span class="mini-points">+' + MINI_XP + ' XP</span></button>';
+  var mood = img === "coding.webp" ? "coding" : img === "hero.png" ? "welcome" : img === "celebrate.png" ? "cheer" : "rest";
+  var hero = mood === "rest" || matchMedia("(prefers-reduced-motion: reduce)").matches
+    ? art(img, "", "heroart") : bitArt(mood, "heroart");
   document.getElementById("npc").innerHTML =
     '<div class="herocopy"><span class="eyebrow">' + esc(eyebrow) + '</span><h2 class="hero-title">' + esc(title) + '</h2><p>' + esc(sub) + '</p>' +
-    '<div class="lessoncall">' + acts + '</div></div>' + art(img, "", "heroart") +
+    '<div class="lessoncall">' + acts + '</div></div>' + hero +
     '<div class="acts">' + side + '</div>';
 
   /* 每日時間 */
@@ -322,12 +407,15 @@ function renderWorld(s){
 
   /* 每日任務＋寶箱 */
   var ti = todayInfo();
-  document.getElementById("daily").innerHTML =
+  var daily = document.getElementById("daily");
+  var prevGoals = daily.querySelectorAll(".daily li");
+  daily.innerHTML =
     '<h3>每日任務</h3>' +
-    '<ul class="daily">' + ti.objs.map(function(o){
-      return '<li class="' + (o.ok ? "ok" : "") + '"><span class="box" aria-hidden="true">' + (o.ok ? ICON.check : "") + '</span><span class="txt">' + esc(o.t) + (o.ok ? '<span class="visually-hidden">（已完成）</span>' : "") + '</span><span class="prog">' + o.prog + '</span></li>';
+    '<ul class="daily">' + ti.objs.map(function(o, i){
+      var achieved = o.ok && prevGoals[i] && (!prevGoals[i].classList.contains("ok") || prevGoals[i].classList.contains("pending-goal"));
+      return '<li class="' + (achieved ? "ok pending-goal" : o.ok ? "ok" : "") + '"><span class="box" aria-hidden="true">' + (o.ok ? ICON.check : "") + '</span><span class="txt">' + esc(o.t) + (o.ok ? '<span class="visually-hidden">（已完成）</span>' : "") + '</span><span class="prog">' + o.prog + '</span></li>';
     }).join("") + '</ul>' +
-    '<div class="chest' + (ti.ready && !ti.opened ? " ready" : "") + (ti.opened ? " opened" : "") + '">' + art("chest.png", "", "chest-art") + '<div class="ct">' +
+    '<div class="chest' + (ti.ready && !ti.opened ? " ready" : "") + (ti.opened ? " opened" : "") + '">' + dailyChestArt() + '<div class="ct">' +
       (ti.opened ? '<b>寶箱已打開</b><span class="hint">獲得 +' + CHEST_XP + ' XP。明天會有新的寶箱。</span>'
         : ti.ready ? '<b>寶箱可以打開了！</b><div><button class="btn sm" data-act="chest">打開寶箱 +' + CHEST_XP + ' XP</button></div>'
         : '<b>每日寶箱</b><span class="hint">完成上面三個目標，就能打開寶箱拿 +' + CHEST_XP + ' XP。</span>') +
@@ -386,9 +474,12 @@ function renderStages(){
 var ZIG = [0, 42, 68, 42, 0, -28, 0, 42];
 function trailLine(i, count){
   var j = i % ZIG.length, x = ZIG[j], d = "";
-  if (i) d += "M" + (ZIG[(j + ZIG.length - 1) % ZIG.length] - x) / 2 + " 0 Q0 20 0 50";
-  if (i + 1 < count) d += " M0 50 Q0 80 " + (ZIG[(j+1) % ZIG.length] - x) / 2 + " 100";
-  return d ? '<svg class="trail-line" aria-hidden="true" viewBox="0 0 100 100" preserveAspectRatio="none"><path d="' + d + '" vector-effect="non-scaling-stroke"/></svg>' : "";
+  function segment(cls, path){
+    return '<path class="' + cls + '" d="' + path + '" vector-effect="non-scaling-stroke"/>';
+  }
+  if (i) d += segment("incoming", "M" + (ZIG[(j + ZIG.length - 1) % ZIG.length] - x) / 2 + " 0 Q0 20 0 50");
+  if (i + 1 < count) d += segment("outgoing", "M0 50 Q0 80 " + (ZIG[(j+1) % ZIG.length] - x) / 2 + " 100");
+  return d ? '<svg class="trail-line" aria-hidden="true" viewBox="0 0 100 100" preserveAspectRatio="none">' + d + '</svg>' : "";
 }
 function renderAdventure(){
   var li = pathLevelIdx(), L = FQ2_LEVELS[li], I = levelInfo(li), cur = curTaskId();
@@ -431,7 +522,7 @@ function renderAdventure(){
         trailLine(k, ids.length) +
         '<button id="trail-' + id + '" class="node ' + cls + '" data-act="quest" data-q="' + id + '" data-st="' + stt + '"' + (next ? ' aria-current="step"' : "") + ' aria-label="' + esc(q.t + "（" + lbl + "）") + '">' + face + star + '</button>' +
         '<label class="node-label" for="trail-' + id + '">' + esc(q.t) + '<small>' + lbl + (mins ? " · " + mins + " 分鐘" : "") + (fq2Level(st, id) >= 3 ? " · 能獨立實作" : "") + '</small>' + tag + '</label></div>' +
-        (next ? art("explorer.webp", "", "trail-bit") : "") + '</div>';
+        (next ? (matchMedia("(prefers-reduced-motion: reduce)").matches ? art("explorer.webp", "", "trail-bit") : bitArt("explore", "trail-bit")) : "") + '</div>';
     });
     html += '</section>';
   });
@@ -443,8 +534,9 @@ function renderAdventure(){
       '<button id="trail-boss-' + i + '" class="boss-node" data-act="bossdlg" data-s="' + i + '" data-st="' + bossSt + '" aria-label="階段挑戰：' + esc(sg.boss.t) + '（' + esc(lbl) + '）">' + art(bossSt === "cleared" ? "badge_star.png" : "chest.png", "") + '</button>' +
       '<label class="node-label" for="trail-boss-' + i + '">階段挑戰：' + esc(sg.boss.t) + '<small>' + esc(lbl) + '</small></label></div></div>';
   });
-  if (I.st === "done") html += '<div class="pathend">' + art("celebrate.png", "") + '<p><b>這個階段完成了！</b>可以往下一個階段前進。</p></div>';
+  if (I.st === "done") html += '<div class="pathend">' + bitArt("cheer", "path-bit") + '<p><b>這個階段完成了！</b>可以往下一個階段前進。</p></div>';
   document.getElementById("path").innerHTML = html;
+  watchRewards();
 }
 
 /* ---------- Quest / boss dialog ---------- */
@@ -732,6 +824,7 @@ document.addEventListener("keydown", function(e){
 });
 if (typeof MutationObserver === "function"){
   var overlayObs = new MutationObserver(function(list){
+    watchRewards();
     list.forEach(function(m){
       var el = m.target, id = el.id;
       if (!el.hidden){

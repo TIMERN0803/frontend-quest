@@ -512,6 +512,7 @@ function recordWorkPass(key, code){
 }
 /* 自動完成之後的提示：任務完成跳 XP，完成階段挑戰播放通關畫面 */
 function announceAuto(id, autoQ, autoB, fresh, fallback){
+  if (autoQ) queueTrail(id);
   var badge = fresh && fresh.length ? " · 獲得徽章「" + esc(fresh[0].n) + "」" : "";
   if (autoB >= 0){
     sfx("boss");
@@ -530,9 +531,12 @@ function announceAuto(id, autoQ, autoB, fresh, fallback){
 }
 /* 邊打字邊檢查：停下來半秒就檢查一次，全部達成時自動合格 */
 var liveTimer = null, liveSeq = 0;
-function liveCheckWork(){
+function liveCheckWork(manual){
   if (!workOpen) return Promise.resolve();
   var key = workOpen, src = workSource(), seq = ++liveSeq;
+  var button = document.querySelector('#work-panel [data-act="check-work"]');
+  if (button) button.setAttribute("aria-busy", "true");
+  var previous = workResults;
   return computeChecks(key, src).then(function(res){
     if (seq !== liveSeq || workOpen !== key) return;
     workResults = res;
@@ -540,6 +544,17 @@ function liveCheckWork(){
     var rec = typeof fq2IndepRec === "function" ? fq2IndepRec(st, key) : null, indepOpen = workIndep && !(rec && rec.passed && rec.date === today());   // 這一次已經通過就不再重記
     if (allOk && (!st.work[key] || (indepOpen && (key.indexOf("boss-") === 0 ? true : QUEST_INDEX[key] && levelOf(key) < 3)))) recordWorkPass(key, src);
     else renderWorkResult();
+    // 手動檢查逐項回饋，自動檢查只提示剛達成的條件。
+    var delay = 0;
+    document.querySelectorAll("#work-result .checks li").forEach(function(row, i){
+      if (row.classList.contains("ok") && (manual || !previous || !previous[i] || !previous[i].ok)){
+        row.style.setProperty("--delay", Math.min(delay, 360) + "ms");
+        row.classList.add("checked-now");
+        delay += 75;
+      } else if (manual && row.classList.contains("next")) row.classList.add("check-focus");
+    });
+  }).finally(function(){
+    if (button && seq === liveSeq) button.removeAttribute("aria-busy");
   });
 }
 function scheduleLiveCheck(){ clearTimeout(liveTimer); liveTimer = setTimeout(liveCheckWork, 500); }

@@ -33,7 +33,7 @@ module.exports = async () => {
     setView("world");
 
     /* ---------- 首頁 ---------- */
-    ok(document.querySelectorAll('#npc .btn.big').length === 1 && /coding\.webp$/.test(document.querySelector("#npc .heroart").src), "首頁主視覺：一個主要按鈕＋Bit 程式學習插圖");
+    ok(document.querySelectorAll('#npc .btn.big').length === 1 && !!document.querySelector('#npc .heroart .bit-laptop, #npc .heroart[src$="coding.webp"]'), "首頁主視覺：一個主要按鈕＋Bit 程式學習插圖");
     ok(!document.querySelector("canvas#map, #npc canvas, .hud .avatar") && !/貓頭鷹/.test(document.body.textContent), "像素地圖、貓頭鷹導師都換掉了");
     ok(/分鐘/.test(document.getElementById("budget-pill").textContent) && !!document.querySelector("#streak-card .week") && document.querySelectorAll("#streak-card .day").length === 7, "首頁有每日時間、連續學習（最近 7 天）");
     ok(!document.getElementById("stages").closest("#view-world") && !document.getElementById("path").closest("#view-world"), "今天頁不放七階段和節點路徑（搬到「地圖」）");

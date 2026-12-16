@@ -253,7 +253,33 @@ const OLD_SAVE = fs.existsSync(path.join(__dirname, "old-save.json")) ? fs.readF
       if (!(r.minKid >= 47 && Math.abs(r.h - r.h0 - 47) < 1 && r.sideKid >= 47)) safe.push(w + "px " + JSON.stringify(r));
     }
     report(!safe.length, "iPhone 狀態列（safe-area 47px）：頂端列和側欄會讓出這段高度，內容不被時間和訊號蓋住；沒有狀態列時高度不變" + (safe.length ? "：" + safe.join("、") : ""));
-    await page.emulateMedia({reducedMotion:"reduce"});
+    for (const motion of ["no-preference", "reduce"]){
+      const practice = await browser.newPage({viewport:{width:390,height:844},reducedMotion:motion,serviceWorkers:"block"});
+      await practice.goto(url);
+      (await practice.evaluate(require("./motion.cjs"))).forEach(([ok,msg]) => report(ok, motion + " · " + msg));
+      await practice.close();
+      await page.emulateMedia({reducedMotion:motion});
+      const reward = await page.evaluate(() => {
+        const saved = st;
+        try {
+          setView("world", true);
+          st = normalize(blank());
+          st.learningV2 = fq2Normalize(undefined);
+          render();
+          Object.keys(QUEST_INDEX).slice(0, 8).forEach(id => st.done[id] = today());
+          render();
+          const before = stats().xp;
+          document.querySelector('#daily [data-act="chest"]').click();
+          const chest = document.querySelector("#daily .chest.opened");
+          const animated = chest.getAnimations({subtree:true}).some(a => a.animationName === "lift-lid");
+          const burst = !!chest.querySelector(".reward-burst");
+          render();
+          return {animated, burst, once:stats().xp === before + CHEST_XP && !document.querySelector("#daily .opening, #daily .reward-burst, #daily [data-act=chest]")};
+        } finally { st = saved; saveLocal(); render(); }
+      });
+      report(reward.once && reward.animated === (motion === "no-preference") && reward.burst === reward.animated,
+        "每日寶箱只領一次，開蓋和彩帶遵循動態效果偏好 " + motion);
+    }
     const rm = await page.evaluate(() => { setView("world", true); const b = document.querySelector("#npc .btn"); return getComputedStyle(b).transitionDuration.split(",").every(x => parseFloat(x) === 0); });
     report(rm, "系統開啟「減少動態效果」時，按鈕與寶箱不播放動畫");
     await page.emulateMedia({reducedMotion:null});
