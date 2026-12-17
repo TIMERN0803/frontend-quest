@@ -56,3 +56,7 @@
 
 /* V6: unearned collectibles remain recognizable on both themes. */
 .achievement.locked img{filter:grayscale(1);opacity:.58}
+
+/* V7 — identical resting open-lid pose for SVG and reduced-motion PNG. */
+.chest-art .chest-lid{transform-origin:48px 40px}
+.opened .chest-art .chest-lid{transform:translateY(-11px) rotate(-5deg)}
