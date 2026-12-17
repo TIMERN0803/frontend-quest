@@ -52,3 +52,16 @@ const svgs=fs.readdirSync(path.join(root,"design/bit-assets")).filter(n=>n.endsW
 assert.equal(svgs.length,22);
 for(const f of svgs)assert.ok(!forbidden.test(read("design/bit-assets/"+f)),f);
 console.log("Bit: 8 SVG poses + 44 runtime PNG paths + 43 editable illustration sources + 5 nav SVG; static contract passed.");
+
+/* V7: verify common geometry and shared prop consistency. */
+for(const id of Object.keys(medals)){
+ const s=read("design/bit-assets/badges/"+id+".svg");
+ assert.ok(s.includes('<ellipse cx="32" cy="34" rx="26" ry="26"'),id+" shared rim");
+ assert.ok(s.includes('<ellipse cx="32" cy="30" rx="21" ry="21"'),id+" common inset");
+}
+const flame=read("design/bit-assets/flame.svg").match(/<svg\b[^>]*>([\s\S]*?)<\/svg>/)[1];
+assert.equal(live.bitArt("streak","probe").match(/<g class="bit-flame"[^>]*>([\s\S]*?)<\/g>/)[1],flame,"shared flame geometry");
+assert.match(read("css/bit.css"),/transform-origin:48px 40px/);
+assert.match(read("css/bit.css"),/translateY\(-11px\) rotate\(-5deg\)/);
+for(let i=1;i<=7;i++)assert.ok(read("design/bit-assets/world"+i+".svg").includes('translate(19 57) scale(0.38)'),"world "+i+" Bit scale");
+console.log("V7 optical geometry contracts passed.");
