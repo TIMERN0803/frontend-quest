@@ -12,6 +12,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Noto+Sans+TC:wght@400;500;700;900&display=swap">
 <link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/bit.css">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/x-icon" sizes="16x16 32x32 48x48" href="favicon.ico">
 <link rel="icon" type="image/png" sizes="96x96" href="favicon-96.png">
@@ -40,17 +41,21 @@
   <main class="main" id="main" tabindex="-1">
     <section class="view" id="view-world" aria-labelledby="world-h">
       <div class="heading"><div><span class="eyebrow" id="world-date">今天</span><h1 id="world-h">今日學習</h1></div><span id="budget-pill"></span></div>
+      <!-- 首頁分三層：主角（推薦學習）→ 每天看（每日任務、連續學習）→ 需要時再看（驗收提醒、今日清單） -->
       <div class="cols">
         <div class="stack learn-main">
           <div class="hero" id="npc"></div>
-          <div id="today-alert"></div>
-          <div class="card" id="gptplan"></div>
         </div>
         <div class="rightcol stack">
-          <div class="card" id="streak-card"></div>
           <div class="card" id="daily"></div>
+          <div class="card" id="streak-card"></div>
         </div>
       </div>
+      <section class="today-more stack" aria-labelledby="today-more-h">
+        <h2 class="tier-h" id="today-more-h">其他・需要時再看</h2>
+        <div id="today-alert"></div>
+        <div class="card" id="gptplan"></div>
+      </section>
     </section>
 
     <section class="view" id="view-map" hidden aria-labelledby="map-h">
@@ -142,7 +147,7 @@
         <details class="info-fold">
           <summary>音效與動態</summary>
           <div class="fold-body">
-            <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center"><button class="btn ghost small" id="sound-btn" data-act="sound" aria-pressed="false">音效：關</button><span class="hint">完成任務、答題、通過階段挑戰時播放 8-bit 音效（預設關閉）</span></div>
+            <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center"><button class="btn ghost small" id="sound-btn" data-act="sound" aria-pressed="false">音效與震動：關</button><span class="hint">答題、完成任務、通過階段挑戰時播放音效；Android 手機會輕輕震動（iPhone 網頁不支援震動）</span></div>
             <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center"><button class="btn ghost small" id="music-btn" data-act="music" aria-pressed="false">背景音樂：關</button><span class="hint" id="music-now"></span></div>
             <label class="vol" for="music-vol">音樂音量<input id="music-vol" type="range" min="0" max="100" step="5" value="50"></label>
             <p class="hint">動畫會跟著系統的「減少動態效果」設定：系統開啟時，網站不播放動畫。</p>

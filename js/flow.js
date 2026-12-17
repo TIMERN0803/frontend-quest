@@ -5,6 +5,8 @@
 "use strict";
 
 var flowOpen = null, flowBefore = null, flowMode = "", flowView = "", flowOpener = null;
+/* 結算畫面用：這次開始的時間、小測驗一次就答對幾題（只在畫面上顯示，不存進存檔） */
+var flowStartedAt = 0, flowQuiz = {n:0, ok:0};
 
 function flowEnv(){
   return {now:today(), hasLesson:function(id){ return !!LESSONS[id]; }, hasGuide:function(id){ return typeof GUIDES !== "undefined" && !!GUIDES[id]; }, hasWork:function(id){ return !!WORK[id]; }};
@@ -28,7 +30,7 @@ function openFlow(id){
   }
   if (dlgState) closeDlg();
   flowOpener = document.activeElement;
-  flowOpen = id; flowMode = "task"; flowView = ""; flowBefore = JSON.parse(JSON.stringify(st));
+  flowOpen = id; flowMode = "task"; flowView = ""; flowBefore = JSON.parse(JSON.stringify(st)); flowStartedAt = Date.now(); flowQuiz = {n:0, ok:0};
   flowResume();
   showFlow();
 }
@@ -144,6 +146,16 @@ function flowStepHTML(id, F){
     (F.diag && (x.k === "learn" || x.k === "guide") ? '<p class="hint">通過小測驗就能跳過示範，直接進入實作。</p>' : "") +
     '<div class="flow-cta"><button class="btn big green" data-act="flow-step" data-k="' + x.k + '" id="flow-main">' + FLOW_CTA[x.k] + '</button>' + sub + '</div></section>';
 }
+/* 結算的三張卡：獲得 XP、用時、正確率（多鄰國的結算畫面做法） */
+function flowStatsHTML(xp){
+  var min = flowStartedAt ? Math.max(1, Math.round((Date.now() - flowStartedAt) / 60000)) : 0;
+  var acc = flowQuiz.n ? Math.round(100 * flowQuiz.ok / flowQuiz.n) : -1, perfect = acc === 100;
+  var card = function(cls, label, value, bcls){ return '<li class="fstat ' + cls + '"><span>' + label + '</span><b' + (bcls ? ' class="' + bcls + '"' : "") + '>' + value + '</b></li>'; };
+  return '<ul class="finish-stats" aria-label="本次統計">' +
+    card("xp", "獲得 XP", xp ? '<img src="img/xp.png" alt="" decoding="async">+' + xp + ' XP' : "—", xp ? "earned-xp" : "") +
+    card("time", "用時", min ? min + " 分" : "—") +
+    card("acc" + (perfect ? " perfect" : ""), perfect ? "完美！" : "一次答對", acc < 0 ? "—" : acc + "%") + '</ul>';
+}
 function flowDoneHTML(id, F){
   var S = fq2FlowSummary(flowBefore, st, id, flowEnv(), today()), q = QUEST_INDEX[id].q, li = [];
   var milestone = S.taskDone ? "任務完成" : "獨立挑戰成功";
@@ -152,8 +164,8 @@ function flowDoneHTML(id, F){
   if (S.nextReview) li.push("下次複習 · " + md(S.nextReview));
   return '<section class="lsec flow-card done" role="status"><div class="finish-banner">' +
     bitArt("cheer", "finish-bit") + '<div><span class="eyebrow">本次成果</span><h3>' + milestone + '！</h3>' +
-    (S.taskDone ? '<strong class="earned-xp">+' + q.xp + ' XP</strong><span class="finish-day">今天已打卡</span>' : "") +
-    '</div></div><ul class="finish-list">' + li.map(function(t){ return '<li>' + ICON.check + esc(t) + '</li>'; }).join("") + '</ul>' +
+    (S.taskDone ? '<span class="finish-day">今天已打卡</span>' : "") +
+    '</div></div>' + flowStatsHTML(S.taskDone ? q.xp : 0) + '<ul class="finish-list">' + li.map(function(t){ return '<li>' + ICON.check + esc(t) + '</li>'; }).join("") + '</ul>' +
     (F.cur >= 0 && F.steps[F.cur].k === "indep" ? '<p class="hint">下一步可以不看提示再做一次，也可以改天挑戰。</p>' : "") +
     '<div class="flow-cta">' + (F.cur >= 0 ? '<button class="btn big green" data-act="flow-continue" id="flow-main">' + ICON.play + '繼續' + esc(F.steps[F.cur].t.split('：')[0]) + '</button><button class="btn action-outline" data-act="flow-next">' + ICON.next + '看下一個建議</button>'
       : '<button class="btn big green" data-act="flow-next" id="flow-main">' + ICON.next + '看下一個建議</button>') + '<button class="btn action-outline" data-act="flow-close">' + ICON.pause + '今天先到這裡</button><button class="btn action-soft" data-act="flow-report">' + ICON.report + '結束並填寫今日回報</button></div></section>';
@@ -279,7 +291,7 @@ document.addEventListener("click", function(e){
   if (act === "flow-report"){ closeFlow(); rpOpen(today()); return; }
   if (act === "flow-close"){ closeFlow(); return; }
   if (act === "flow-next"){ flowNext(); return; }
-  if (act === "flow-continue"){ flowView = ""; flowBefore = JSON.parse(JSON.stringify(st)); renderFlow(); var m = document.getElementById("flow-main"); if (m) m.focus(); return; }
+  if (act === "flow-continue"){ flowView = ""; flowBefore = JSON.parse(JSON.stringify(st)); flowStartedAt = Date.now(); flowQuiz = {n:0, ok:0}; renderFlow(); var m = document.getElementById("flow-main"); if (m) m.focus(); return; }
   if (act === "flow-diag"){ flowView = ""; openLesson(flowOpen); flowToQuiz(); return; }
   if (act === "flow-step"){
     flowStartStep(flowOpen, el.getAttribute("data-k"));

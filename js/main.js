@@ -36,6 +36,7 @@ function commit(before){
   saveLocal(); scheduleRemote();
   if (typeof coachSchedule === "function") coachSchedule();   // AI 教練快照（有開、有登入才會發布）
   var after = stats();
+  if (!before.todayActive && after.todayActive) queueStreak();
   var b0 = earnedBadges(before), b1 = earnedBadges(after);
   var fresh = BADGES.filter(function(b){ return b1[b.id] && !b0[b.id]; });
   render();
@@ -249,10 +250,13 @@ document.addEventListener("click", function(e){
     toast('<span class="x">+'+MINI_XP+' XP</span> 迷你任務完成，連續天數保住了'+(fresh3.length ? " · 獲得徽章「"+esc(fresh3[0].n)+"」" : ""));
   } else if (act === "music"){
     toggleMusic();
+  } else if (act === "sound-set"){
+    setSound(el.getAttribute("data-v") === "on");
+    Array.prototype.forEach.call(document.querySelectorAll(".sound-ask"), function(x){ x.remove(); });
+    toast(soundOn ? "已開啟音效與震動，可在設定關閉" : "保持靜音，可在設定開啟");
+    if (soundOn) sfx("correct");
   } else if (act === "sound"){
-    soundOn = !soundOn;
-    try { localStorage.setItem("frontend-quest-sound", soundOn ? "on" : "off"); } catch(err){}
-    renderSoundBtn(); sfx("correct");
+    setSound(!soundOn); sfx("correct");
   } else if (act === "clear-close"){
     hideClear();
   } else if (act === "lesson"){
@@ -271,9 +275,12 @@ document.addEventListener("click", function(e){
       quizSession.ok[qi] = 1;
       el.classList.add("ok");
       Array.prototype.forEach.call(el.parentNode.querySelectorAll(".qopt"), function(b){ b.disabled = true; });
-      fb.className = "qfb ok"; fb.innerHTML = bitArt("yes", "answer-bit") + "答對了！" + fmt(item.why);
+      /* 連對：一次就答對才算，答錯或看了提示就重新算 */
+      quizSession.combo = quizSession.bad[qi] || quizSession.hint[qi] ? 0 : (quizSession.combo || 0) + 1;
+      if (typeof flowQuiz === "object" && flowOpen === lid){ flowQuiz.n++; if (quizSession.combo) flowQuiz.ok++; }
+      fb.className = "qfb ok"; fb.innerHTML = bitArt("yes", "answer-bit") + comboChip(quizSession.combo) + "答對了！" + fmt(item.why) + soundAskHTML();
       quizHintRender(qi);
-      sfx("correct");
+      sfx(quizSession.combo >= 3 ? "combo" : "correct"); buzz(15);
       if (Object.keys(quizSession.ok).length === LESSONS[lid].quiz.length && !st.quiz[lid]){
         st.quiz[lid] = today();
         var qAuto = tryAutoQuest(lid), qBoss = -1, qsi = QUEST_INDEX[lid].stage;
@@ -287,10 +294,11 @@ document.addEventListener("click", function(e){
       el.classList.add("bad"); el.disabled = true;
       (quizSession.bad[qi] = quizSession.bad[qi] || {})[oi] = 1;
       var more = (quizSession.hint[qi] || 0) < quizLadder(qi).length;
-      fb.className = "qfb bad"; fb.innerHTML = bitArt("think", "answer-bit") + "不太對，再想想看。" + (more ? "下面多給你一段提示。" : "") + "這一題已收進錯題本，明天會再複習一次。";
+      quizSession.combo = 0;
+      fb.className = "qfb bad"; fb.innerHTML = bitArt("think", "answer-bit") + "不太對，再想想看。" + (more ? "下面多給你一段提示。" : "") + "這一題已收進錯題本，明天會再複習一次。" + soundAskHTML();
       if (more) quizHint(qi, true);
       noteWrong(lid, qi); memNoteQuizWrong(lid, qi, oi); commit(before);
-      sfx("wrong");
+      sfx("wrong"); buzz([30, 40, 30]);
     }
     if (compactLesson.matches && lessonOpen){
       showLessonPage(quizPage + qi, true);

@@ -3,12 +3,15 @@ module.exports = async function(){
   const results = [], check = (ok, name) => results.push([!!ok, name]);
   const find = sel => document.querySelector(sel);
   const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  /* Bit V5 起的平面插圖把動畫改名成 bit-v5-*；減少動態效果時 Bit 換成靜態 PNG（img.bit-static），沒有可動的部位 */
   const animates = (sel, name) => {
     const el = find(sel);
-    return el && getComputedStyle(el).animationName === (reduce ? "none" : name);
+    if (!el && reduce && / \.bit-/.test(sel)){ const host = sel.split(" .bit-")[0], h = find(host); return !!(find(host + " img.bit-static") || (h && h.matches("img.bit-static"))); }
+    const got = el && getComputedStyle(el).animationName;
+    return !!el && (reduce ? got === "none" : got === name || got === name.replace(/^bit-/, "bit-v5-"));
   };
   check(reduce ? find("#npc img.heroart") && find("#path img.trail-bit") :
-    animates("#npc .bit-arm-l","bit-type") && animates("#path .bit-arm-r","bit-point"), "首頁打字、地圖指路與靜態插圖");
+    animates("#npc .bit-arm-l","bit-type") && animates("#path .bit-look","bit-scan"), "首頁打字、地圖指路與靜態插圖");
   st.gpt = planBlank();
   st.gpt.days = [{date:today(), items:[{t:"閱讀筆記", min:10, s:"todo", done:false}], co:[]}];
   render();
@@ -22,9 +25,9 @@ module.exports = async function(){
   const quiz = LESSONS.d1.quiz;
   answer(0, quiz[0].a === 0 ? 1 : 0);
   check(animates("#lesson-quiz .qopt.bad", "try-again") && animates("#qh-0 .hintbox", "bit-arrive"), "答錯只晃動錯誤選項並顯示提示");
-  check(animates("#qfb-0 .bit-jump","bit-tilt"), "答錯時 Bit 歪頭思考");
+  check(animates("#qfb-0 .bit-jump","bit-ponder"), "答錯時 Bit 歪頭思考");
   answer(0, quiz[0].a);
-  check(animates("#qfb-0 .bit-jump","bit-yes"), "答對時 Bit 點頭");
+  check(animates("#qfb-0 .bit-jump","bit-nod"), "答對時 Bit 點頭");
   check(animates("#lesson-quiz .qopt.ok", "right-answer") && animates("#qfb-0", "bit-arrive"), "答對與解說");
   for (let i=1; i<quiz.length; i++) answer(i, quiz[i].a);
   showLessonPage(quizPage + quiz.length);
@@ -40,8 +43,7 @@ module.exports = async function(){
   check(!find("#work-result .checked-now"), "自動檢查不重播未改變的結果");
   closeWork();
   check(animates(".finish-banner .bit-jump", "bit-hop") && !!find(".finish-banner .reward-burst") === !reduce, "完成任務後顯示成果");
-  check(["hat", "wave", "kick", "look", "laugh"].every((name,i) =>
-    animates(".finish-bit .bit-" + ["hat", "arm-r", "foot-l", "look", "mouth"][i], "bit-" + name)), "Bit 的帽子、手腳和表情分開動作");
+  check(animates(".finish-bit .bit-hat", "bit-hat") && animates(".finish-bit .bit-arm-l", "bit-cheer-arms") && animates(".finish-bit .bit-shadow", "bit-shadow"), "Bit 的帽子、手臂和影子分開動作");
   setView("map", true);
   check(!find("#path .stamped"), "專注學習視窗關閉前不播放地圖動畫");
   closeFlow();

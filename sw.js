@@ -2,7 +2,7 @@
    字型、Vue（jsDelivr）與 Firebase 程式庫放獨立快取，先用快取、背景更新。
    改了檔案要上線時，把 VERSION 加 1，手機上的 App 才會換新版。
    加了新的 js 檔或 img/ 裡的圖，也要加進 CORE（tests/verify.cjs 會檢查）。 */
-const VERSION = "fq-v54";
+const VERSION = "fq-v60";
 const LIB = "fq-lib";
 const isLib = (u) => /fonts\.(googleapis|gstatic)\.com$/.test(u.hostname) || u.hostname === "cdn.jsdelivr.net" || (u.hostname === "www.gstatic.com" && u.pathname.startsWith("/firebasejs/"));
 const CORE = [
@@ -10,6 +10,7 @@ const CORE = [
   "./index.html",
   "./manifest.webmanifest",
   "./css/style.css",
+  "./css/bit.css",
   "./js/theme.js",
   "./img/codeding.svg",
   "./icon-192.png",
@@ -22,11 +23,36 @@ const CORE = [
   "./img/badge_check.png",
   "./img/badge_code.png",
   "./img/badge_star.png",
+  "./img/medal_first.png",
+  "./img/medal_s3.png",
+  "./img/medal_s7.png",
+  "./img/medal_boss1.png",
+  "./img/medal_push.png",
+  "./img/medal_pr1.png",
+  "./img/medal_mini.png",
+  "./img/medal_xp500.png",
+  "./img/medal_tw.png",
+  "./img/medal_xp2000.png",
+  "./img/medal_vue.png",
+  "./img/medal_quiz1.png",
+  "./img/medal_cards20.png",
+  "./img/medal_chest1.png",
+  "./img/medal_grad.png",
+  "./img/medal_mem1.png",
+  "./img/medal_mem7.png",
+  "./img/medal_trial1.png",
+  "./img/medal_abyss3.png",
+  "./img/medal_note5.png",
+  "./img/medal_lv4.png",
   "./img/celebrate.png",
   "./img/chest.png",
+  "./img/chest_open.png",
+  "./img/yes.png",
+  "./img/flame.png",
+  "./img/xp.png",
   "./img/hero.png",
-  "./img/coding.webp",
-  "./img/explorer.webp",
+  "./img/coding.png",
+  "./img/explorer.png",
   "./img/nav_knowledge.svg",
   "./img/nav_learn.svg",
   "./img/nav_map.svg",

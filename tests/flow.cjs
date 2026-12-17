@@ -5,7 +5,8 @@ module.exports = async ({sol}) => {
   const out = [], ok = (c, m) => out.push([!!c, m]);
   const wait = (ms) => new Promise(r => setTimeout(r, ms));
   const saved = JSON.stringify(st), t = today(), yest = memAdd(t, -1);
-  const fresh = () => { st = normalize(blank()); st.learningV2 = fq2Normalize(undefined); saveLocal(); render(); };
+  // 換存檔時順便關掉「連續天數」整頁畫面（每天第一次打卡會跳出來，要按「繼續」才關）
+  const fresh = () => { pendingStreak = false; hideClear(); st = normalize(blank()); st.learningV2 = fq2Normalize(undefined); saveLocal(); render(); };
   const ready = (id) => { (fq2Needed([id]) || []).forEach(p => { if (p !== id) st.done[p] = yest; }); };   // 前置都完成
   const setCode = async (key, src) => {
     if (WORK[key].mode === "terminal"){

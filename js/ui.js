@@ -6,6 +6,7 @@ var clearTimer = null;
 function showClear(idx){
   var sg = STAGES[idx], next = STAGES[idx+1];
   var box = document.getElementById("clear-box");
+  box.classList.remove("streak-box");
   box.innerHTML = bitArt("cheer", "clear-art")+
     '<h2 class="clear-h" id="clear-title">階段挑戰通過！</h2>'+
     '<p>完成「'+esc(sg.boss.t)+'」，獲得稱號「'+esc(REGIONS[idx].title)+'」</p>'+
@@ -15,8 +16,58 @@ function showClear(idx){
   var b = box.querySelector("button"); if (b) b.focus();
   clearTimeout(clearTimer); clearTimer = setTimeout(hideClear, 5000);
 }
-function hideClear(){ clearTimeout(clearTimer); document.getElementById("clear").hidden = true; }
+function hideClear(){
+  clearTimeout(clearTimer); document.getElementById("clear").hidden = true;
+  /* 連續天數畫面關掉後，焦點回到打開前的位置 */
+  var back = streakOpener; streakOpener = null;
+  if (back && back !== document.body && document.body.contains(back) && back.focus) back.focus({preventScroll:true});
+  else if (back && document.activeElement && document.activeElement.closest && document.activeElement.closest("#clear")) document.activeElement.blur();
+  if (pendingStreak) setTimeout(maybeShowStreak, 300);
+}
 
+/* 最近 7 天：有學打勾，時間設定成「不學習」又沒學的日子標「休」（不會中斷連續天數） */
+function streakWeekHTML(s){
+  var wd = ["日", "一", "二", "三", "四", "五", "六"], t = today(), rest = streakRestFn();
+  var html = '<ol class="week" aria-label="最近 7 天打卡">';
+  for (var k = 6; k >= 0; k--){
+    var d = shift(t, -k), on = !!(s.dates && s.dates[d]), off = !on && d !== t && rest(d), p = d.split("-");
+    var w = wd[new Date(+p[0], +p[1] - 1, +p[2]).getDay()];
+    html += '<li class="day' + (on ? " done" : off ? " rest" : "") + (d === t ? " today" : "") + '"><span>' + w + '</span><b>' + (on ? ICON.check : off ? "休" : d === t ? "·" : "") + '</b><span class="visually-hidden">' + esc(md(d)) + (on ? " 已打卡" : off ? " 休息日" : " 沒有打卡") + '</span></li>';
+  }
+  return html + '</ol>';
+}
+
+/* 每天第一次打卡：等課程、程式實作這些視窗都關掉，再整頁顯示「連續 N 天」，要按「繼續」才關。 */
+var pendingStreak = false, streakTimer = null, streakOpener = null;
+function queueStreak(){ pendingStreak = true; setTimeout(maybeShowStreak, 450); }
+function maybeShowStreak(){
+  if (!pendingStreak) return;
+  if (topOverlay()){ clearTimeout(streakTimer); streakTimer = setTimeout(maybeShowStreak, 800); return; }   // 視窗還開著：過一下再看
+  pendingStreak = false;
+  var s = stats();
+  if (s.todayActive) showStreak(s);   // 等待期間取消了完成（或換了存檔）就不顯示
+}
+function streakMilestone(n){
+  return n >= 100 ? "100 天！你已經把寫程式變成習慣了。" : n >= 30 ? "連續一個月！穩穩地往前走。" : n >= 7 ? "連續一週！最難的開頭已經過了。" :
+    n === 1 ? "今天開始一段新的連續紀錄。明天再來一次就是 2 天。" : "明天再學一點，就能延續下去。";
+}
+function showStreak(s){
+  var box = document.getElementById("clear-box");
+  box.innerHTML = '<div class="streak-hero" aria-hidden="true">' + bitArt("streak", "streak-hero-bit") + '</div>' +
+    '<p class="streak-num">' + s.streak + '</p>' +
+    '<h2 class="clear-h streak-h" id="clear-title">連續 ' + s.streak + ' 天！</h2>' +
+    '<p>' + esc(streakMilestone(s.streak)) + '</p>' + streakWeekHTML(s) +
+    '<button class="btn" data-act="clear-close">繼續</button>';
+  box.classList.add("streak-box");
+  streakOpener = document.activeElement || document.body;
+  document.getElementById("clear").hidden = false;
+  sfx("quest"); buzz([20, 40, 30]);
+  var b = box.querySelector("button"); if (b) b.focus();
+  clearTimeout(clearTimer);
+}
+
+/* 連對 2 題以上才顯示 */
+function comboChip(n){ return n >= 2 ? '<span class="combo-chip">' + ICON.flame + '連對 ' + n + ' 題</span>' : ""; }
 /* ---------- Rendering ---------- */
 function esc(s){ return String(s).replace(/[&<>"']/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]; }); }
 /* 2.0 用詞：課程與任務內容裡的舊名稱，顯示時換成新名稱（內容資料本身不改，避免動到驗收與存檔比對） */
@@ -24,6 +75,30 @@ function term(t){ return String(t).replace(/練功場/g, "程式實作").replace
 function fmt(t){ return esc(term(t)).replace(/`([^`]+)`/g, '<code class="ic">$1</code>').replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>"); }
 function needsQuiz(id){ return !!LESSONS[id] && !st.quiz[id] && !st.done[id]; }
 
+/* V6 — collectible illustrations keyed by stable achievement ID. No achievement rules change. */
+var MEDAL_ART = {
+  "first": "medal_first.png",
+  "s3": "medal_s3.png",
+  "s7": "medal_s7.png",
+  "boss1": "medal_boss1.png",
+  "push": "medal_push.png",
+  "pr1": "medal_pr1.png",
+  "mini": "medal_mini.png",
+  "xp500": "medal_xp500.png",
+  "tw": "medal_tw.png",
+  "xp2000": "medal_xp2000.png",
+  "vue": "medal_vue.png",
+  "quiz1": "medal_quiz1.png",
+  "cards20": "medal_cards20.png",
+  "chest1": "medal_chest1.png",
+  "grad": "medal_grad.png",
+  "mem1": "medal_mem1.png",
+  "mem7": "medal_mem7.png",
+  "trial1": "medal_trial1.png",
+  "abyss3": "medal_abyss3.png",
+  "note5": "medal_note5.png",
+  "lv4": "medal_lv4.png"
+};
 function renderBadges(s){
   var got = earnedBadges(s), count = Object.keys(got).length, pics = ["badge_star.png", "badge_code.png", "badge_check.png"];
   var next = BADGES.find(function(b){ return !got[b.id]; });
@@ -31,7 +106,7 @@ function renderBadges(s){
   document.getElementById("badge-count").textContent = "成就徽章 · 已獲得 "+count+" / "+BADGES.length;
   document.getElementById("badges").innerHTML = BADGES.map(function(b, i){
     var on = !!got[b.id];
-    return '<div class="achievement badge'+(on?" on":" locked")+'"><img src="img/'+pics[i % pics.length]+'" alt="" loading="lazy"><b class="bn">'+esc(b.n)+'</b><small class="bd">'+(on?"已獲得 · ":"未獲得 · ")+esc(b.d)+'</small></div>';
+    return '<div class="achievement badge'+(on?" on":" locked")+'"><img src="img/'+(MEDAL_ART[b.id] || pics[i % pics.length])+'" alt="" loading="lazy"><b class="bn">'+esc(b.n)+'</b><small class="bd">'+(on?"已獲得 · ":"未獲得 · ")+esc(b.d)+'</small></div>';
   }).join("");
 }
 
@@ -46,6 +121,7 @@ function render(){
   var s = stats();
   renderHUD(s); renderNav(s); renderWorld(s); renderAdventure(); renderCodex(s); renderBadges(s); renderGrowth(s); renderReset(); renderCompany(); renderCpList(); renderMemory(); renderGptCard(); renderSchedule(); renderBudgetSet(); renderBackup(); renderCloudCard(); renderCoachCard();
   refreshLesson(); renderDlg(); renderWorkResult(); renderMusicUI();
+  if (pendingStreak) setTimeout(maybeShowStreak, 450);
 }
 
 /* ---------- V2.1 圖示（線條 SVG）與插圖 ---------- */
@@ -61,7 +137,7 @@ var ICON = {
   calendar: svgIco('<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18m-13 5h2m4 0h2"/>'),
   magic: svgIco('<path d="M10 4l2.3 6.7L19 13l-6.7 2.3L10 22l-2.3-6.7L1 13l6.7-2.3L10 4ZM19 2v6m-3-3h6"/>'),
   copy: svgIco('<rect x="8" y="8" width="13" height="13" rx="2"/><path d="M15 5V4a1 1 0 0 0-1-1H5a2 2 0 0 0-2 2v9a1 1 0 0 0 1 1h1"/>'),
-  bolt: svgIco('<path d="M14 2 4 14h7l-1 8 10-12h-7z"/>'),
+  bolt: '<img class="ico xp-icon" src="img/xp.png" alt="" aria-hidden="true">',
   check: svgIco('<path d="M5 12.5l4.5 4.5L19 7.5"/>'),
   lock:  svgIco('<rect x="5.5" y="10.5" width="13" height="9.5" rx="2.5"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/>'),
   play:  '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/></svg>',
@@ -72,11 +148,11 @@ var ICON = {
   chev:  svgIco('<path d="M9.5 6l6 6-6 6"/>'),
   prev:  svgIco('<path d="M14.5 6l-6 6 6 6"/>'),
   plus:  svgIco('<path d="M12 5v14M5 12h14"/>'),
-  flame: '<svg class="ico flame" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5c.6 3.2 4.5 5 5.6 9 1 3.8-1.4 9-5.6 9s-6.8-3.4-6-7.4c.5-2.3 2-3.2 2.4-5.4 1.4 1.1 1.6 2.6 1.6 2.6s2.6-2.2 2-7.8z" fill="#ff9600"/><path d="M12 12.5c1.6 1.6 3 3 2.4 5.2-.4 1.5-1.4 2.3-2.4 2.3s-2.4-.9-2.4-2.6c0-1.5 1.3-2.4 2.4-4.9z" fill="#ffc800"/></svg>',
+  flame: '<img class="ico flame" src="img/flame.png" alt="" aria-hidden="true">',
   book:  svgIco('<path d="M4 5.5c3-1 5.5-.6 8 1.2 2.5-1.8 5-2.2 8-1.2V19c-3-1-5.5-.6-8 1.2-2.5-1.8-5-2.2-8-1.2z"/><path d="M12 6.7v13.5"/>')
 };
 function art(name, alt, cls){ return '<img class="' + (cls || "art") + '" src="img/' + name + '" alt="' + esc(alt || "") + '"' + (alt ? "" : ' aria-hidden="true"') + ' loading="lazy" decoding="async">'; }
-/* 第 2 階段的章節圖（world2）跟內容不合，先用章節色帶代替（Gate 4 決定：不使用有問題的圖） */
+/* V5 島嶼對應七個 FQ2_LEVELS 主題。 */
 function worldArt(li, cls){
   var L = FQ2_LEVELS[li];
   if (!L) return '<span class="' + (cls || "art") + ' band" aria-hidden="true"><b>' + (li + 1) + '</b></span>';
@@ -150,20 +226,9 @@ function stampTrail(node){
   }, 900);
 }
 
-function dailyChestArt(){
-  return '<svg aria-hidden="true" class="chest-art" viewBox="0 0 96 88">' +
-    '<defs><linearGradient id="chest-gold" x2="0" y2="1"><stop stop-color="#fff48d"/><stop offset=".48" stop-color="#ffce23"/><stop offset="1" stop-color="#ff9909"/></linearGradient></defs>' +
-    '<ellipse cx="48" cy="81" rx="39" ry="5" fill="#ad5100" opacity=".2"/>' +
-    '<g class="chest-lid"><path d="M9 44V32Q9 17 24 17H72Q87 17 87 32V44Z" fill="url(#chest-gold)" stroke="#d67a05" stroke-width="3"/>' +
-    '<path d="M20 41V33Q20 25 27 25H69Q76 25 76 33V41" fill="#bc510b"/><path d="M28 25H68" stroke="#ee8612" stroke-width="5"/></g>' +
-    '<g class="chest-light" fill="#ffcb18"><path d="M13 46L4 24L36 35L47 13L61 35L92 23L83 46Z" fill="#fff58c"/>' +
-    '<path d="M48 12L53 25L67 26L56 35L59 48H37L40 35L29 26L43 25Z" stroke="#fff" stroke-width="3"/>' +
-    '<path d="M16 5L19 13L27 16L19 19L16 27L13 19L5 16L13 13ZM80 1L82 7L88 9L82 11L80 17L78 11L72 9L78 7Z"/></g>' +
-    '<rect x="10" y="43" width="76" height="37" rx="7" fill="url(#chest-gold)" stroke="#d67a05" stroke-width="3"/>' +
-    '<rect x="19" y="51" width="58" height="21" rx="3" fill="#b54b0a"/><path d="M20 58H76V70H20Z" fill="#e6740e"/>' +
-    '<rect x="7" y="41" width="82" height="8" rx="3" fill="url(#chest-gold)"/>' +
-    '<rect x="37" y="39" width="22" height="24" rx="6" fill="#ffcf25" stroke="#fff184" stroke-width="3"/>' +
-    '<path d="M48 43L51 49L56 51L51 54L48 59L45 54L40 51L45 49Z" fill="#9b400a"/></svg>';
+function dailyChestArt(opened){
+  if (bitReducedMotion()) return art(opened ? "chest_open.png" : "chest.png", "", "chest-art");
+  return "<svg class=\"chest-art\" xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 96 88\" aria-hidden=\"true\"><ellipse cx=\"48\" cy=\"81\" rx=\"36\" ry=\"3.5\" fill=\"#E2D3F8\"/><g class=\"chest-lid\"><path d=\"M11 40 V31 Q11 16 26 16 H70 Q85 16 85 31 V43 H11Z\" fill=\"#CB790D\"/><path d=\"M11 36 V31 Q11 16 26 16 H70 Q85 16 85 31 V38Z\" fill=\"#FFCE00\"/><rect x=\"20\" y=\"20\" width=\"7\" height=\"20\" rx=\"3\" fill=\"#F5AE1A\"/><rect x=\"69\" y=\"20\" width=\"7\" height=\"20\" rx=\"3\" fill=\"#F5AE1A\"/><path d=\"M15.5 29 Q17 20 26 20 H38\" fill=\"none\" stroke=\"#FFE889\" stroke-width=\"3\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><rect x=\"9\" y=\"35\" width=\"78\" height=\"7\" rx=\"3\" fill=\"#FFE16D\"/></g><g class=\"chest-light\"><path d=\"M12 42 Q14 37 20 37 H76 Q82 37 84 42 L79 47 H17Z\" fill=\"#955116\"/><g transform=\"translate(48 32) scale(0.9)\"><path d=\"M0 -8 Q1 -3 3 -2 L7 -1 Q9 0 7 1 L3 2 Q1 3 0 8 Q-1 3 -3 2 L-7 1 Q-9 0 -7 -1 L-3 -2 Q-1 -3 0 -8Z\" fill=\"#FFF09B\"/></g><g transform=\"translate(7 11) scale(0.5)\"><path d=\"M0 -8 Q1 -3 3 -2 L7 -1 Q9 0 7 1 L3 2 Q1 3 0 8 Q-1 3 -3 2 L-7 1 Q-9 0 -7 -1 L-3 -2 Q-1 -3 0 -8Z\" fill=\"#FFCE00\"/></g><g transform=\"translate(89 13) scale(0.5)\"><path d=\"M0 -8 Q1 -3 3 -2 L7 -1 Q9 0 7 1 L3 2 Q1 3 0 8 Q-1 3 -3 2 L-7 1 Q-9 0 -7 -1 L-3 -2 Q-1 -3 0 -8Z\" fill=\"#FFCE00\"/></g></g><rect x=\"11\" y=\"40\" width=\"74\" height=\"38\" rx=\"8\" fill=\"#C96A0B\"/><rect x=\"11\" y=\"40\" width=\"74\" height=\"33\" rx=\"8\" fill=\"#FFCE00\"/><rect x=\"20\" y=\"42\" width=\"7\" height=\"29\" rx=\"3\" fill=\"#F5AE1A\"/><rect x=\"69\" y=\"42\" width=\"7\" height=\"29\" rx=\"3\" fill=\"#F5AE1A\"/><rect x=\"9\" y=\"40\" width=\"78\" height=\"7\" rx=\"3\" fill=\"#FFE16D\"/><rect x=\"37\" y=\"41\" width=\"22\" height=\"23\" rx=\"5\" fill=\"#C9760E\"/><rect x=\"37\" y=\"39\" width=\"22\" height=\"22\" rx=\"5\" fill=\"#FFF092\"/><rect x=\"42\" y=\"43\" width=\"12\" height=\"13\" rx=\"3\" fill=\"#F5AE1A\"/><ellipse cx=\"48\" cy=\"48\" rx=\"2.4\" ry=\"2.4\" fill=\"#2C203F\"/><rect x=\"46.7\" y=\"48\" width=\"2.6\" height=\"4.5\" rx=\"1\" fill=\"#2C203F\"/></svg>";
 }
 
 var CHEST_XP = 20;
@@ -358,7 +423,7 @@ function renderWorld(s){
     var e = FQ2_Q[id], q = QUEST_INDEX[id].q;
     eyebrow = (FROM[fc.from] || "推薦學習") + (e ? " · LEVEL " + pad2(e.li + 1) : ""); title = q.t;
     sub = fc.kind === "review" ? "先複習 " + fc.rev.n + " 題，再學這一課" : flowUnitName(id);
-    img = fc.kind === "review" ? "hero.png" : "coding.webp";
+    img = fc.kind === "review" ? "hero.png" : "coding.png";
   } else if (fc.kind === "review"){
     eyebrow = "今日複習"; title = "先喚醒之前學過的知識"; sub = "記憶複習有 " + memDueCount() + " 題到期，複習完再開始新課。"; img = "hero.png";
   } else if (allCleared){
@@ -373,13 +438,12 @@ function renderWorld(s){
     sub += (sub ? "　" : "") + (est ? "約 " + est + " 分鐘" : "");
     if (phase) eyebrow += "　" + phase;
   }
-  if (!nid && !allCleared && stageState(ci) === "open") side += '<button class="btn ghost sm" data-act="bossdlg" data-s="' + ci + '">階段挑戰：' + esc(STAGES[ci].boss.t) + '</button>';
+  if (!nid && !allCleared && stageState(ci) === "open") side += '<button class="btn ghost sm" data-act="bossdlg" data-s="' + ci + '">' + ICON.star + '階段挑戰：' + esc(STAGES[ci].boss.t) + '</button>';
   if (id) side += '<button class="btn action-outline sm" data-act="quest" data-q="' + id + '">' + ICON.book + '任務說明</button>';
   side += '<button class="btn action-outline sm" data-act="flow-cps">' + ICON.flag + '階段能力驗收</button>';
   if (!s.todayActive && !allCleared) side += '<button class="btn action-outline sm" data-act="mini" title="打開昨天的程式碼，改一個字">' + ICON.bolt + '迷你任務<span class="mini-points">+' + MINI_XP + ' XP</span></button>';
-  var mood = img === "coding.webp" ? "coding" : img === "hero.png" ? "welcome" : img === "celebrate.png" ? "cheer" : "rest";
-  var hero = mood === "rest" || matchMedia("(prefers-reduced-motion: reduce)").matches
-    ? art(img, "", "heroart") : bitArt(mood, "heroart");
+  var mood = img === "coding.png" ? "coding" : img === "hero.png" ? "welcome" : img === "celebrate.png" ? "cheer" : "rest";
+  var hero = bitArt(mood, "heroart");
   document.getElementById("npc").innerHTML =
     '<div class="herocopy"><span class="eyebrow">' + esc(eyebrow) + '</span><h2 class="hero-title">' + esc(title) + '</h2><p>' + esc(sub) + '</p>' +
     '<div class="lessoncall">' + acts + '</div></div>' + hero +
@@ -390,15 +454,10 @@ function renderWorld(s){
   document.getElementById("budget-pill").innerHTML = '<button class="pilltime" data-act="budget-jump" aria-label="今天可用時間 ' + b.min + ' 分鐘，調整">' + ICON.clock + '<span>' + b.min + ' 分鐘</span></button>';
 
   /* 連續學習 */
-  var wd = ["日", "一", "二", "三", "四", "五", "六"], t = today(), days = [];
-  for (var k = 6; k >= 0; k--) days.push(shift(t, -k));
   document.getElementById("streak-card").innerHTML =
-    '<div class="between"><h3>連續學習</h3><span class="streakstat">' + art("streak.png", "", "streak-art") + s.streak + ' 天</span></div>' +
-    '<ol class="week" aria-label="最近 7 天打卡">' + days.map(function(d){
-      var on = !!(s.dates && s.dates[d]), p = d.split("-"), w = wd[new Date(+p[0], +p[1] - 1, +p[2]).getDay()];
-      return '<li class="day' + (on ? " done" : "") + (d === t ? " today" : "") + '"><span>' + w + '</span><b>' + (on ? ICON.check : d === t ? "·" : "") + '</b><span class="visually-hidden">' + esc(md(d)) + (on ? " 已打卡" : " 沒有打卡") + '</span></li>';
-    }).join("") + '</ol>' +
-    '<p class="small">完成一個有效學習單元，就算今天打卡（迷你任務也算）。最長紀錄 ' + s.bestStreak + ' 天。</p>';
+    '<div class="between"><h3>連續學習</h3><span class="streak-celebration"><span class="streakstat">' + ICON.flame + s.streak + ' 天</span>' + (s.todayActive ? bitArt("streak", "streak-bit") : "") + '</span></div>' +
+    streakWeekHTML(s) +
+    '<p class="small">完成一個有效學習單元，就算今天打卡（迷你任務也算）。時間設定成「不學習」的日子不會中斷。最長紀錄 ' + s.bestStreak + ' 天。</p>';
 
   /* 頂端的提醒：最近的公司驗收（14 天內）和有時程風險的階段能力驗收；沒有要注意的就不出現 */
   document.getElementById("today-alert").innerHTML = todayAlertHTML();
@@ -413,9 +472,10 @@ function renderWorld(s){
     '<h3>每日任務</h3>' +
     '<ul class="daily">' + ti.objs.map(function(o, i){
       var achieved = o.ok && prevGoals[i] && (!prevGoals[i].classList.contains("ok") || prevGoals[i].classList.contains("pending-goal"));
-      return '<li class="' + (achieved ? "ok pending-goal" : o.ok ? "ok" : "") + '"><span class="box" aria-hidden="true">' + (o.ok ? ICON.check : "") + '</span><span class="txt">' + esc(o.t) + (o.ok ? '<span class="visually-hidden">（已完成）</span>' : "") + '</span><span class="prog">' + o.prog + '</span></li>';
+      var pp = o.prog.split("/"), pct = Math.round(100 * Math.min(1, (+pp[0] || 0) / (+pp[1] || 1)));
+      return '<li class="' + (achieved ? "ok pending-goal" : o.ok ? "ok" : "") + '"><span class="box" aria-hidden="true">' + (o.ok ? ICON.check : "") + '</span><span class="txt">' + esc(o.t) + (o.ok ? '<span class="visually-hidden">（已完成）</span>' : "") + '<span class="dbar" aria-hidden="true"><i style="width:' + pct + '%"></i></span></span><span class="prog">' + o.prog + '</span></li>';
     }).join("") + '</ul>' +
-    '<div class="chest' + (ti.ready && !ti.opened ? " ready" : "") + (ti.opened ? " opened" : "") + '">' + dailyChestArt() + '<div class="ct">' +
+    '<div class="chest' + (ti.ready && !ti.opened ? " ready" : "") + (ti.opened ? " opened" : "") + '">' + dailyChestArt(ti.opened) + '<div class="ct">' +
       (ti.opened ? '<b>寶箱已打開</b><span class="hint">獲得 +' + CHEST_XP + ' XP。明天會有新的寶箱。</span>'
         : ti.ready ? '<b>寶箱可以打開了！</b><div><button class="btn sm" data-act="chest">打開寶箱 +' + CHEST_XP + ' XP</button></div>'
         : '<b>每日寶箱</b><span class="hint">完成上面三個目標，就能打開寶箱拿 +' + CHEST_XP + ' XP。</span>') +
@@ -518,12 +578,27 @@ function renderAdventure(){
       var star = fq2Level(st, id) >= 3 ? '<span class="tiny-star" title="能獨立實作（Lv3）">★</span>' : "";
       var tag = q.track === "company" ? '<span class="status">公司實務</span>' : "";
       var mins = metaOf(id).min, next = stt === "next";
-      html += '<div class="node-row' + (next ? " trail-current" : "") + '"><div class="node-wrap" style="--offset:' + ZIG[k % ZIG.length] + 'px">' +
+      /* 目前關卡：外圈進度環（這個任務的步驟完成幾步）＋上方「開始／繼續」泡泡 */
+      var ring = "", bubble = "";
+      if (next){
+        var F = typeof fq2FlowSteps === "function" && typeof flowEnv === "function" ? fq2FlowSteps(st, id, flowEnv()) : null;
+        var sd = F ? F.steps.filter(function(x){ return x.done; }).length : 0, sn = F ? F.steps.length : 0;
+        ring = ' style="--ring:' + (sn ? Math.round(100 * sd / sn) : 0) + '"';
+        bubble = '<span class="node-bubble" aria-hidden="true">' + (sd ? "繼續" : "開始") + '</span>';
+      }
+      var aria = lbl + (next && sn ? " · 已完成 " + sd + " / " + sn + " 步" : "");
+      html += '<div class="node-row' + (next ? " trail-current" : "") + (stt === "done" ? " trail-past" : "") + '"><div class="node-wrap" style="--offset:' + ZIG[k % ZIG.length] + 'px">' +
         trailLine(k, ids.length) +
-        '<button id="trail-' + id + '" class="node ' + cls + '" data-act="quest" data-q="' + id + '" data-st="' + stt + '"' + (next ? ' aria-current="step"' : "") + ' aria-label="' + esc(q.t + "（" + lbl + "）") + '">' + face + star + '</button>' +
+        (next ? '<span class="node-ring"' + ring + '>' + bubble : "") +
+        '<button id="trail-' + id + '" class="node ' + cls + '" data-act="quest" data-q="' + id + '" data-st="' + stt + '"' + (next ? ' aria-current="step"' : "") + ' aria-label="' + esc(q.t + "（" + aria + "）") + '">' + face + star + '</button>' + (next ? '</span>' : "") +
         '<label class="node-label" for="trail-' + id + '">' + esc(q.t) + '<small>' + lbl + (mins ? " · " + mins + " 分鐘" : "") + (fq2Level(st, id) >= 3 ? " · 能獨立實作" : "") + '</small>' + tag + '</label></div>' +
-        (next ? (matchMedia("(prefers-reduced-motion: reduce)").matches ? art("explorer.webp", "", "trail-bit") : bitArt("explore", "trail-bit")) : "") + '</div>';
+        (next ? bitArt("explore", "trail-bit") : "") + '</div>';
     });
+    /* 單元終點的寶箱：單元全部完成就打開（只是標示進度，不另外給 XP） */
+    if (ids.length){
+      var unitDone = completed === ids.length;
+      html += '<div class="unit-chest' + (unitDone ? " open" : "") + '"><img src="img/' + (unitDone ? "chest_open.png" : "chest.png") + '" alt="" decoding="async"><span>' + (unitDone ? "單元完成！" : "完成這個單元：還差 " + (ids.length - completed) + " 個任務") + '</span></div>';
+    }
     html += '</section>';
   });
   I.bosses.forEach(function(i){

@@ -1606,7 +1606,7 @@ button:is(.linkbtn,.btn.ghost):active:not(:disabled){background:var(--brand-ligh
   .reward-burst i:nth-child(even){animation-delay:.25s}
   .daily .achieved .box,.daily .achieved .prog{animation:reward-pop .4s}
   .daily .achieved path{animation:tick-in .32s .08s ease-out backwards}
-  #lesson-quiz .qfb.ok,#lesson-quiz .qfb.bad,#lesson-quiz .qhints .hintbox:last-child,.finish-list li{animation:bit-arrive .26s ease-out backwards}
+  #lesson-quiz .qfb.ok,#lesson-quiz .qfb.bad,.study-dock .qfb.ok,#lesson-quiz .qhints .hintbox:last-child,.finish-list li{animation:bit-arrive .26s ease-out backwards}
   .finish-list li:nth-child(2){animation-delay:.09s}
   .finish-list li:nth-child(3){animation-delay:.18s}
   @keyframes try-again{20%,60%{transform:translateX(-4px)}40%,80%{transform:translateX(4px)}}
@@ -1730,3 +1730,157 @@ button:is(.linkbtn,.btn.ghost):active:not(:disabled){background:var(--brand-ligh
   @keyframes bit-ponder{0%{transform:rotate(30deg)}46%,80%{transform:rotate(-79deg)}}
   @keyframes bit-yes{25%{transform:scale(1.06,.85)}55%{transform:translateY(-9px) rotate(6deg)}82%{transform:scale(1.04,.94)}}
 }
+
+/* ---------- 連續天數：休息日、每天第一次打卡畫面、連對、音效詢問 ---------- */
+.day.rest b{background:var(--night-soft,#E8F4FC);color:var(--night-secondary,#2C79B5);font-size:12px;font-weight:800}
+.clear-box.streak-box{gap:8px;padding:28px 22px 22px;width:min(380px,100%)}
+.streak-hero .flame{width:88px;height:88px}
+.streak-num{margin:-6px 0 0;font-size:56px;line-height:1;font-weight:900;color:var(--night-warning,#E07A00)}
+.streak-h{color:var(--ink)}
+.streak-box .week{width:100%;margin:6px 0 10px}
+.streak-box .btn{width:100%;min-height:48px}
+@media (prefers-reduced-motion: no-preference){
+  .streak-box .streak-hero{animation:reward-pop .5s ease-out}
+  .streak-box .day.today.done b{animation:reward-pop .45s .25s ease-out both}
+}
+.combo-chip{display:inline-flex;align-items:center;gap:3px;margin-right:6px;padding:2px 9px 2px 5px;border-radius:999px;background:var(--night-warning-bg,#FFF1DD);color:var(--night-warning,#B35A00);font-size:13px;font-weight:800;vertical-align:middle}
+.combo-chip .flame{width:16px;height:16px}
+.sound-ask{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin-top:10px;padding-top:10px;border-top:1px solid currentColor;border-top-color:color-mix(in srgb,currentColor 25%,transparent);color:var(--ink);font-weight:600;font-size:14px}
+
+/* ==========================================================================
+   顏色分工與按鈕三層（參考多鄰國的做法，保留扣叮的紫色品牌）
+   每個顏色只代表一件事：
+     紫 --brand    品牌、每個畫面唯一的主要按鈕、目前位置
+     綠 --accent   答對、完成、進度（原本的青綠改成綠）
+     紅 --red      答錯、刪除
+     金 --reward   XP、寶箱、徽章
+     橘 --streak   連續天數
+     藍 --info     文字連結、資訊、休息日
+   按鈕只有三種：主要（實心紫＋底部深色邊）、次要（白底＋灰框＋底部灰邊、紫字）、文字連結（藍字）。
+   ========================================================================== */
+:root{
+  --accent:#1E7F37;--accent-fill:#2A9944;--accent-light:#E6F6EA;--accent-edge:#9CD6AB;--accent-press:#1B6E30;
+  --streak:#B35400;--streak-fill:#FF8A00;--streak-soft:#FFF0DC;
+  --reward:#8F5300;--reward-fill:#FFC800;--reward-soft:#FFF4D6;
+  --info:#15659F;--info-soft:#E5F2FC;
+  --btn2-line:#E3E2EA;--btn2-ink:var(--brand-deep);
+}
+:root[data-theme=dark]{
+  --accent:#86E19C;--accent-fill:#258A3C;--accent-light:#183A22;--accent-edge:#2F7A45;--accent-press:#145424;
+  --streak:#FFAE4D;--streak-fill:#FF8A00;--streak-soft:#3D2A14;
+  --reward:#FFD36B;--reward-fill:#FFC800;--reward-soft:#3D3115;
+  --info:#7CC8F5;--info-soft:#16303F;
+  --btn2-line:#45424B;--btn2-ink:var(--ink);
+}
+
+/* 完成的關卡、打勾：綠 */
+#path .node.past{box-shadow:0 7px var(--accent-press)}
+
+/* 連續天數：橘。今天還沒打卡才是灰色 */
+.streakstat,.streakstat .ico{color:var(--streak)}
+.streak-art,.streakstat .flame{filter:none}
+.streakstat.off{color:var(--muted)}
+.streakstat.off .flame{filter:grayscale(1);opacity:.55}
+.day.done b{background:var(--streak-fill);color:#fff}
+.day.done b .ico{stroke-width:3}
+:root[data-theme=dark] .day.done b{color:#1c1206}
+.day.rest b{background:var(--info-soft);color:var(--info)}
+.streak-num{color:var(--streak)}
+
+/* XP、寶箱：金 */
+.earned-xp{background:var(--reward-soft);color:var(--reward)}
+.toast .x{color:var(--reward-fill)}
+
+/* 次要按鈕：白底、灰框、底部灰邊、紫字（多鄰國的次要按鈕做法） */
+.btn:is(.secondary,.sky,.action-outline,.action-soft):where(:not(#npc .acts *)):not([aria-pressed=true]):not(:disabled),
+.btn.ghost:where(:not([aria-pressed=true],.hint-btn,.seg *,.rp-times *,.editor-switch *,#npc .acts *)):not(:disabled){
+  background:var(--panel);color:var(--btn2-ink);border:2px solid var(--btn2-line);box-shadow:0 3px 0 var(--btn2-line);font-weight:800
+}
+.btn:is(.secondary,.sky,.action-outline,.action-soft,.ghost):not([aria-pressed=true],.hint-btn):active:not(:disabled){transform:translateY(2px);box-shadow:0 1px 0 var(--btn2-line)}
+.btn:is(.action-outline,.action-soft) .ico,.btn.action-outline .ico{color:var(--brand-deep)}
+:root[data-theme=dark] .btn:is(.action-outline,.action-soft) .ico{color:var(--brand-deep)}
+@media(hover:hover){
+  .btn:is(.secondary,.sky,.action-outline,.action-soft,.ghost):not([aria-pressed=true],.hint-btn):hover:not(:disabled){background:var(--panel-2);border-color:var(--btn2-line);color:var(--btn2-ink)}
+}
+
+/* 文字連結：藍字、不加框 */
+.linkbtn:not([data-act=quest],[data-act=lesson]){color:var(--info);border-color:transparent;background:transparent;font-weight:800}
+@media(hover:hover){.linkbtn:not([data-act=quest],[data-act=lesson]):hover:not(:disabled){background:var(--info-soft);color:var(--info)}}
+
+/* ==========================================================================
+   首頁分三層：主角（推薦學習，最大）→ 每天看（每日任務、連續學習，中等卡片）→ 需要時再看（灰色小標、細框）
+   ========================================================================== */
+.today-more{margin-top:22px}
+.tier-h{margin:0;font-size:13px;font-weight:800;letter-spacing:.04em;color:var(--muted)}
+.today-more :is(.card,#today-alert>*){box-shadow:none}
+.today-more .card{border:1px solid var(--line)}
+/* 主卡下方的次要入口：改成一列一列的清單，不再是四個一樣重的按鈕 */
+#npc .acts{display:flex;flex-direction:column;gap:0;padding:4px 14px;container-type:normal}
+#npc .acts .btn,#npc .acts .btn.ghost,#npc .acts .btn.action-outline{
+  flex:none;width:100%;justify-content:flex-start;flex-direction:row;gap:10px;min-height:44px;padding:8px 2px;
+  background:transparent;border:0;border-radius:0;box-shadow:none;font-size:14px;font-weight:700;color:var(--ink);text-align:left
+}
+#npc .acts .btn + .btn{border-top:1px solid var(--line)}
+#npc .acts .btn::after{content:"";margin-left:auto;width:7px;height:7px;flex:none;border:solid var(--muted);border-width:2px 2px 0 0;transform:rotate(45deg)}
+#npc .acts .btn .ico{color:var(--brand-deep)}
+#npc .acts .btn:active:not(:disabled){transform:none;background:var(--panel-2)}
+@media(hover:hover){#npc .acts .btn:hover:not(:disabled){background:var(--panel-2);color:var(--ink)}}
+#npc .acts .mini-points{margin-left:6px;color:var(--reward);font-weight:800}
+/* 每日任務：每個目標下方一條金色進度條（XP、寶箱用金色） */
+.daily .txt{display:flex;flex-direction:column;gap:5px}
+.dbar{display:block;height:10px;border-radius:6px;background:var(--panel-2);overflow:hidden}
+.dbar i{display:block;height:100%;border-radius:6px;background:var(--reward-fill)}
+.daily li.ok .txt{text-decoration:none}
+.daily li.ok .dbar i{background:var(--accent-fill)}
+#npc .acts [data-act=bossdlg] .ico{color:var(--reward-fill)}
+
+/* ==========================================================================
+   手機課程：答對時底部回饋列（綠底＋解說＋「繼續」）、左上角 ✕
+   ========================================================================== */
+@media(max-width:700px){
+  .study-dock.dock-ok{flex-wrap:wrap;margin-inline:calc(-1 * max(19px,env(safe-area-inset-left,0px)));padding-inline:max(19px,env(safe-area-inset-left,0px));background:var(--accent-light);border-top:0}
+  .study-dock.dock-ok .qfb{flex:1 0 100%;margin:0;padding:4px 0 2px;background:transparent;border-radius:0;color:var(--accent);font-size:15px}
+  .study-dock.dock-ok .qfb .answer-bit{width:58px}
+  .study-dock.dock-ok .green{background:var(--accent-fill);box-shadow:0 4px var(--accent-press)}
+  .study-dock.dock-ok [data-act=study-back]{background:transparent;border-color:var(--accent-edge);box-shadow:none;color:var(--accent)}
+  .lesson-x .lesson-x-t{display:none}
+  .lesson-x{min-width:44px;padding:6px 10px;font-size:20px;line-height:1}
+}
+@media(min-width:701px){.lesson-x>span[aria-hidden]{display:none}}
+.streak-hero .streak-hero-bit{width:170px;height:auto;display:block}
+
+/* ==========================================================================
+   地圖：目前關卡放大＋進度環＋「開始／繼續」泡泡、完成的關卡變淡、單元橫幅、單元終點寶箱
+   ========================================================================== */
+#path .unit-label span{background:var(--brand);color:#fff;border-radius:14px;box-shadow:0 3px 0 var(--brand-shadow)}
+:root[data-theme=dark] #path .unit-label span{color:#fff}
+.node-ring{--ring:0;position:relative;display:grid;place-items:center;flex:none;width:100px;height:100px;border-radius:50%;
+  background:conic-gradient(var(--accent-fill) calc(var(--ring) * 1%), var(--panel-2) 0)}
+.node-ring::before{content:"";position:absolute;inset:7px;border-radius:50%;background:var(--panel)}
+#path .node-ring .node.current{position:relative;outline:0;width:76px;height:70px}
+.node-bubble{position:absolute;bottom:calc(100% + 6px);left:50%;transform:translateX(-50%);z-index:3;padding:6px 12px;border-radius:12px;
+  background:var(--panel);border:2px solid var(--btn2-line);color:var(--brand-deep);font-weight:900;font-size:14px;white-space:nowrap;letter-spacing:.04em}
+.node-bubble::after{content:"";position:absolute;top:100%;left:50%;width:10px;height:10px;background:var(--panel);border:solid var(--btn2-line);border-width:0 2px 2px 0;transform:translate(-50%,-5px) rotate(45deg)}
+#path .trail-current{padding-top:42px}
+#path .trail-past .node-label{font-size:14px;color:var(--muted)}
+#path .trail-past .node-label small{display:none}
+.unit-chest{display:flex;align-items:center;justify-content:center;gap:10px;margin:10px auto 0;color:var(--muted);font-size:13px;font-weight:700}
+.unit-chest img{width:52px;height:52px;object-fit:contain;filter:grayscale(.6);opacity:.75}
+.unit-chest.open{color:var(--reward)}
+.unit-chest.open img{filter:none;opacity:1}
+@media(max-width:850px){.node-ring{width:88px;height:88px}#path .node-ring .node.current{width:66px;height:60px}}
+@media (prefers-reduced-motion: no-preference){.node-bubble{animation:bubble-bob 1.6s ease-in-out infinite}@keyframes bubble-bob{50%{transform:translate(-50%,-4px)}}}
+
+/* 結算畫面：獲得 XP（金）、用時（藍）、正確率（綠；全對顯示「完美！」） */
+.finish-stats{list-style:none;margin:14px 0 6px;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.fstat{border:2px solid var(--fs);border-radius:16px;overflow:hidden;text-align:center;background:var(--panel)}
+.fstat span{display:block;padding:4px 2px;background:var(--fs);color:#fff;font-size:12px;font-weight:900;letter-spacing:.03em}
+.fstat b{display:flex;align-items:center;justify-content:center;gap:4px;min-height:46px;padding:6px 4px;font-size:20px;font-weight:900;color:var(--fs-ink)}
+.fstat b img{width:22px;height:22px}
+.fstat.xp{--fs:var(--reward-fill);--fs-ink:var(--reward)}
+.fstat.xp span{color:#3D2A00}
+.fstat.time{--fs:var(--info);--fs-ink:var(--info)}
+.fstat.acc{--fs:var(--accent-fill);--fs-ink:var(--accent)}
+:root[data-theme=dark] .fstat.time span{color:#0d1b24}
+@media (prefers-reduced-motion: no-preference){.finish-stats .fstat{animation:bit-arrive .3s ease-out backwards}.finish-stats .fstat:nth-child(2){animation-delay:.08s}.finish-stats .fstat:nth-child(3){animation-delay:.16s}}
+.fstat b.earned-xp{background:none;border-radius:0;padding:6px 4px;font-size:18px}
