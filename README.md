@@ -357,7 +357,7 @@ ChatGPT 和 Claude 共用同一份快照和計畫格式。打開「我的 → �
 ChatGPT 的網頁瀏覽可以讀一般網頁。`worker/coach-html.js` 是一個很小的 Cloudflare Worker：ChatGPT 打開 `https://<服務網址>/s/{唯讀金鑰}` 時，伺服器當下去讀 Firestore 的 `coach/{唯讀金鑰}`，把快照排成一整頁 HTML 回傳（沒有 JavaScript，內容全在 HTML 裡）。頁面有：最後同步時間（超過 24 小時會提醒）、學習進度（全部任務）、公司驗收日期、到期複習、知識弱點、每日計畫、計畫匯入的 JSON 範例與 JSON Schema，最後是完整的快照 JSON。
 
 - **金鑰和撤銷都跟唯讀網址共用**：Worker 不存任何資料，「重新產生網址」「停用並刪除快照」之後舊網址立刻變 404。Worker 只會讀 `coach/{金鑰}` 這一種文件，金鑰格式不對直接 404。
-- **不公開**：回應帶 `X-Robots-Tag: noindex`、不快取、不送 Referer；`robots.txt` 只讓 ChatGPT 的瀏覽（`ChatGPT-User`）讀 `/s/`。網址本身就是密碼，只放在自己的 ChatGPT 專案指示裡，不要分享那個專案。
+- **不公開**：回應帶 `X-Robots-Tag: noindex`、不快取、不送 Referer；`robots.txt` 只讓 ChatGPT 的瀏覽（`ChatGPT-User`）和 Claude 讀網頁（`Claude-User`）讀 `/s/`。網址本身就是密碼，只放在自己的 ChatGPT 專案指示裡，不要分享那個專案。
 - **原本的方式都保留**：Codex 照樣讀 Firestore API 網址；「複製教練快照」手動貼給 ChatGPT 也照樣能用（網頁讀不到時的備案）。
 - **費用**：Workers 免費方案（每天 10 萬次請求、不用綁信用卡）。Firebase 維持免費的 Spark 方案，不需要 Cloud Functions。
 

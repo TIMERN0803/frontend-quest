@@ -1,5 +1,5 @@
 /* 教練快照的唯讀 HTML 頁（Cloudflare Worker，免費方案即可）
-   給 ChatGPT 的網頁瀏覽讀：GET /s/{唯讀金鑰} → 伺服器向 Firestore 讀 coach/{唯讀金鑰}，直接回傳整頁 HTML。
+   給 ChatGPT 的網頁瀏覽和 Claude 讀：GET /s/{唯讀金鑰} → 伺服器向 Firestore 讀 coach/{唯讀金鑰}，直接回傳整頁 HTML。
    - 不存任何資料：每次都即時讀 Firestore，所以「重新產生網址／停用並刪除快照」後，舊網址立刻變成 404。
    - 只讀 coach/{金鑰} 這一種文件，金鑰格式不對直接 404，不能拿來讀其他 Firestore 資料。
    - 頁面不含 JavaScript：內容全部在伺服器回傳的 HTML 裡，最後附上完整的快照 JSON。
@@ -25,8 +25,8 @@ const SECURITY_HEADERS = {
   "X-Content-Type-Options": "nosniff",
   "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
 };
-/* ChatGPT 的瀏覽（ChatGPT-User）可以讀 /s/，其他爬蟲一律不收錄 */
-const ROBOTS = "User-agent: ChatGPT-User\nAllow: /s/\nDisallow: /\n\nUser-agent: *\nDisallow: /\n";
+/* ChatGPT 的瀏覽（ChatGPT-User）和 Claude 的讀網頁（Claude-User）可以讀 /s/，其他爬蟲一律不收錄 */
+const ROBOTS = "User-agent: ChatGPT-User\nAllow: /s/\nDisallow: /\n\nUser-agent: Claude-User\nAllow: /s/\nDisallow: /\n\nUser-agent: *\nDisallow: /\n";
 
 /* ---------- 小工具 ---------- */
 const esc = (v) => String(v == null ? "" : v).replace(/[&<>"']/g, (c) => ({"&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;"}[c]));

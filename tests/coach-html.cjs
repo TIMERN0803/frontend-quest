@@ -51,7 +51,7 @@ async function run(snapJson, token, secrets){
   ok((await get("/s/short")).status === 404 && (await get("/s/" + token + "/../x")).status === 404 && (await get("/s/" + "a".repeat(31) + "%2Fquest%2Fx")).status === 404 && calls.length === before, "金鑰格式不對直接 404，不會去讀 Firestore");
   ok((await get("/s/" + token, {method: "POST", body: "x"})).status === 405, "只接受 GET／HEAD");
   const rb = await (await get("/robots.txt")).text();
-  ok(/User-agent: ChatGPT-User\nAllow: \/s\//.test(rb) && /User-agent: \*\nDisallow: \//.test(rb), "robots.txt：只讓 ChatGPT 的瀏覽讀 /s/，其他爬蟲都不行");
+  ok(/User-agent: ChatGPT-User\nAllow: \/s\//.test(rb) && /User-agent: Claude-User\nAllow: \/s\/\nDisallow: \/\n/.test(rb) && /User-agent: \*\nDisallow: \//.test(rb), "robots.txt：只讓 ChatGPT 的瀏覽和 Claude-User 讀 /s/，其他爬蟲都不行");
   ok((await (await get("/")).text()).includes("沒有公開內容"), "首頁沒有任何資料");
   store.X = {fields: {json: {stringValue: "{not json"}}};
   const badTok = "B".repeat(32); store[badTok] = store.X;

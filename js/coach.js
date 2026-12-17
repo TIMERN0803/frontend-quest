@@ -468,12 +468,12 @@ function renderCoachCard(){
 /* 給 ChatGPT 讀的 HTML 快照頁：填服務網址 → 顯示網址和 ChatGPT 指示 */
 function coachHtmlCard(C){
   var url = coachHtmlUrl();
-  return '<h4 class="gpt-h">給 ChatGPT 讀的 HTML 快照頁</h4>' +
-    '<p class="hint">ChatGPT 的網頁瀏覽讀不到上面的 API 網址，但可以讀一般網頁。照 README「給 ChatGPT 讀的 HTML 快照頁」部署一次免費的 Cloudflare Worker，把它的網址填在這裡。網頁用同一把唯讀金鑰，重新產生網址或停用時一起失效。</p>' +
+  return '<h4 class="gpt-h">給 ChatGPT／Claude 讀的 HTML 快照頁</h4>' +
+    '<p class="hint">ChatGPT 的網頁瀏覽讀不到上面的 API 網址，但可以讀一般網頁。照 README「給 ChatGPT 讀的 HTML 快照頁」部署一次免費的 Cloudflare Worker，把它的網址填在這裡。網頁用同一把唯讀金鑰，重新產生網址或停用時一起失效。Claude 也能讀這個網址（Worker 要是 2026/12/17 之後重新部署的版本）。</p>' +
     '<label class="hint" for="coach-html-base">HTML 快照頁服務網址（例如 https://fq-coach.你的帳號.workers.dev）</label>' +
     '<input class="mem-text" id="coach-html-base" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://….workers.dev" value="' + esc(C.html) + '">' +
     '<div class="row"><button class="btn ghost small" data-act="coach-html-save">' + (C.html ? "更新服務網址" : "儲存服務網址") + '</button>' + (C.html ? '<button class="linkbtn" data-act="coach-html-clear">不用 HTML 快照頁</button>' : "") + '</div>' +
-    (url ? '<label class="hint" for="coach-html-url">ChatGPT 讀的網址（像密碼一樣保管，不要公開）</label><input class="mem-text" id="coach-html-url" readonly value="' + esc(url) + '">' +
+    (url ? '<label class="hint" for="coach-html-url">ChatGPT／Claude 讀的網址（像密碼一樣保管，不要公開）</label><input class="mem-text" id="coach-html-url" readonly value="' + esc(url) + '">' +
       '<div class="row"><button class="btn ghost small" data-act="coach-copy" data-t="coach-html-url">' + ICON.copy + '複製網址</button><button class="btn ghost small" data-act="coach-chatgpt" aria-pressed="' + coachUI.chatgpt + '">ChatGPT 專案指示（自動讀網頁）</button></div>' +
       (coachUI.chatgpt ? '<p class="hint">放進 ChatGPT 專案的「指示」（取代上面那份也可以）。之後在專案裡問進度，ChatGPT 會自己打開網頁讀最新快照；讀不到時照樣可以手動貼快照。裡面有網址，不要分享這個專案。</p><textarea class="gpt-ta" id="coach-chatgpt-ta" readonly aria-label="ChatGPT 專案指示">' + esc(coachChatGptInstructions()) + '</textarea><div class="row"><button class="btn ghost small" data-act="coach-copy" data-t="coach-chatgpt-ta">' + ICON.copy + '複製 ChatGPT 指示</button></div>' : "") : "");
 }
@@ -495,7 +495,7 @@ document.addEventListener("click", function(e){
     var inp = document.getElementById("coach-html-base"), raw = act === "coach-html-clear" ? "" : (inp ? inp.value : ""), base = coachHtmlBase(raw);
     if (raw.trim() && !base){ coachUI.err = "服務網址要是 https:// 開頭的網域，例如 https://fq-coach.你的帳號.workers.dev"; renderCoachCard(); return; }
     before = stats(); st.coach.html = base; coachUI.err = ""; if (!base) coachUI.chatgpt = false; commit(before); renderCoachCard();
-    toast(base ? "已儲存，打開「ChatGPT 讀的網址」確認看得到快照" : "已移除 HTML 快照頁的服務網址");
+    toast(base ? "已儲存，打開「ChatGPT／Claude 讀的網址」確認看得到快照" : "已移除 HTML 快照頁的服務網址");
     return;
   }
   if (act === "coach-proj"){ coachUI.proj = !coachUI.proj; renderCoachCard(); return; }
