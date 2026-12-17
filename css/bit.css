@@ -53,3 +53,6 @@
   @keyframes bit-v5-scan{0%,100%{transform:none}50%{transform:translateX(-3px)}}
   @keyframes bit-v5-flame{0%,100%{opacity:1}50%{opacity:.82}}
 }
+
+/* V6: unearned collectibles remain recognizable on both themes. */
+.achievement.locked img{filter:grayscale(1);opacity:.58}

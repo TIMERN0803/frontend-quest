@@ -24,6 +24,30 @@ function term(t){ return String(t).replace(/練功場/g, "程式實作").replace
 function fmt(t){ return esc(term(t)).replace(/`([^`]+)`/g, '<code class="ic">$1</code>').replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>"); }
 function needsQuiz(id){ return !!LESSONS[id] && !st.quiz[id] && !st.done[id]; }
 
+/* V6 — collectible illustrations keyed by stable achievement ID. No achievement rules change. */
+var MEDAL_ART = {
+  "first": "medal_first.png",
+  "s3": "medal_s3.png",
+  "s7": "medal_s7.png",
+  "boss1": "medal_boss1.png",
+  "push": "medal_push.png",
+  "pr1": "medal_pr1.png",
+  "mini": "medal_mini.png",
+  "xp500": "medal_xp500.png",
+  "tw": "medal_tw.png",
+  "xp2000": "medal_xp2000.png",
+  "vue": "medal_vue.png",
+  "quiz1": "medal_quiz1.png",
+  "cards20": "medal_cards20.png",
+  "chest1": "medal_chest1.png",
+  "grad": "medal_grad.png",
+  "mem1": "medal_mem1.png",
+  "mem7": "medal_mem7.png",
+  "trial1": "medal_trial1.png",
+  "abyss3": "medal_abyss3.png",
+  "note5": "medal_note5.png",
+  "lv4": "medal_lv4.png"
+};
 function renderBadges(s){
   var got = earnedBadges(s), count = Object.keys(got).length, pics = ["badge_star.png", "badge_code.png", "badge_check.png"];
   var next = BADGES.find(function(b){ return !got[b.id]; });
@@ -31,7 +55,7 @@ function renderBadges(s){
   document.getElementById("badge-count").textContent = "成就徽章 · 已獲得 "+count+" / "+BADGES.length;
   document.getElementById("badges").innerHTML = BADGES.map(function(b, i){
     var on = !!got[b.id];
-    return '<div class="achievement badge'+(on?" on":" locked")+'"><img src="img/'+pics[i % pics.length]+'" alt="" loading="lazy"><b class="bn">'+esc(b.n)+'</b><small class="bd">'+(on?"已獲得 · ":"未獲得 · ")+esc(b.d)+'</small></div>';
+    return '<div class="achievement badge'+(on?" on":" locked")+'"><img src="img/'+(MEDAL_ART[b.id] || pics[i % pics.length])+'" alt="" loading="lazy"><b class="bn">'+esc(b.n)+'</b><small class="bd">'+(on?"已獲得 · ":"未獲得 · ")+esc(b.d)+'</small></div>';
   }).join("");
 }
 
