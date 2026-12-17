@@ -1847,3 +1847,4 @@ button:is(.linkbtn,.btn.ghost):active:not(:disabled){background:var(--brand-ligh
   .lesson-x{min-width:44px;padding:6px 10px;font-size:20px;line-height:1}
 }
 @media(min-width:701px){.lesson-x>span[aria-hidden]{display:none}}
+.streak-hero .streak-hero-bit{width:170px;height:auto;display:block}
