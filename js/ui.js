@@ -578,12 +578,27 @@ function renderAdventure(){
       var star = fq2Level(st, id) >= 3 ? '<span class="tiny-star" title="能獨立實作（Lv3）">★</span>' : "";
       var tag = q.track === "company" ? '<span class="status">公司實務</span>' : "";
       var mins = metaOf(id).min, next = stt === "next";
-      html += '<div class="node-row' + (next ? " trail-current" : "") + '"><div class="node-wrap" style="--offset:' + ZIG[k % ZIG.length] + 'px">' +
+      /* 目前關卡：外圈進度環（這個任務的步驟完成幾步）＋上方「開始／繼續」泡泡 */
+      var ring = "", bubble = "";
+      if (next){
+        var F = typeof fq2FlowSteps === "function" && typeof flowEnv === "function" ? fq2FlowSteps(st, id, flowEnv()) : null;
+        var sd = F ? F.steps.filter(function(x){ return x.done; }).length : 0, sn = F ? F.steps.length : 0;
+        ring = ' style="--ring:' + (sn ? Math.round(100 * sd / sn) : 0) + '"';
+        bubble = '<span class="node-bubble" aria-hidden="true">' + (sd ? "繼續" : "開始") + '</span>';
+      }
+      var aria = lbl + (next && sn ? " · 已完成 " + sd + " / " + sn + " 步" : "");
+      html += '<div class="node-row' + (next ? " trail-current" : "") + (stt === "done" ? " trail-past" : "") + '"><div class="node-wrap" style="--offset:' + ZIG[k % ZIG.length] + 'px">' +
         trailLine(k, ids.length) +
-        '<button id="trail-' + id + '" class="node ' + cls + '" data-act="quest" data-q="' + id + '" data-st="' + stt + '"' + (next ? ' aria-current="step"' : "") + ' aria-label="' + esc(q.t + "（" + lbl + "）") + '">' + face + star + '</button>' +
+        (next ? '<span class="node-ring"' + ring + '>' + bubble : "") +
+        '<button id="trail-' + id + '" class="node ' + cls + '" data-act="quest" data-q="' + id + '" data-st="' + stt + '"' + (next ? ' aria-current="step"' : "") + ' aria-label="' + esc(q.t + "（" + aria + "）") + '">' + face + star + '</button>' + (next ? '</span>' : "") +
         '<label class="node-label" for="trail-' + id + '">' + esc(q.t) + '<small>' + lbl + (mins ? " · " + mins + " 分鐘" : "") + (fq2Level(st, id) >= 3 ? " · 能獨立實作" : "") + '</small>' + tag + '</label></div>' +
         (next ? bitArt("explore", "trail-bit") : "") + '</div>';
     });
+    /* 單元終點的寶箱：單元全部完成就打開（只是標示進度，不另外給 XP） */
+    if (ids.length){
+      var unitDone = completed === ids.length;
+      html += '<div class="unit-chest' + (unitDone ? " open" : "") + '"><img src="img/' + (unitDone ? "chest_open.png" : "chest.png") + '" alt="" decoding="async"><span>' + (unitDone ? "單元完成！" : "完成這個單元：還差 " + (ids.length - completed) + " 個任務") + '</span></div>';
+    }
     html += '</section>';
   });
   I.bosses.forEach(function(i){

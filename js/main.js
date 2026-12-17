@@ -277,6 +277,7 @@ document.addEventListener("click", function(e){
       Array.prototype.forEach.call(el.parentNode.querySelectorAll(".qopt"), function(b){ b.disabled = true; });
       /* 連對：一次就答對才算，答錯或看了提示就重新算 */
       quizSession.combo = quizSession.bad[qi] || quizSession.hint[qi] ? 0 : (quizSession.combo || 0) + 1;
+      if (typeof flowQuiz === "object" && flowOpen === lid){ flowQuiz.n++; if (quizSession.combo) flowQuiz.ok++; }
       fb.className = "qfb ok"; fb.innerHTML = bitArt("yes", "answer-bit") + comboChip(quizSession.combo) + "答對了！" + fmt(item.why) + soundAskHTML();
       quizHintRender(qi);
       sfx(quizSession.combo >= 3 ? "combo" : "correct"); buzz(15);
