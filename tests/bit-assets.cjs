@@ -65,3 +65,8 @@ assert.match(read("css/bit.css"),/transform-origin:48px 40px/);
 assert.match(read("css/bit.css"),/translateY\(-11px\) rotate\(-5deg\)/);
 for(let i=1;i<=7;i++)assert.ok(read("design/bit-assets/world"+i+".svg").includes('translate(19 57) scale(0.38)'),"world "+i+" Bit scale");
 console.log("V7 optical geometry contracts passed.");
+
+/* V8 shared shape/lighting contracts. */
+const xpBody=read("design/bit-assets/xp.svg").match(/<svg\b[^>]*>([\s\S]*?)<\/svg>/)[1];
+for(const id of ["xp500","mini"])assert.ok(read("design/bit-assets/badges/"+id+".svg").includes(xpBody),id+" shared XP");
+for(const id of Object.keys(medals))assert.ok(read("design/bit-assets/badges/"+id+".svg").includes("M11.65 18.25 C16.59 9.69 26.35 5.13 36.08 6.85"),id+" rounded rim");
