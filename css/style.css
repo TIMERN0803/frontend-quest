@@ -1884,3 +1884,7 @@ button:is(.linkbtn,.btn.ghost):active:not(:disabled){background:var(--brand-ligh
 :root[data-theme=dark] .fstat.time span{color:#0d1b24}
 @media (prefers-reduced-motion: no-preference){.finish-stats .fstat{animation:bit-arrive .3s ease-out backwards}.finish-stats .fstat:nth-child(2){animation-delay:.08s}.finish-stats .fstat:nth-child(3){animation-delay:.16s}}
 .fstat b.earned-xp{background:none;border-radius:0;padding:6px 4px;font-size:18px}
+
+/* 地圖背景：同色系漸層（原本最後一段是綠色，深色模式看起來像髒污） */
+#path{background:radial-gradient(circle,var(--night-purple-fill,#e5def8) 1px,transparent 1.2px) 0 0/22px 22px,linear-gradient(180deg,var(--brand-faint) 0%,#fbfaff 55%,var(--brand-light) 100%)}
+:root[data-theme=dark] #path{background:radial-gradient(circle,rgba(255,255,255,.05) 1px,transparent 1.2px) 0 0/22px 22px,linear-gradient(180deg,#2a2833 0%,#25222f 55%,#2b2540 100%)}
