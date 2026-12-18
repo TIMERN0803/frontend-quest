@@ -207,6 +207,8 @@ document.addEventListener("click", function(e){
     } catch(err){ var ta4 = document.getElementById("work-code"); if (ta4){ ta4.focus(); ta4.select(); } toast("請按 Ctrl+C（Mac 按 Cmd+C）複製已選取的程式碼"); }
   } else if (act === "ai-work"){
     askClaude();
+  } else if (act === "ask-claude-web"){
+    askClaudeWeb();
   } else if (act === "check-work"){
     var ck = workOpen; if (!ck) return;
     try { localStorage.setItem(draftKey(ck), workSource()); } catch(err){}
