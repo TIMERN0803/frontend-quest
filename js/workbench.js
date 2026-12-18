@@ -412,7 +412,8 @@ function openWork(key, opts){
         '<button class="btn ghost small" data-act="reset-work">'+ICON.restore+(mode === "terminal" ? "重新開始" : "還原起始內容")+'</button></div></section>'+
     (workIndep ? '<section class="lsec" id="work-hints">' + hintLadderHTML(key) + '</section>' : "")+
     '<section class="lsec" id="work-result" aria-live="polite"></section>'+
-    '<section class="lsec" id="work-ai" hidden><h3>Claude 導師的回饋</h3><div class="ai-box" id="ai-text"></div></section>';
+    '<section class="lsec" id="work-ai" hidden><h3>Claude 導師的回饋</h3><div class="ai-box" id="ai-text"></div></section>'+
+    (workIndep || onClaudeHost() ? "" : askWebHTML());
   var split = panel.querySelector(".try:has(.pv-col)");
   if (split) split.insertAdjacentHTML("beforebegin", '<div class="editor-switch" role="group" aria-label="實作畫面"><button aria-pressed="true" data-pane="edit">寫程式</button><button aria-pressed="false" data-pane="preview">預覽結果</button></div>');
   if (mode === "html" || mode === "vue" || mode === "story") paintWork(document.getElementById("work-code").value);
@@ -630,6 +631,40 @@ document.addEventListener("keydown", function(e){
     e.preventDefault(); if (termCursor < termHist.length){ termCursor++; t.value = termHist[termCursor] || ""; }
   }
 });
+/* 給 Claude 的題目背景：任務、要求、完成條件、自動檢查結果和作業內容 */
+function aiContext(m, results, code){
+  return "你是一位溫和、具體的前端程式導師。學生是有三年經驗的 UI/UX 設計師，熟悉 Figma、Auto Layout、Design System、Design Token，正在學讀懂和修改前端程式碼。可以用設計工具的概念來比喻。\n" +
+    "任務：" + m.title + "\n要求：" + m.desc.replace(/`/g, "") + "\n完成條件：" + m.cond.replace(/`/g, "") + "\n" +
+    "自動檢查結果：\n" + (results.length ? "" : "（還沒檢查）") + results.map(function(r){ return (r.ok ? "[通過] " : "[未通過] ") + r.t.replace(/`/g, ""); }).join("\n") + "\n\n" +
+    "學生的作業內容：\n<<<\n" + code + "\n>>>\n\n";
+}
+function onClaudeHost(){ return !!(window.claude && typeof window.claude.use === "function"); }
+/* 不在 claude.ai 裡打開時（例如 GitHub Pages），每一題的「有疑問？」入口：帶著題目到 claude.ai 開新對話 */
+function askWebHTML(){
+  return '<section class="lsec" id="work-ask"><h3>有疑問？問 Claude</h3>' +
+    '<p class="hint">會開一個 claude.ai 新分頁，把題目、完成條件、自動檢查結果和你的程式碼一起帶過去，也會複製到剪貼簿。沒有自動帶入的話，在對話框貼上就好。</p>' +
+    '<label class="ask-label" for="ask-q">想問什麼？（可以不填）</label>' +
+    '<textarea id="ask-q" class="ask-q" rows="2" placeholder="例如：為什麼按鈕看不到？"></textarea>' +
+    '<div class="try-actions"><button class="btn action-outline" data-act="ask-claude-web">帶著這題去問 Claude ↗</button></div></section>';
+}
+var ASK_URL_MAX = 12000;
+function askClaudeWeb(){
+  var key = workOpen; if (!key) return;
+  var code = workSource().slice(0, 4000);
+  var m = workMeta(key), results = workResults || [];
+  var qEl = document.getElementById("ask-q"), q = qEl ? qEl.value.trim() : "";
+  var failing = results.some(function(r){ return !r.ok; });
+  var prompt = aiContext(m, results, code) +
+    (q ? "學生的問題：" + q + "\n\n" : "") +
+    "請用繁體中文（台灣用語）回答" + (q ? "學生的問題" : (failing ? "：學生卡住了，看不出哪裡錯" : "：請看看這份作業有沒有可以更好的寫法")) + "。" +
+    "先指出問題在程式碼的哪一段、為什麼會這樣，用提示引導學生自己改；學生明確要求答案時，再給完整的修正版並說明每個改動。";
+  var url = "https://claude.ai/new?q=" + encodeURIComponent(prompt);
+  /* 先在點擊當下開分頁，避免被瀏覽器擋掉；網址太長時只開空白對話，靠剪貼簿貼上 */
+  window.open(url.length <= ASK_URL_MAX ? url : "https://claude.ai/new", "_blank", "noopener");
+  var tip = url.length <= ASK_URL_MAX ? "已在新分頁打開 Claude，問題也複製好了" : "內容太長，已複製問題：到 Claude 新分頁貼上就好";
+  try { navigator.clipboard.writeText(prompt).then(function(){ toast(tip); }, function(){ toast("已在新分頁打開 Claude"); }); }
+  catch(err){ toast("已在新分頁打開 Claude"); }
+}
 function askClaude(){
   var key = workOpen; if (!key) return;
   var code = workSource().slice(0, 6000);
@@ -646,10 +681,7 @@ function askClaude(){
     "這是學生第 2 次求助：用白話說明造成第一個「未通過」項目的原因，以及要往哪個方向改，可以說出要用的屬性或語法名稱，但不要寫出可以直接貼上的程式碼。",
     "這是學生第 3 次求助：說明原因，並示範一個關鍵寫法的片段（最多一行，換成跟題目不同的名稱或數值，讓學生自己套用），絕對不要給出完整答案或整段程式碼。"
   ][lvl];
-  var prompt = "你是一位溫和、具體的前端程式導師。學生是有三年經驗的 UI/UX 設計師，熟悉 Figma、Auto Layout、Design System、Design Token，正在學讀懂和修改前端程式碼。可以用設計工具的概念來比喻。\n" +
-    "任務：" + m.title + "\n要求：" + m.desc.replace(/`/g, "") + "\n完成條件：" + m.cond.replace(/`/g, "") + "\n" +
-    "自動檢查結果：\n" + results.map(function(r){ return (r.ok ? "[通過] " : "[未通過] ") + r.t.replace(/`/g, ""); }).join("\n") + "\n\n" +
-    "學生的作業內容：\n<<<\n" + code + "\n>>>\n\n" +
+  var prompt = aiContext(m, results, code) +
     (results.some(function(r){ return !r.ok; })
       ? "學生卡住了，看不出哪裡錯。請用繁體中文（台灣用語）回覆，總共 2 到 5 句，不要用標題。" + tier + "語氣溫和，像在旁邊陪著寫。"
       : "請用繁體中文（台灣用語）回覆，總共 3 到 5 句，不要用標題或條列：先具體稱讚一個做得好的地方；如果有常見錯誤或可以更好的寫法，用提示的方式說明；最後給一個可以再挑戰的小延伸。");
